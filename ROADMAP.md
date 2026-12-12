@@ -24,7 +24,7 @@ Opening animation, onboarding, Home, Quick add, Activity, Accounts, Budgets, Goa
 - [x] **Groups** for flatmates, trips and events: group total and your share, an optional budget for trips and events, spending by category, who owes whom, and the fewest payments to settle.
 - [x] Money friends owe you shows as *Coming back* and is **not** counted in Left to spend until they pay.
 - [x] Trip and event dates, and archiving a group (v0.6). Deleting a group is still not built.
-- [ ] Editing a split bill (today: delete it and add it again).
+- [x] **Editing a split bill**: tap a bill on a friend or group screen. It keeps its transaction, so receipts, tags and Needed / Worth it / Regret survive.
 - [x] **Repeating shared bills** such as rent: turn on "Repeat every month" when splitting equally and Leftover adds the split again on its day.
 - [ ] Settling a group payment that doesn't involve you. Only your own payments are tracked.
 - [ ] Remove the unused `shared` column from bills (needs a database migration).

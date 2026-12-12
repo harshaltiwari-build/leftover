@@ -1,0 +1,80 @@
+package app.leftover.integration
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.leftover.data.LeftoverRepository
+import app.leftover.data.NewSharedExpense
+import app.leftover.data.OnboardingAnswers
+import app.leftover.data.SettingsRepository
+import app.leftover.data.db.LeftoverDatabase
+import app.leftover.data.db.PersonEntity
+import app.leftover.data.db.TxFeeling
+import app.leftover.domain.ME
+import app.leftover.domain.rupees
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** Editing a split bill keeps the bill, its transaction and the ledger in step. */
+@RunWith(AndroidJUnit4::class)
+class EditSplitIntegrationTest {
+    private lateinit var db: LeftoverDatabase
+    private lateinit var settings: SettingsRepository
+    private lateinit var repo: LeftoverRepository
+    private var friend = 0L
+    private var account = 0L
+
+    @Before fun setUp() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        db = Room.inMemoryDatabaseBuilder(context, LeftoverDatabase::class.java).allowMainThreadQueries().build()
+        settings = SettingsRepository(context)
+        settings.clear()
+        repo = LeftoverRepository(db, settings)
+        repo.completeOnboarding(OnboardingAnswers(null, null, "Salary", rupees(45_000), 1, rupees(10_000), emptyList()))
+        friend = db.shared().insertPerson(PersonEntity(name = "Asha"))
+        account = repo.snapshot.first().accounts.first().id
+    }
+
+    @After fun tearDown() = runBlocking { settings.clear(); db.close() }
+
+    private fun bill(total: Long, paidBy: Long = ME, shares: Map<Long, Long>) =
+        NewSharedExpense(title = "Dinner", total = total, paidBy = paidBy, shares = shares, accountId = account.takeIf { paidBy == ME }, occurredAt = 1_700_000_000_000)
+
+    @Test fun `editing the amount updates the same transaction and keeps what was on it`() = runBlocking {
+        val id = repo.addSharedExpense(bill(rupees(600), shares = mapOf(ME to rupees(300), friend to rupees(300))))
+        val txId = db.shared().expense(id)!!.transactionId!!
+        repo.updateTransaction(db.transactions().get(txId)!!.copy(feeling = TxFeeling.REGRET))
+
+        repo.updateSharedExpense(id, bill(rupees(900), shares = mapOf(ME to rupees(300), friend to rupees(600))).copy(title = "Dinner + dessert"))
+
+        val expense = db.shared().expense(id)!!
+        assertEquals(txId, expense.transactionId)
+        assertEquals(rupees(900), expense.total)
+        val tx = db.transactions().get(txId)!!
+        assertEquals(rupees(900), tx.amount)
+        assertEquals(rupees(600), tx.splitOthers)
+        assertEquals("Dinner + dessert", tx.merchant)
+        assertEquals(TxFeeling.REGRET, tx.feeling)
+        assertEquals(mapOf(ME to rupees(300), friend to rupees(600)), repo.snapshot.first().shared.sharesOf(id).associate { it.personId to it.amount })
+        assertEquals(1, db.transactions().all().size)
+    }
+
+    @Test fun `switching who paid removes or adds your transaction`() = runBlocking {
+        val id = repo.addSharedExpense(bill(rupees(400), shares = mapOf(ME to rupees(200), friend to rupees(200))))
+        repo.updateSharedExpense(id, bill(rupees(400), paidBy = friend, shares = mapOf(ME to rupees(200), friend to rupees(200))))
+        assertNull(db.shared().expense(id)!!.transactionId)
+        assertEquals(0, db.transactions().all().size)
+
+        repo.updateSharedExpense(id, bill(rupees(400), shares = mapOf(ME to rupees(200), friend to rupees(200))))
+        val txId = db.shared().expense(id)!!.transactionId!!
+        assertEquals(rupees(400), db.transactions().get(txId)!!.amount)
+        assertEquals(1, db.transactions().all().size)
+    }
+}

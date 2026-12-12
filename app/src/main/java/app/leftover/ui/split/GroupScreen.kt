@@ -1,6 +1,7 @@
 package app.leftover.ui.split
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -62,6 +63,7 @@ fun GroupScreen(
     onSplitBill: () -> Unit,
     onSettle: (personId: Long, amount: Long) -> Unit,
     onDeleteExpense: (Long) -> Unit,
+    onEditExpense: (Long) -> Unit = {},
     onUpdateGroup: (GroupEntity) -> Unit = {},
 ) {
     val c = Leftover.colors
@@ -212,7 +214,7 @@ fun GroupScreen(
                         }
                     } else {
                         Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Column(Modifier.weight(1f)) {
+                            Column(Modifier.weight(1f).clickable(onClickLabel = "Edit") { onEditExpense(expense.id) }) {
                                 Text(expense.title, style = Type.bodyStrong, color = c.ink, maxLines = 1)
                                 Text("${UiFormat.pastDay(expense.occurredAt.toLocalDate(), snapshot.today)} · ${nameOf(expense.paidBy)} paid", style = Type.small, color = c.muted)
                             }

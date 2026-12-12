@@ -47,6 +47,7 @@ import app.leftover.domain.ME
 import app.leftover.domain.Money
 import app.leftover.domain.SplitCalculator
 import app.leftover.domain.SplitMode
+import app.leftover.domain.SplitPrefill
 import app.leftover.domain.rupees
 import app.leftover.ui.components.Amount
 import app.leftover.ui.components.BackButton
@@ -81,6 +82,7 @@ fun SplitBillScreen(
     initialPersonId: Long?,
     initialGroupId: Long?,
     onClose: () -> Unit,
+    editingId: Long? = null,
     onAddPerson: () -> Unit,
     onSave: (NewSharedExpense, Boolean) -> Unit,
 ) {
@@ -89,26 +91,30 @@ fun SplitBillScreen(
     val hidden = snapshot.settings.hideBalances
     val categories = snapshot.categories.filter { !it.hidden && it.kind == CategoryKind.EXPENSE }
     val accounts = snapshot.accounts.filter { !it.archived && (it.type == AccountType.BANK || it.type == AccountType.CASH || it.type == AccountType.CARD) }
+    // When editing, the form starts from the saved bill. Without its own transaction, a bill you paid falls back to the default account.
+    val editing = editingId?.let { id -> book.expenses.firstOrNull { it.id == id } }
+    val start = editing?.let { SplitPrefill.from(it, book.sharesOf(it.id), snapshot.transactions.firstOrNull { tx -> tx.id == it.transactionId }?.accountId) }
 
-    var digits by rememberSaveable { mutableStateOf("") }
-    var title by rememberSaveable { mutableStateOf("") }
-    var categoryId by rememberSaveable { mutableStateOf(categories.firstOrNull()?.id ?: -1L) }
-    var paidBy by rememberSaveable { mutableStateOf(ME) }
-    var accountId by rememberSaveable { mutableStateOf(accounts.firstOrNull { it.type == AccountType.BANK }?.id ?: accounts.firstOrNull()?.id ?: -1L) }
-    var groupId by rememberSaveable { mutableStateOf(initialGroupId ?: -1L) }
+    var digits by rememberSaveable { mutableStateOf(start?.digits ?: "") }
+    var title by rememberSaveable { mutableStateOf(editing?.title ?: "") }
+    var categoryId by rememberSaveable { mutableStateOf(editing?.categoryId ?: categories.firstOrNull()?.id ?: -1L) }
+    var paidBy by rememberSaveable { mutableStateOf(editing?.paidBy ?: ME) }
+    var accountId by rememberSaveable { mutableStateOf(start?.accountId ?: accounts.firstOrNull { it.type == AccountType.BANK }?.id ?: accounts.firstOrNull()?.id ?: -1L) }
+    var groupId by rememberSaveable { mutableStateOf(editing?.groupId ?: initialGroupId ?: -1L) }
     var friends by rememberSaveable {
         mutableStateOf(
             when {
+                start != null -> start.friends
                 initialGroupId != null -> book.groupMembers(initialGroupId).map { it.id }.toSet()
                 initialPersonId != null -> setOf(initialPersonId)
                 else -> emptySet()
             },
         )
     }
-    var meIn by rememberSaveable { mutableStateOf(true) }
-    var mode by rememberSaveable { mutableStateOf(EQUALLY) }
+    var meIn by rememberSaveable { mutableStateOf(start?.meIn ?: true) }
+    var mode by rememberSaveable { mutableStateOf(if (start?.exact != null) EXACT else EQUALLY) }
     var repeat by rememberSaveable { mutableStateOf(false) }
-    var exactDigits by rememberSaveable { mutableStateOf(emptyMap<Long, String>()) }
+    var exactDigits by rememberSaveable { mutableStateOf(start?.exact.orEmpty()) }
     var shareCounts by rememberSaveable { mutableStateOf(emptyMap<Long, Int>()) }
 
     val payer = if (paidBy == ME || paidBy in friends) paidBy else ME
@@ -133,7 +139,7 @@ fun SplitBillScreen(
     Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding().imePadding().navigationBarsPadding().padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             BackButton(onClose, "Close", close = true)
-            Text("Split a bill", style = Type.h2, color = c.ink)
+            Text(if (editing != null) "Edit split" else "Split a bill", style = Type.h2, color = c.ink)
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             // The bill: the amount is the biggest thing on the screen, with its name under it.
@@ -246,7 +252,7 @@ fun SplitBillScreen(
                 }
 
                 if (total > 0 && result.balanced) Banner("Adds up to ${Money.format(total)}", c.lime, c.onLime)
-                if (mode == EQUALLY && friends.isNotEmpty()) {
+                if (mode == EQUALLY && friends.isNotEmpty() && editing == null) {
                     Card(padding = PaddingValues(horizontal = 16.dp, vertical = 2.dp)) {
                         ToggleRow("Repeat every month", "Like rent or Wi-Fi. Leftover adds it again on the ${UiFormat.ordinal(java.time.LocalDate.now().dayOfMonth)} of each month, split the same way.", repeat, { repeat = it })
                     }
@@ -265,7 +271,7 @@ fun SplitBillScreen(
             }
         }
         LButton(
-            text = "Save split", enabled = canSave,
+            text = if (editing != null) "Save changes" else "Save split", enabled = canSave,
             onClick = {
                 val category = categories.firstOrNull { it.id == categoryId }
                 onSave(
@@ -277,6 +283,8 @@ fun SplitBillScreen(
                         groupId = groupId.takeIf { it >= 0 },
                         categoryId = category?.id,
                         accountId = accountId.takeIf { payer == ME && it >= 0 },
+                        occurredAt = editing?.occurredAt ?: System.currentTimeMillis(),
+                        note = editing?.note ?: "",
                     ),
                     repeat && mode == EQUALLY,
                 )

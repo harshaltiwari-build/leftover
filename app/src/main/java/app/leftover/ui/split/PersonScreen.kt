@@ -1,6 +1,7 @@
 package app.leftover.ui.split
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -67,6 +68,7 @@ fun PersonScreen(
     onSplitBill: () -> Unit,
     onUpdatePerson: (PersonEntity) -> Unit,
     onDeleteExpense: (Long) -> Unit,
+    onEditExpense: (Long) -> Unit = {},
     onDeleteSettlement: (Long) -> Unit,
 ) {
     val c = Leftover.colors
@@ -170,7 +172,8 @@ fun PersonScreen(
                             }
                         } else {
                             Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Column(Modifier.weight(1f)) {
+                                val isBill = entry.key.startsWith("e")
+                                Column(Modifier.weight(1f).then(if (isBill) Modifier.clickable(onClickLabel = "Edit") { onEditExpense(entry.key.drop(1).toLong()) } else Modifier)) {
                                     Text(entry.title, style = Type.bodyStrong, color = c.ink, maxLines = 1)
                                     Text("${UiFormat.pastDay(date, snapshot.today)} · ${entry.caption}", style = Type.small, color = c.muted, maxLines = 2)
                                 }

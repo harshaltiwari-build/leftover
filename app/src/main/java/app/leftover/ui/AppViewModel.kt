@@ -410,6 +410,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         showToast(toast)
     }
     fun deleteSharedExpense(id: Long) = run { repository.deleteSharedExpense(id) }
+    fun updateSharedExpense(id: Long, expense: NewSharedExpense, toast: Toast) = run {
+        repository.updateSharedExpense(id, expense)
+        showToast(toast)
+    }
     fun deleteSettlement(id: Long) = run { repository.deleteSettlement(id) }
     fun addSettlement(personId: Long, amount: Long, direction: SettleDirection, method: SettleMethod, accountId: Long, groupId: Long? = null) = run {
         repository.addSettlement(personId, amount, direction, method, accountId, groupId)

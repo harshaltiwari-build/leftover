@@ -372,6 +372,47 @@ class LeftoverRepository(private val db: LeftoverDatabase, private val settingsR
         id
     }
 
+    /**
+     * Changes a split bill in place. The bill keeps its id, and when you paid, the money keeps its transaction, so a
+     * receipt, tags and Needed / Worth it / Regret on it survive the edit. Switching who paid adds or removes that
+     * transaction, so the ledger always matches the bill.
+     */
+    suspend fun updateSharedExpense(id: Long, expense: NewSharedExpense) = db.withTransaction {
+        val old = db.shared().expense(id) ?: return@withTransaction
+        val myShare = expense.shares[ME] ?: 0
+        val youPay = expense.paidBy == ME && expense.accountId != null
+        val existing = old.transactionId?.let { db.transactions().get(it) }
+        val transactionId = when {
+            youPay && existing != null -> {
+                db.transactions().update(
+                    existing.copy(
+                        amount = expense.total, accountId = expense.accountId!!, categoryId = expense.categoryId,
+                        merchant = expense.title, note = expense.note, occurredAt = expense.occurredAt, splitOthers = expense.total - myShare,
+                    ),
+                )
+                existing.id
+            }
+            youPay -> addTransaction(
+                TransactionEntity(
+                    type = TxType.EXPENSE, amount = expense.total, accountId = expense.accountId!!, categoryId = expense.categoryId,
+                    merchant = expense.title, note = expense.note, occurredAt = expense.occurredAt, splitOthers = expense.total - myShare,
+                ),
+            )
+            else -> {
+                existing?.let { db.more().clearTagsOf(it.id); db.transactions().deleteById(it.id) }
+                null
+            }
+        }
+        db.shared().updateExpense(
+            old.copy(
+                title = expense.title, total = expense.total, paidBy = expense.paidBy, groupId = expense.groupId,
+                categoryId = expense.categoryId, occurredAt = expense.occurredAt, transactionId = transactionId, note = expense.note,
+            ),
+        )
+        db.shared().deleteSharesOf(id)
+        db.shared().insertShares(expense.shares.filter { it.value > 0 }.map { (person, amount) -> SplitShareEntity(expenseId = id, personId = person, amount = amount) })
+    }
+
     suspend fun deleteSharedExpense(id: Long) = db.withTransaction {
         val expense = db.shared().expense(id) ?: return@withTransaction
         db.shared().deleteSharesOf(id)

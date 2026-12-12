@@ -67,6 +67,9 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions WHERE id = :id")
     fun observe(id: Long): Flow<TransactionEntity?>
 
+    @Query("SELECT * FROM transactions WHERE id = :id")
+    suspend fun get(id: Long): TransactionEntity?
+
     @Insert suspend fun insert(tx: TransactionEntity): Long
     @Query("SELECT * FROM transactions") suspend fun all(): List<TransactionEntity>
     @Insert suspend fun insertAll(transactions: List<TransactionEntity>)
@@ -156,6 +159,7 @@ interface SharedDao {
     suspend fun clearMembers(groupId: Long)
 
     @Insert suspend fun insertExpense(expense: SharedExpenseEntity): Long
+    @Update suspend fun updateExpense(expense: SharedExpenseEntity)
     @Insert suspend fun insertShares(shares: List<SplitShareEntity>)
 
     @Query("SELECT id FROM shared_expenses WHERE transactionId = :transactionId")

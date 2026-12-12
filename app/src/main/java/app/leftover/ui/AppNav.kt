@@ -363,17 +363,21 @@ fun AppNav(viewModel: AppViewModel) {
                     arguments = listOf(
                         navArgument("person") { type = NavType.LongType; defaultValue = -1L },
                         navArgument("group") { type = NavType.LongType; defaultValue = -1L },
+                        navArgument("edit") { type = NavType.LongType; defaultValue = -1L },
                     ),
                 ) { backStack ->
+                    val editId = backStack.arguments?.getLong("edit")?.takeIf { it > 0 }
                     SplitBillScreen(
                         snapshot = data,
                         initialPersonId = backStack.arguments?.getLong("person")?.takeIf { it > 0 },
                         initialGroupId = backStack.arguments?.getLong("group")?.takeIf { it > 0 },
                         onClose = { nav.popBackStack() },
+                        editingId = editId,
                         onAddPerson = { nav.navigate(Routes.ADD_PERSON) },
                         onSave = { expense, repeat ->
                             val mine = expense.shares[ME] ?: 0L
-                            viewModel.addSharedExpense(expense, Toast("Split saved", "${expense.title} · your share ${Money.display(mine, data.settings.hideBalances)}" + if (repeat) " · repeats monthly" else ""), repeat)
+                            if (editId != null) viewModel.updateSharedExpense(editId, expense, Toast("Split updated", "${expense.title} · your share ${Money.display(mine, data.settings.hideBalances)}"))
+                            else viewModel.addSharedExpense(expense, Toast("Split saved", "${expense.title} · your share ${Money.display(mine, data.settings.hideBalances)}" + if (repeat) " · repeats monthly" else ""), repeat)
                         },
                     )
                 }
@@ -383,6 +387,7 @@ fun AppNav(viewModel: AppViewModel) {
                         snapshot = data, personId = id, onBack = { nav.popBackStack() },
                         onSettle = { nav.navigate(Routes.settle(id)) },
                         onSplitBill = { nav.navigate(Routes.splitBill(personId = id)) },
+                        onEditExpense = { nav.navigate(Routes.splitBill(editId = it)) },
                         onUpdatePerson = viewModel::updatePerson,
                         onDeleteExpense = viewModel::deleteSharedExpense,
                         onDeleteSettlement = viewModel::deleteSettlement,
@@ -414,6 +419,7 @@ fun AppNav(viewModel: AppViewModel) {
                         onSplitBill = { nav.navigate(Routes.splitBill(groupId = id)) },
                         onSettle = { person, amount -> nav.navigate(Routes.settle(person, groupId = id, amount = amount)) },
                         onDeleteExpense = viewModel::deleteSharedExpense,
+                        onEditExpense = { nav.navigate(Routes.splitBill(editId = it)) },
                         onUpdateGroup = { g -> viewModel.updateGroup(g, data.shared.groupMembers(id).map { it.id }.toSet()) },
                     )
                 }
