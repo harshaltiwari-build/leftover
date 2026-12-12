@@ -136,7 +136,7 @@ object LeftoverIcons {
 
 /** The icon for each feature, by the label people see. Kept in one place so every screen uses the same one. */
 object FeatureIcons {
-    val tabs by lazy { linkedMapOf("Home" to LeftoverIcons.Home, "Activity" to LeftoverIcons.List, "Plan" to LeftoverIcons.Pie, "Insights" to LeftoverIcons.Trend) }
+    val tabs by lazy { linkedMapOf("Today" to LeftoverIcons.Home, "Activity" to LeftoverIcons.List, "Plan" to LeftoverIcons.Pie, "You" to LeftoverIcons.Person) }
     val quickActions by lazy { linkedMapOf("Say it" to LeftoverIcons.Mic, "Afford?" to LeftoverIcons.Tag, "Split" to LeftoverIcons.People, "Goals" to LeftoverIcons.Flag) }
     val planTabs by lazy { linkedMapOf("Budgets" to LeftoverIcons.Wallet, "Goals" to LeftoverIcons.Flag, "Bills" to LeftoverIcons.Receipt) }
     val rhythm by lazy {

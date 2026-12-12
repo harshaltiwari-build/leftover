@@ -23,7 +23,11 @@ class AffordJourneyTest : JourneyBase() {
     @Test fun affordAnswersInTodaysTerms() {
         seedExpense("Swiggy", 200)
         launchHome()
-        navigate { compose.onNodeWithText("Afford?").performClick() }
+        // The safe-today card on Today opens "Can I afford this?".
+        navigate {
+            compose.onNode(androidx.compose.ui.test.SemanticsMatcher("opens Afford") { it.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsActions.OnClick) { null }?.label == "Can I afford something?" })
+                .performClick()
+        }
         waitForText("Can I afford this?")
         compose.onNodeWithText("₹5,999").performScrollTo().performClick()
 

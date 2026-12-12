@@ -64,6 +64,7 @@ object Routes {
     fun group(id: Long) = "split/group/$id"
 
     const val INSIGHTS = "insights"
+    const val YOU = "you"
     const val RECAP = "insights/recap"
     const val REPORTS = "insights/reports"
     const val SETTINGS = "settings"
@@ -81,5 +82,5 @@ object Routes {
     const val MANDATES = "settings/sms/mandates"
     const val RULES = "settings/sms/rules"
 
-    val withBottomBar = setOf(HOME, ACTIVITY, PLAN, GOALS, BILLS, SPLIT, INSIGHTS)
+    val withBottomBar = setOf(HOME, ACTIVITY, PLAN, GOALS, BILLS, SPLIT, INSIGHTS, YOU)
 }

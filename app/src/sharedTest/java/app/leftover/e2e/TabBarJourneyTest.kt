@@ -24,7 +24,7 @@ class TabBarJourneyTest : JourneyBase() {
         // Nothing clips it: what's drawn is the whole button.
         assertEquals("Add button is clipped: $drawn vs ${add.size}", add.size.height.toFloat(), drawn.height, 1f)
 
-        val tabs = listOf("Home", "Activity", "Plan", "Insights").map { label ->
+        val tabs = listOf("Today", "Activity", "Plan", "You").map { label ->
             compose.onAllNodes(hasText(label) and isSelectable(), useUnmergedTree = false).fetchSemanticsNodes().single().boundsInWindow
         }
         val widths = tabs.map { it.width }

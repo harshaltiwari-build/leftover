@@ -19,7 +19,7 @@ class IconsJourneyTest : JourneyBase() {
 
     @Test fun iconsAppearAcrossTheApp() {
         launchHome()
-        assertIcons("home", "list", "pie", "trend", "mic", "tag", "people", "flag")
+        assertIcons("home", "list", "pie", "person")
         navigate { compose.onNodeWithContentDescription("Your profile").performClick() }
         compose.waitUntilAtLeastOneExists(hasText("Your money rhythm"), 10_000)
         assertIcons("calendar", "income", "receipt", "wallet", "jar")

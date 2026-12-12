@@ -43,10 +43,10 @@ import app.leftover.ui.theme.Type
 data class Tab(val label: String, val icon: ImageVector, val route: String, val sections: Set<String>)
 
 val tabs = listOf(
-    Tab("Home", FeatureIcons.tabs.getValue("Home"), Routes.HOME, setOf(Routes.HOME)),
+    Tab("Today", FeatureIcons.tabs.getValue("Today"), Routes.HOME, setOf(Routes.HOME)),
     Tab("Activity", FeatureIcons.tabs.getValue("Activity"), Routes.ACTIVITY, setOf(Routes.ACTIVITY)),
-    Tab("Plan", FeatureIcons.tabs.getValue("Plan"), Routes.PLAN, setOf(Routes.PLAN, Routes.GOALS, Routes.BILLS, Routes.SPLIT)),
-    Tab("Insights", FeatureIcons.tabs.getValue("Insights"), Routes.INSIGHTS, setOf(Routes.INSIGHTS)),
+    Tab("Plan", FeatureIcons.tabs.getValue("Plan"), Routes.PLAN, setOf(Routes.PLAN, Routes.GOALS, Routes.BILLS)),
+    Tab("You", FeatureIcons.tabs.getValue("You"), Routes.YOU, setOf(Routes.YOU, Routes.INSIGHTS, Routes.SPLIT)),
 )
 
 /**
@@ -63,22 +63,21 @@ fun BottomBar(currentRoute: String?, onTab: (String) -> Unit, onAdd: () -> Unit)
         Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
             Box(Modifier.fillMaxWidth().height(68.dp)) {
                 // A solid card with a soft shadow (a hairline in dark mode, where shadows vanish).
+                // Ink and lime: an ink pill in light mode; in dark mode a raised surface with a hairline, so it still reads as a bar.
                 Box(
                     Modifier.matchParentSize()
-                        .let { if (c.isDark) it else it.shadow(12.dp, Radius.xl, ambientColor = c.ink.copy(alpha = 0.12f), spotColor = c.ink.copy(alpha = 0.12f)) }
-                        .clip(Radius.xl).background(c.surface)
-                        .let { if (c.isDark) it.border(1.dp, c.hairline, Radius.xl) else it },
+                        .let { if (c.isDark) it else it.shadow(14.dp, Radius.pill, ambientColor = c.ink.copy(alpha = 0.25f), spotColor = c.ink.copy(alpha = 0.25f)) }
+                        .clip(Radius.pill).background(if (c.isDark) c.surface else c.hero)
+                        .let { if (c.isDark) it.border(1.dp, c.hairline, Radius.pill) else it },
                 )
                 Row(Modifier.matchParentSize().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     tabs.take(2).forEach { TabItem(it, currentRoute in it.sections, onTab, Modifier.weight(1f)) }
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                         Box(
-                            Modifier.offset(y = (-18).dp).size(58.dp)
-                                .let { if (c.isDark) it else it.shadow(10.dp, Radius.lg, ambientColor = c.ink.copy(alpha = 0.3f), spotColor = c.ink.copy(alpha = 0.3f)) }
-                                .clip(Radius.lg).background(c.hero)
+                            Modifier.size(52.dp).clip(Radius.pill).background(c.lime)
                                 .clickable(role = Role.Button, onClick = onAdd).semantics { contentDescription = "Add an expense" },
                             contentAlignment = Alignment.Center,
-                        ) { Icon(LeftoverIcons.Plus, null, tint = c.heroNumber, modifier = Modifier.size(26.dp)) }
+                        ) { Icon(LeftoverIcons.Plus, null, tint = c.onLime, modifier = Modifier.size(26.dp)) }
                     }
                     tabs.drop(2).forEach { TabItem(it, currentRoute in it.sections, onTab, Modifier.weight(1f)) }
                 }
@@ -94,12 +93,12 @@ private fun TabItem(tab: Tab, selected: Boolean, onTab: (String) -> Unit, modifi
         modifier.heightIn(min = 56.dp).clip(Radius.md).clickable(role = Role.Tab) { onTab(tab.route) }.semantics { this.selected = selected },
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
-        Box(
-            Modifier.size(width = 44.dp, height = 26.dp).clip(Radius.pill).background(if (selected) c.lime else Color.Transparent),
-            contentAlignment = Alignment.Center,
-        ) { FeatureIcon(tab.icon, if (selected) c.onLime else c.muted, 20.dp) }
+        // On the ink bar: the selected tab is lime, the rest a soft grey. In dark mode the bar is a surface, so use ink tones.
+        val on = c.lime
+        val off = if (c.isDark) c.muted else c.onHeroMuted
+        FeatureIcon(tab.icon, if (selected) on else off, 22.dp)
         Spacer(Modifier.height(3.dp))
-        Text(tab.label, style = if (selected) Type.smallBold else Type.small, color = if (selected) c.ink else c.muted, maxLines = 1)
+        Text(tab.label, style = if (selected) Type.smallBold else Type.small, color = if (selected) on else off, maxLines = 1)
     }
 }
 

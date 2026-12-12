@@ -420,6 +420,12 @@ fun AppNav(viewModel: AppViewModel) {
                 }
                 composable(Routes.ADD_PERSON) { AddPersonScreen(onClose = { nav.popBackStack() }, onSave = viewModel::addPerson) }
 
+                composable(Routes.YOU) {
+                    app.leftover.ui.you.YouScreen(
+                        data, onOpenProfile = { nav.navigate(Routes.PROFILE) }, onOpenInsights = { nav.navigate(Routes.INSIGHTS) },
+                        onOpenReports = { nav.navigate(Routes.REPORTS) }, onOpenSplit = { nav.navigate(Routes.SPLIT) }, onOpenSettings = { nav.navigate(Routes.SETTINGS) },
+                    )
+                }
                 composable(Routes.INSIGHTS) { InsightsScreen(data, onBack = { nav.popBackStack() }, onOpenRecap = { nav.navigate(Routes.RECAP) }, onOpenReports = { nav.navigate(Routes.REPORTS) }) }
                 composable(Routes.REPORTS) { ReportsScreen(data, onBack = { nav.popBackStack() }) }
                 composable(Routes.RECAP) { RecapScreen(data, onClose = { nav.popBackStack() }) }

@@ -114,18 +114,7 @@ fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         Header(snapshot, onToggleHide, onOpenProfile, onOpenReminders)
-        if (snapshot.settings.smsCatchUpSince > 0) {
-            val since = java.time.Instant.ofEpochMilli(snapshot.settings.smsCatchUpSince).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
-            Banner("Pick up bank texts since ${UiFormat.dayMonth(since)}", c.lavender, c.lavenderInk, trailing = "Allow", onClick = onOpenSms)
-        }
-        if (snapshot.settings.lastBackupError != null) {
-            Banner("Couldn't back up your data", c.emberBg, c.emberText, trailing = "Details", onClick = onOpenBackup)
-        }
         val noBalance = snapshot.accounts.none { it.includeInLeft && it.type != app.leftover.data.db.AccountType.CARD }
-        if (snapshot.pendingSms.isNotEmpty()) {
-            val n = snapshot.pendingSms.size
-            Banner("$n bank ${if (n == 1) "text needs" else "texts need"} a look", c.lavender, c.lavenderInk, trailing = "Review", onClick = onOpenReview)
-        }
         val hero = remember(ledger, hidden) { app.leftover.domain.HeroState.of(ledger, snapshot.settings.usualIncome, hidden) }
         HeroCard(
             snapshot, left, hidden, showHow, onToggleHow = { showHow = !showHow }, onOpenBreakdown = onOpenBreakdown, onOpenTimeline = onOpenTimeline,
@@ -139,11 +128,26 @@ fun HomeScreen(
             },
         )
         if (!noBalance) SafeTodayCard(safe, hidden, onOpenAfford)
-        QuickActions(onOpenVoice, onOpenAfford, onOpenSplit, onOpenGoals)
-        val warning = remember(ledger) { PaceWarning.worst(ledger) }
-        if (warning != null) WarningLine(warning.text(hidden), onOpenPlan) else InsightCard(snapshot, hidden, onOpenInsights)
-        CategoryTiles(snapshot, hidden, onOpenPlan)
-        NextBills(snapshot, hidden, onOpenBills)
+        val needs = remember(snapshot) {
+            app.leftover.domain.TodayNeeds.of(
+                app.leftover.domain.TodayNeeds.Inputs(
+                    ledger = ledger, bills = snapshot.bills, pendingTexts = snapshot.pendingSms.size,
+                    newMandates = snapshot.mandates.count { it.status == app.leftover.data.db.MandateStatus.NEW },
+                    catchUpSince = snapshot.settings.smsCatchUpSince.takeIf { it > 0 }?.let { java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalDate() },
+                    backupFailed = snapshot.settings.lastBackupError != null, hidden = hidden,
+                ),
+            )
+        }
+        NeedsYou(needs) { need ->
+            when (need.kind) {
+                app.leftover.domain.NeedKind.BACKUP_FAILED -> onOpenBackup()
+                app.leftover.domain.NeedKind.REVIEW -> onOpenReview()
+                app.leftover.domain.NeedKind.BILL -> onOpenBills()
+                app.leftover.domain.NeedKind.OVER_PACE -> onOpenPlan()
+                app.leftover.domain.NeedKind.CATCH_UP, app.leftover.domain.NeedKind.MANDATES -> onOpenSms()
+                app.leftover.domain.NeedKind.OWED -> onOpenSplit()
+            }
+        }
         Recent(snapshot, hidden, onOpenActivity, onOpenTransaction)
     }
 }
@@ -557,4 +561,31 @@ fun TransactionRow(tx: TransactionEntity, ledger: Ledger, hidden: Boolean, onCli
             }
         },
     )
+}
+
+/** Up to four tiles, two to a row: the things that want a tap today. Lime tiles are waiting on you; nothing shows when all is clear. */
+@Composable
+private fun NeedsYou(needs: List<app.leftover.domain.Need>, onOpen: (app.leftover.domain.Need) -> Unit) {
+    if (needs.isEmpty()) return
+    val c = Leftover.colors
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Needs you", style = Type.title, color = c.ink)
+        needs.chunked(2).forEach { pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                pair.forEach { need ->
+                    Column(
+                        Modifier.weight(1f).heightIn(min = 72.dp).clip(Radius.lg).background(if (need.highlighted) c.lime else c.surface)
+                            .let { if (need.highlighted) it else it.border(1.dp, c.hairline, Radius.lg) }
+                            .clickable(role = Role.Button) { onOpen(need) }.padding(horizontal = 14.dp, vertical = 12.dp)
+                            .semantics(mergeDescendants = true) {},
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Text(need.label, style = Type.small, color = if (need.highlighted) c.onLime else c.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(need.headline, style = Type.bodyExtra, color = if (need.highlighted) c.onLime else if (need.kind == app.leftover.domain.NeedKind.OVER_PACE || need.headline == "Overdue") c.emberText else c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
 }
