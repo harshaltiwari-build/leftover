@@ -3,6 +3,8 @@ package app.leftover.e2e
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.leftover.data.db.GoalEntity
 import app.leftover.domain.rupees
@@ -24,7 +26,7 @@ class GoalsBehindJourneyTest : JourneyBase() {
         runBlocking { app.repository.addGoal(GoalEntity(name = "Goa trip", target = rupees(30_000), perCycle = rupees(1_000), cover = "beach", targetEpochDay = date.toEpochDay())) }
         launchHome()
         navigate { compose.onNodeWithText("Plan").performClick() }
-        navigate { compose.onNodeWithText("Goals").performClick() }
+        navigate { compose.onNodeWithText("All goals").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick) }
         waitForText("Goa trip is behind")
         compose.onNodeWithText("Save ₹10,000 a payday").performClick()
         compose.waitUntil(5_000) { runBlocking { app.repository.snapshot.first().goals.single().perCycle } == rupees(10_000) }

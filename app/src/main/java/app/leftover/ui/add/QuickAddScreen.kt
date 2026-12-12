@@ -74,7 +74,7 @@ import app.leftover.ui.theme.Type
 import java.time.LocalDate
 import java.time.ZoneId
 
-private val kinds = listOf("Expense", "Income", "Transfer")
+private val kinds = listOf("Expense", "Income", "Transfer", "Split")
 
 /**
  * The fast-entry screen: amount first on a custom keypad, then a category, then Save.
@@ -92,6 +92,8 @@ fun QuickAddScreen(
     onDeleteTemplate: (Long) -> Unit,
     initialKind: String = "Expense",
     draft: EntryDraft? = null,
+    onOpenVoice: () -> Unit = {},
+    onOpenSplit: () -> Unit = {},
 ) {
     val c = Leftover.colors
     val ledger = snapshot.ledger
@@ -171,8 +173,12 @@ fun QuickAddScreen(
     Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding().imePadding().navigationBarsPadding().padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 16.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             BackButton(onClose, "Close", close = true)
-            Segmented(kinds, kind, { kind = it; categoryId = null }, Modifier.weight(1f))
+            Text("Add", style = Type.h2, color = c.ink, modifier = Modifier.weight(1f))
+            app.leftover.ui.components.IconTile(LeftoverIcons.Mic, onOpenVoice, "Say it instead")
         }
+        Spacer(Modifier.height(10.dp))
+        // Split hands over to the split-bill page, where the people and shares are chosen.
+        Segmented(kinds, kind, { if (it == "Split") onOpenSplit() else { kind = it; categoryId = null } }, Modifier.fillMaxWidth())
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Spacer(Modifier.height(10.dp))
             AmountDisplay(digits, sign = if (kind == "Income") "+" else if (kind == "Expense" && digits.isNotEmpty()) "−" else "", signColor = if (kind == "Income") c.positive else c.muted)
@@ -267,7 +273,20 @@ fun QuickAddScreen(
             }
             Spacer(Modifier.height(12.dp))
             NoteField(note) { note = it }
-            if (kind != "Transfer") {
+            // Receipt, tags and templates are used now and then: one row opens them, so the usual spend is amount, category, save.
+            var more by rememberSaveable { mutableStateOf(false) }
+            val showMore = more || receipt != null || scanned != null || tagIds.isNotEmpty() || newTag != null || deleting != null
+            if (kind != "Transfer" && !showMore) {
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(Radius.md).clickable(role = androidx.compose.ui.semantics.Role.Button) { more = true }.padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(LeftoverIcons.Plus, null, tint = c.muted, modifier = Modifier.size(16.dp))
+                    Text("Receipt, tags or a template", style = Type.captionBold, color = c.muted)
+                }
+            }
+            if (kind != "Transfer" && showMore) {
                 Spacer(Modifier.height(12.dp))
                 ScreenshotRow(
                     receipt, scanned, reading, amount, ledger,
@@ -275,7 +294,7 @@ fun QuickAddScreen(
                     onRemove = { receipt = null; scanned = null; scannedTime = null },
                 )
             }
-            if (kind != "Transfer") {
+            if (kind != "Transfer" && showMore) {
                 Spacer(Modifier.height(8.dp))
                 // Label and chips on one line, with the label in the same column as "Paid from".
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -296,7 +315,7 @@ fun QuickAddScreen(
                     }
                 }
             }
-            if (kind == "Expense" && amount > 0 && selectedCategory != null && !savedAsTemplate) {
+            if (showMore && kind == "Expense" && amount > 0 && selectedCategory != null && !savedAsTemplate) {
                 Spacer(Modifier.height(12.dp))
                 Chip("Save as a template", false, {
                     onSaveTemplate(TemplateEntity(name = note.trim().ifBlank { selectedCategory.name }.take(20), amount = amount, categoryId = selectedCategory.id, merchant = merchant.ifBlank { note.trim() }, accountId = fromAccount?.id))
@@ -311,6 +330,7 @@ fun QuickAddScreen(
         Keypad({ digits = KeypadInput.press(digits, it) }, keyHeight = 50.dp)
         Spacer(Modifier.height(12.dp))
         LButton(
+            kind = app.leftover.ui.components.ButtonKind.Lime,
             text = when {
                 amount <= 0 -> "Enter an amount"
                 needsCategory && selectedCategory == null -> "Pick a category"

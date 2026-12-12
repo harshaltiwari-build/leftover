@@ -14,7 +14,7 @@ class FeatureIconsTest {
         assertEquals("$group repeats an icon: $names", names.size, names.toSet().size)
     }
 
-    @Test fun `tab bar`() = assertDistinct("tabs", FeatureIcons.tabs, listOf("Home", "Activity", "Plan", "Insights"))
+    @Test fun `tab bar`() = assertDistinct("tabs", FeatureIcons.tabs, listOf("Today", "Activity", "Plan", "You"))
 
     @Test fun `home quick actions, with Afford and Goals told apart`() {
         assertDistinct("quick actions", FeatureIcons.quickActions, listOf("Say it", "Afford?", "Split", "Goals"))

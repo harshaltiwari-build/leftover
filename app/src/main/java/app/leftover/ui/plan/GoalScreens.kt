@@ -79,7 +79,7 @@ import java.time.format.DateTimeFormatter
 
 private val monthYear = DateTimeFormatter.ofPattern("MMM yyyy")
 
-private fun progressOf(snapshot: Snapshot, goal: GoalEntity): GoalProgress {
+internal fun progressOf(snapshot: Snapshot, goal: GoalEntity): GoalProgress {
     val saved = snapshot.ledger.goalSaved(goal.id)
     return GoalPace.progress(saved, goal.target, goal.perCycle, goal.targetEpochDay?.let(LocalDate::ofEpochDay), snapshot.cycle.nextPayday)
 }

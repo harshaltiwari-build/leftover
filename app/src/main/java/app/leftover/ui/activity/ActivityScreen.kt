@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.IntOffset
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -84,6 +85,7 @@ fun ActivityScreen(
     onOpenReview: () -> Unit,
     onDelete: (app.leftover.data.db.TransactionEntity) -> Unit,
     onRecategorize: (app.leftover.data.db.TransactionEntity, Long) -> Unit = { _, _ -> },
+    onOpenAccount: (app.leftover.data.db.AccountEntity) -> Unit = { onOpenAccounts() },
 ) {
     val c = Leftover.colors
     val ledger = snapshot.ledger
@@ -106,9 +108,9 @@ fun ActivityScreen(
                 Text("Activity", style = Type.h1, color = c.ink)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     IconTile(LeftoverIcons.Import, onOpenImport, "Import a bank statement")
-                    IconTile(LeftoverIcons.Wallet, onOpenAccounts, "Accounts")
                 }
             }
+            AccountsRow(snapshot, hidden, onOpenAccount, onOpenAccounts)
             if (snapshot.pendingSms.isNotEmpty()) {
                 Banner(
                     "${UiFormat.count(snapshot.pendingSms.size, "auto-tracked payment")} ${if (snapshot.pendingSms.size == 1) "needs" else "need"} a look",
@@ -334,5 +336,39 @@ private fun SummaryTile(label: String, amount: Long, hidden: Boolean, modifier: 
     Column(modifier.clip(Radius.md).background(c.surface).border(1.dp, c.hairline, Radius.md).padding(horizontal = 14.dp, vertical = 12.dp)) {
         Text(label, style = Type.smallBold, color = c.muted)
         Amount(amount, hidden, Type.h2, color = c.ink)
+    }
+}
+
+/** Every account at a glance, on top of Activity: banks, cash and cards, each one tap from its own page. */
+@Composable
+private fun AccountsRow(snapshot: Snapshot, hidden: Boolean, onOpen: (app.leftover.data.db.AccountEntity) -> Unit, onAll: () -> Unit) {
+    val c = Leftover.colors
+    val accounts = snapshot.accounts.filter { !it.archived }
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(accounts, key = { it.id }) { account ->
+            val balance = snapshot.ledger.balance(account.id)
+            val card = account.type == app.leftover.data.db.AccountType.CARD
+            Column(
+                Modifier.width(132.dp).clip(Radius.md).background(c.surface).border(1.dp, c.hairline, Radius.md)
+                    .clickable(role = Role.Button, onClickLabel = "Open ${account.name}") { onOpen(account) }.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(account.name, style = Type.smallBold, color = c.muted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Text(
+                    if (card) Money.display(-balance, hidden) else Money.display(balance, hidden),
+                    style = Type.bodyExtra, color = if (!card && balance < 0) c.emberText else c.ink, maxLines = 1,
+                )
+                if (card) Text("Card due", style = Type.small, color = c.muted)
+            }
+        }
+        item {
+            Column(
+                Modifier.width(96.dp).clip(Radius.md).background(c.lime).clickable(role = Role.Button, onClick = onAll).padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text("All", style = Type.smallBold, color = c.onLime)
+                Text("Accounts", style = Type.bodyExtra, color = c.onLime)
+            }
+        }
     }
 }

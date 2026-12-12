@@ -188,20 +188,8 @@ fun SettingsScreen(snapshot: Snapshot, actions: SettingsActions) {
                 }
             }
 
-            Card(padding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
-                ToggleRow("Hide balances", "Show ₹ •••• instead of amounts, everywhere in the app, widgets, notifications and shared recaps.", s.hideBalances, actions.onSetHide)
-                Divider()
-                ToggleRow("App lock", if (s.hasPin) "Ask for your Leftover PIN when you open the app." else "Ask for your fingerprint, face or screen lock when you open Leftover.", s.appLock, ::toggleLock)
-                Divider()
-                ToggleRow("Leftover PIN", "A 4 to 6 digit PIN just for this app. Works on phones without a screen lock. Locks for a while after 5 wrong tries.", s.hasPin, ::togglePin)
-                Divider()
-                ToggleRow("Hide in the app switcher", "Blank preview in recent apps. On Android 12 and older this also blocks screenshots.", s.hideInSwitcher, actions.onSetHideInSwitcher)
-            }
-            lockMessage?.let {
-                Banner(it, c.emberBg, c.emberText, trailing = "Settings", onClick = { context.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) })
-            }
-
-            Group("Your money") {
+            // Four groups: what Leftover tracks, what it reminds you of, how it keeps your data safe, and how it looks.
+            Group("Tracking") {
                 SettingsRow("Accounts and cards", "Banks, cash wallet, credit cards", actions.onOpenAccounts, value = UiFormat.count(liveAccounts, "account"))
                 Divider()
                 SettingsRow("Categories", "Names, colours, visibility", actions.onOpenCategories)
@@ -211,9 +199,7 @@ fun SettingsScreen(snapshot: Snapshot, actions: SettingsActions) {
                 SettingsRow("Money rhythm", "Payday and income", actions.onOpenRhythm, value = "Payday ${UiFormat.ordinal(s.paydayDay)}")
                 Divider()
                 SettingsRow("Bills and plans", "Bills, subscriptions and EMIs", actions.onOpenBills)
-            }
-
-            Group("Add entries automatically") {
+                Divider()
                 val on = s.smsTracking || s.captureNotifications
                 SettingsRow(
                     "Automatic tracking", "Add spends from bank texts and payment apps",
@@ -237,7 +223,15 @@ fun SettingsScreen(snapshot: Snapshot, actions: SettingsActions) {
                 SettingsRow("Reminders", "Bills due, payday, budgets and backups", actions.onOpenReminders, value = if (reminders == 0) "Off" else "$reminders on")
             }
 
-            Group("Keep your data safe") {
+            Group("Security and backup") {
+                ToggleRow("Hide balances", "Show ₹ •••• instead of amounts, everywhere in the app, widgets, notifications and shared recaps.", s.hideBalances, actions.onSetHide)
+                Divider()
+                ToggleRow("App lock", if (s.hasPin) "Ask for your Leftover PIN when you open the app." else "Ask for your fingerprint, face or screen lock when you open Leftover.", s.appLock, ::toggleLock)
+                Divider()
+                ToggleRow("Leftover PIN", "A 4 to 6 digit PIN just for this app. Works on phones without a screen lock. Locks for a while after 5 wrong tries.", s.hasPin, ::togglePin)
+                Divider()
+                ToggleRow("Hide in the app switcher", "Blank preview in recent apps. On Android 12 and older this also blocks screenshots.", s.hideInSwitcher, actions.onSetHideInSwitcher)
+                Divider()
                 SettingsRow(
                     "Backup and restore",
                     when {
@@ -256,8 +250,12 @@ fun SettingsScreen(snapshot: Snapshot, actions: SettingsActions) {
                 Divider()
                 SettingsRow("Privacy and permissions", "What Leftover can and can't access", actions.onOpenPrivacy)
             }
+            lockMessage?.let {
+                Banner(it, c.emberBg, c.emberText, trailing = "Settings", onClick = { context.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) })
+            }
 
-            Group("Look and language") {
+
+            Group("Look") {
                 SettingsRow("Appearance and language", "Theme, accent colour, font and voice language", actions.onOpenAppearance, value = "${s.accent.label} · ${s.font.label}")
                 Divider()
                 SettingsRow("About Leftover", "Version, licence, credits", actions.onOpenAbout, value = BuildConfig.VERSION_NAME)

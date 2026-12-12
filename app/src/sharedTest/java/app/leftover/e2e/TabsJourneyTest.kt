@@ -41,7 +41,7 @@ class TabsJourneyTest : JourneyBase() {
         navigate { compose.onNodeWithText("Activity").performClick() }
         compose.waitUntilAtLeastOneExists(hasText("Search merchant, note or amount"), 10_000)
         navigate { compose.onNodeWithText("Plan").performClick() }
-        compose.waitUntilAtLeastOneExists(hasText("Shared with friends"), 10_000)
+        compose.waitUntilAtLeastOneExists(hasText("Bills and EMIs"), 10_000)
         navigate { compose.onNodeWithText("You").performClick() }
         compose.waitUntilAtLeastOneExists(hasText("People and splits"), 10_000)
         navigate { compose.onNodeWithText("Insights").performClick() }

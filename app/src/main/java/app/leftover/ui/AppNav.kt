@@ -235,6 +235,8 @@ fun AppNav(viewModel: AppViewModel) {
                         onAddCategory = { name, kind -> viewModel.addCategory(CategoryEntity(name = name, icon = app.leftover.ui.theme.LeftoverIcons.guessKey(name), color = if (kind == CategoryKind.INCOME) "lime" else "grey", kind = kind)) },
                         onSaveTemplate = viewModel::addTemplate,
                         onDeleteTemplate = viewModel::deleteTemplate,
+                        onOpenVoice = { nav.navigate(Routes.VOICE) { popUpTo(Routes.ADD_PATTERN) { inclusive = true } } },
+                        onOpenSplit = { nav.navigate(Routes.splitBill()) { popUpTo(Routes.ADD_PATTERN) { inclusive = true } } },
                     )
                 }
                 composable(Routes.VOICE) {
@@ -256,8 +258,9 @@ fun AppNav(viewModel: AppViewModel) {
                 }
 
                 composable(Routes.ACTIVITY) {
-                    ActivityScreen(data, onOpenTransaction = { nav.navigate(Routes.tx(it)) }, onOpenAccounts = { nav.navigate(Routes.ACCOUNTS) }, onOpenInsights = { nav.switchTab(Routes.INSIGHTS) }, onOpenImport = { nav.navigate(Routes.IMPORT_CSV) }, onOpenReview = { nav.navigate(Routes.REVIEW) },
-                        onDelete = { tx -> viewModel.deleteWithUndo(tx, app.leftover.domain.TagTotals.tagsOf(tx.id, data.txTags)) }, onRecategorize = viewModel::recategorize)
+                    ActivityScreen(data, onOpenTransaction = { nav.navigate(Routes.tx(it)) }, onOpenAccounts = { nav.navigate(Routes.ACCOUNTS) }, onOpenInsights = { nav.navigate(Routes.INSIGHTS) }, onOpenImport = { nav.navigate(Routes.IMPORT_CSV) }, onOpenReview = { nav.navigate(Routes.REVIEW) },
+                        onDelete = { tx -> viewModel.deleteWithUndo(tx, app.leftover.domain.TagTotals.tagsOf(tx.id, data.txTags)) }, onRecategorize = viewModel::recategorize,
+                        onOpenAccount = { a -> nav.navigate(when (a.type) { app.leftover.data.db.AccountType.CARD -> Routes.card(a.id); app.leftover.data.db.AccountType.CASH -> Routes.cash(a.id); else -> Routes.editAccount(a.id) }) })
                 }
                 composable(Routes.TX, arguments = listOf(navArgument("id") { type = NavType.LongType })) { backStack ->
                     TransactionDetailScreen(data, backStack.arguments?.getLong("id") ?: 0L, onBack = { nav.popBackStack() }, onUpdate = viewModel::updateTransaction, onDelete = viewModel::deleteTransaction, onSetTags = viewModel::setTransactionTags, onAttachReceipt = viewModel::attachReceipt, onOpenOther = { nav.navigate(Routes.tx(it)) }, onDivide = viewModel::divideTransaction, onJoin = viewModel::joinParts)
@@ -302,6 +305,7 @@ fun AppNav(viewModel: AppViewModel) {
                         onOpenBreakdown = { nav.navigate(Routes.LEFT) }, onToggleRollover = { viewModel.updateCategory(it.copy(rollover = !it.rollover)) },
                         onOpenSplit = { nav.navigate(Routes.SPLIT) },
                         onSetBudget = viewModel::setSpendingBudget, onSetView = viewModel::setBudgetView,
+                        onOpenGoal = { nav.navigate(Routes.goal(it)) }, onOpenAfford = { nav.navigate(Routes.AFFORD) },
                     )
                 }
                 composable(Routes.EDIT_LIMITS) { EditLimitsScreen(data, onClose = { nav.popBackStack() }, onSave = viewModel::updateCategories) }

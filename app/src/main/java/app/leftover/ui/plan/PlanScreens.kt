@@ -106,9 +106,13 @@ fun PlanTabs(current: String, onSelect: (String) -> Unit) {
 fun PlanScaffold(title: String = "Plan", current: String, onSelectTab: (String) -> Unit, content: @Composable () -> Unit) {
     val c = Leftover.colors
     Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding()) {
-        Column(Modifier.padding(horizontal = 20.dp).padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text(title, style = Type.h1, color = c.ink)
-            PlanTabs(current, onSelectTab)
+        // Plan is one page; Goals and Bills open from it as full lists with a way back.
+        Row(Modifier.padding(horizontal = 20.dp).padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (current != Routes.PLAN) app.leftover.ui.components.BackButton({ onSelectTab(Routes.PLAN) })
+            Text(
+                when (current) { Routes.GOALS -> "Goals"; Routes.BILLS -> "Bills and EMIs"; else -> title },
+                style = Type.h1, color = c.ink,
+            )
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 20.dp).padding(top = 14.dp, bottom = 140.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             content()
@@ -226,7 +230,7 @@ private fun SpokenFor(snapshot: Snapshot, hidden: Boolean, onOpen: () -> Unit) {
 }
 
 @Composable
-fun BudgetsScreen(snapshot: Snapshot, onSelectTab: (String) -> Unit, onEditLimits: () -> Unit, onCategories: () -> Unit, onOpenTags: () -> Unit, onOpenBreakdown: () -> Unit, onToggleRollover: (CategoryEntity) -> Unit, onOpenSplit: () -> Unit = {}, onSetBudget: (Long) -> Unit = {}, onSetView: (app.leftover.domain.BudgetView) -> Unit = {}) {
+fun BudgetsScreen(snapshot: Snapshot, onSelectTab: (String) -> Unit, onEditLimits: () -> Unit, onCategories: () -> Unit, onOpenTags: () -> Unit, onOpenBreakdown: () -> Unit, onToggleRollover: (CategoryEntity) -> Unit, onOpenSplit: () -> Unit = {}, onSetBudget: (Long) -> Unit = {}, onSetView: (app.leftover.domain.BudgetView) -> Unit = {}, onOpenGoal: (Long) -> Unit = {}, onOpenAfford: () -> Unit = {}) {
     val c = Leftover.colors
     val ledger = snapshot.ledger
     val hidden = snapshot.settings.hideBalances
@@ -240,17 +244,21 @@ fun BudgetsScreen(snapshot: Snapshot, onSelectTab: (String) -> Unit, onEditLimit
     var open by rememberSaveable { mutableStateOf<Long?>(null) }
 
     PlanScaffold(current = Routes.PLAN, onSelectTab = onSelectTab) {
-        SpokenFor(snapshot, hidden, onOpenBreakdown)
-        val owed = ledger.leftToSpend.comingBack
-        Card(shape = Radius.lg, padding = PaddingValues(horizontal = 16.dp, vertical = 4.dp), modifier = Modifier.clickable(role = Role.Button, onClick = onOpenSplit)) {
-            ListRow(
-                onClick = onOpenSplit,
-                leading = { Box(Modifier.size(40.dp).clip(Radius.pill).background(CategoryPalette.of("pistachio", c.isDark).tile), contentAlignment = Alignment.Center) { Icon(LeftoverIcons.People, null, tint = c.ink, modifier = Modifier.size(20.dp)) } },
-                title = "Shared with friends",
-                subtitle = if (owed > 0) "Friends owe you ${Money.display(owed, hidden)}" else "Split bills, trips and flat costs",
-                trailing = { Icon(LeftoverIcons.Chevron, null, tint = c.subtle, modifier = Modifier.size(18.dp)) },
+        val view = snapshot.settings.budgetView
+        val period = app.leftover.domain.BudgetPeriod.of(view, snapshot.today, cycle)
+        val periodDaysLeft = (java.time.temporal.ChronoUnit.DAYS.between(snapshot.today, period.end) + 1).toInt().coerceAtLeast(1)
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            app.leftover.ui.components.Segmented(app.leftover.domain.BudgetView.entries.map { it.label }, view.label, { picked ->
+                app.leftover.domain.BudgetView.entries.firstOrNull { it.label == picked }?.let(onSetView)
+            })
+            Text(
+                "${app.leftover.domain.BudgetPeriod.title(view)} · ${UiRange.format(period.start)} – ${UiRange.format(period.end)} · $periodDaysLeft ${if (periodDaysLeft == 1) "day" else "days"} left" +
+                    if (view != app.leftover.domain.BudgetView.PAYDAY) ". Limits are per pay cycle, scaled to these days." else "",
+                style = Type.small, color = c.muted, modifier = Modifier.padding(horizontal = 4.dp),
             )
         }
+
+        SpokenFor(snapshot, hidden, onOpenBreakdown)
         Card(shape = Radius.xl, padding = PaddingValues(18.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -273,20 +281,6 @@ fun BudgetsScreen(snapshot: Snapshot, onSelectTab: (String) -> Unit, onEditLimit
                 Text("See how Left to spend is worked out", style = Type.captionBold, color = c.ink)
                 Icon(LeftoverIcons.Arrow, null, tint = c.ink, modifier = Modifier.size(14.dp))
             }
-        }
-
-        val view = snapshot.settings.budgetView
-        val period = app.leftover.domain.BudgetPeriod.of(view, snapshot.today, cycle)
-        val periodDaysLeft = (java.time.temporal.ChronoUnit.DAYS.between(snapshot.today, period.end) + 1).toInt().coerceAtLeast(1)
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            app.leftover.ui.components.Segmented(app.leftover.domain.BudgetView.entries.map { it.label }, view.label, { picked ->
-                app.leftover.domain.BudgetView.entries.firstOrNull { it.label == picked }?.let(onSetView)
-            })
-            Text(
-                "${app.leftover.domain.BudgetPeriod.title(view)} · ${UiRange.format(period.start)} – ${UiRange.format(period.end)} · $periodDaysLeft ${if (periodDaysLeft == 1) "day" else "days"} left" +
-                    if (view != app.leftover.domain.BudgetView.PAYDAY) ". Limits are per pay cycle, scaled to these days." else "",
-                style = Type.small, color = c.muted, modifier = Modifier.padding(horizontal = 4.dp),
-            )
         }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -339,6 +333,40 @@ fun BudgetsScreen(snapshot: Snapshot, onSelectTab: (String) -> Unit, onEditLimit
 
         Card(padding = PaddingValues(horizontal = 16.dp, vertical = 2.dp)) {
             app.leftover.ui.components.SettingsRow("Tags and events", "See what a trip or a wedding cost across categories", onOpenTags, value = snapshot.tags.size.takeIf { it > 0 }?.toString())
+        }
+
+        PlanSection("Bills and EMIs", "All bills", { onSelectTab(Routes.BILLS) }) {
+            val upcoming = snapshot.bills.filter { !it.archived }.map { it to ledger.billNextDue(it) }.sortedBy { it.second }.take(3)
+            if (upcoming.isEmpty()) Text("No bills yet. Add rent, Wi-Fi or a phone plan so they're set aside each cycle.", style = Type.caption, color = c.muted, modifier = Modifier.padding(vertical = 12.dp))
+            upcoming.forEachIndexed { i, (bill, due) ->
+                if (i > 0) Divider()
+                Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(bill.name, style = Type.bodyStrong, color = c.ink)
+                        Text(app.leftover.domain.TodayNeeds.whenDue(due, snapshot.today).let { if (it.startsWith("In ")) "${UiRange.format(due)} · ${it.lowercase()}" else it }, style = Type.small, color = if (due <= snapshot.today.plusDays(1)) c.emberText else c.muted)
+                    }
+                    Text(Money.display(bill.amount, hidden), style = Type.bodyExtra, color = c.ink)
+                }
+            }
+        }
+
+        PlanSection("Goals", "All goals", { onSelectTab(Routes.GOALS) }) {
+            if (snapshot.goals.isEmpty()) Text("Nothing saved for yet. A trip, a phone or an emergency fund, set aside each payday.", style = Type.caption, color = c.muted, modifier = Modifier.padding(vertical = 12.dp))
+            snapshot.goals.take(3).forEachIndexed { i, goal ->
+                if (i > 0) Divider()
+                val progress = progressOf(snapshot, goal)
+                Column(Modifier.fillMaxWidth().clickable(role = Role.Button) { onOpenGoal(goal.id) }.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.fillMaxWidth()) {
+                        Text(goal.name, style = Type.bodyStrong, color = c.ink, modifier = Modifier.weight(1f))
+                        Text("${progress.percent}%", style = Type.bodyExtra, color = c.ink)
+                    }
+                    ProgressBar(progress.percent / 100f, color = c.ink, track = c.track)
+                }
+            }
+        }
+
+        Card(padding = PaddingValues(horizontal = 16.dp, vertical = 2.dp)) {
+            app.leftover.ui.components.SettingsRow("Can I afford this?", "Answered in today's terms, before you buy", onOpenAfford, icon = LeftoverIcons.Tag)
         }
     }
 }
@@ -528,5 +556,20 @@ fun CategoriesScreen(snapshot: Snapshot, onBack: () -> Unit, onUpdate: (Category
                 }
             }
         }
+    }
+}
+
+/** A titled card on the Plan page with a link to the full list. */
+@Composable
+private fun PlanSection(title: String, linkLabel: String, onLink: () -> Unit, content: @Composable () -> Unit) {
+    val c = Leftover.colors
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, style = Type.title, color = c.ink, modifier = Modifier.weight(1f))
+            Box(Modifier.heightIn(min = 44.dp).clip(Radius.sm).clickable(role = Role.Button, onClick = onLink).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+                Text(linkLabel, style = Type.captionBold, color = c.ink)
+            }
+        }
+        Card(padding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) { content() }
     }
 }
