@@ -84,7 +84,9 @@ object DatabaseEncryption {
         val key = String(passphrase, Charsets.US_ASCII)
         val counts: Map<String, Long>
         val version: Int
-        net.zetetic.database.sqlcipher.SQLiteDatabase.openDatabase(plain.path, "", null, net.zetetic.database.sqlcipher.SQLiteDatabase.OPEN_READWRITE, null).use { db ->
+        // ATTACH creates the new file using the main connection's flags, so the plain file must be opened with CREATE too.
+        val flags = net.zetetic.database.sqlcipher.SQLiteDatabase.OPEN_READWRITE or net.zetetic.database.sqlcipher.SQLiteDatabase.CREATE_IF_NECESSARY
+        net.zetetic.database.sqlcipher.SQLiteDatabase.openDatabase(plain.path, "", null, flags, null).use { db ->
             version = db.version
             counts = tableCounts(db)
             db.execSQL("ATTACH DATABASE ? AS encrypted KEY ?", arrayOf<Any>(target.path, key))
