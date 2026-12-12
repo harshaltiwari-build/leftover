@@ -28,6 +28,9 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.semantics.text
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -50,55 +53,59 @@ val tabs = listOf(
 )
 
 /**
- * Four tabs with icons and labels and a raised Add button, on a floating card inside the thumb zone. Five equal slots
- * keep the tabs evenly spaced around Add. The card is drawn behind the row rather than clipping it, so the raised
- * button stays whole. The card is solid; there's no strip behind it, so the page shows around it, and screens leave
- * room at the bottom so their last item can scroll clear of it.
+ * A soft pill of tabs with a round Add button beside it. Only the open tab shows its name, in a white bubble; the
+ * others are icons, named for TalkBack and tests. The bar floats: screens leave room at the bottom for it.
  */
 @Composable
 fun BottomBar(currentRoute: String?, onTab: (String) -> Unit, onAdd: () -> Unit) {
     val c = Leftover.colors
-    Column(Modifier.fillMaxWidth()) {
-        // No backdrop: the bar floats and the page stays visible around and behind it.
-        Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
-            Box(Modifier.fillMaxWidth().height(68.dp)) {
-                // A solid card with a soft shadow (a hairline in dark mode, where shadows vanish).
-                // Ink and lime: an ink pill in light mode; in dark mode a raised surface with a hairline, so it still reads as a bar.
-                Box(
-                    Modifier.matchParentSize()
-                        .let { if (c.isDark) it else it.shadow(14.dp, Radius.pill, ambientColor = c.ink.copy(alpha = 0.25f), spotColor = c.ink.copy(alpha = 0.25f)) }
-                        .clip(Radius.pill).background(if (c.isDark) c.surface else c.hero)
-                        .let { if (c.isDark) it.border(1.dp, c.hairline, Radius.pill) else it },
-                )
-                Row(Modifier.matchParentSize().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    tabs.take(2).forEach { TabItem(it, currentRoute in it.sections, onTab, Modifier.weight(1f)) }
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        Box(
-                            Modifier.size(52.dp).clip(Radius.pill).background(c.lime)
-                                .clickable(role = Role.Button, onClick = onAdd).semantics { contentDescription = "Add an expense" },
-                            contentAlignment = Alignment.Center,
-                        ) { Icon(LeftoverIcons.Plus, null, tint = c.onLime, modifier = Modifier.size(26.dp)) }
-                    }
-                    tabs.drop(2).forEach { TabItem(it, currentRoute in it.sections, onTab, Modifier.weight(1f)) }
-                }
+    Row(
+        Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(
+            Modifier.weight(1f).height(64.dp)
+                .let { if (c.isDark) it else it.shadow(18.dp, Radius.pill, ambientColor = c.ink.copy(alpha = 0.18f), spotColor = c.ink.copy(alpha = 0.18f)) }
+                .clip(Radius.pill).background(if (c.isDark) c.surface else c.barPill)
+                .border(1.dp, if (c.isDark) c.hairline else Color.White.copy(alpha = 0.7f), Radius.pill)
+                .padding(6.dp)
+                .animateContentSize(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            tabs.forEach { tab ->
+                val selected = currentRoute in tab.sections
+                TabItem(tab, selected, onTab, if (selected) Modifier else Modifier.weight(1f))
             }
         }
+        Box(
+            Modifier.size(64.dp)
+                .let { if (c.isDark) it else it.shadow(14.dp, Radius.pill, ambientColor = c.ink.copy(alpha = 0.3f), spotColor = c.ink.copy(alpha = 0.3f)) }
+                .clip(Radius.pill).background(c.chipSelected)
+                .clickable(role = Role.Button, onClick = onAdd).semantics { contentDescription = "Add an expense" },
+            contentAlignment = Alignment.Center,
+        ) { Icon(LeftoverIcons.Plus, null, tint = c.onChipSelected, modifier = Modifier.size(28.dp)) }
     }
 }
 
 @Composable
 private fun TabItem(tab: Tab, selected: Boolean, onTab: (String) -> Unit, modifier: Modifier = Modifier) {
     val c = Leftover.colors
-    Column(
-        modifier.heightIn(min = 56.dp).clip(Radius.md).clickable(role = Role.Tab) { onTab(tab.route) }.semantics { this.selected = selected },
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-    ) {
-        // On the ink bar: the selected tab is lime, the rest a soft grey. In dark mode the bar is a surface, so use ink tones.
-        val on = c.lime
-        val off = if (c.isDark) c.muted else c.onHeroMuted
-        FeatureIcon(tab.icon, if (selected) on else off, 22.dp)
-        Spacer(Modifier.height(3.dp))
-        Text(tab.label, style = if (selected) Type.smallBold else Type.small, color = if (selected) on else off, maxLines = 1)
+    val base = modifier.fillMaxHeight().clip(Radius.pill)
+        .clickable(role = Role.Tab) { onTab(tab.route) }
+        .semantics { this.selected = selected }
+    if (selected) {
+        Row(
+            base.background(if (c.isDark) c.surfaceAlt else Color.White).padding(horizontal = 18.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            FeatureIcon(tab.icon, c.ink, 22.dp)
+            Text(tab.label, style = Type.bodyExtra, color = c.ink, maxLines = 1)
+        }
+    } else {
+        // Icon only; the name is still there for TalkBack.
+        Box(base.semantics { text = androidx.compose.ui.text.AnnotatedString(tab.label) }, contentAlignment = Alignment.Center) {
+            FeatureIcon(tab.icon, c.ink, 22.dp)
+        }
     }
 }
 

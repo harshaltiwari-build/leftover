@@ -56,26 +56,33 @@ data class LeftoverColors(
     val chipSelected: Color,
     val onChipSelected: Color,
     val isDark: Boolean,
+    /** The tab bar's soft pill, a lighter wash of the ground. */
+    val barPill: Color = Color(0x8CFFFFFF),
 )
 
+/**
+ * Sunny: a yellow ground, white cards, near-black buttons and selected chips, bold black numbers. Red and blue for
+ * warnings and info, green for money coming in.
+ */
 val LightColors = LeftoverColors(
-    ground = Color(0xFFF8F8F2), surface = Color(0xFFFFFFFF), surfaceAlt = Color(0xFFF4F4EE),
-    hairline = Color(0xFFECECE3), border = Color(0xFFE3E3D8), ink = Color(0xFF20251B), muted = Color(0xFF5E6357),
-    subtle = Color(0xFFB9BDB0), lime = Color(0xFFD6F478), limeDeep = Color(0xFFB7DB3E), onLime = Color(0xFF20251B),
-    lavender = Color(0xFFE4DDFB), lavenderInk = Color(0xFF2E2360), lavenderMuted = Color(0xFF4B3A8C),
-    ember = Color(0xFFE8692E), emberText = Color(0xFFA8360A), emberBg = Color(0xFFFDE7D9), positive = Color(0xFF3F5A0B),
-    track = Color(0xFFECECE3), hero = Color(0xFF20251B), onHero = Color(0xFFF8F8F2), onHeroMuted = Color(0xFFB9BDB0),
-    heroNumber = Color(0xFFD6F478), chipSelected = Color(0xFF20251B), onChipSelected = Color(0xFFF8F8F2), isDark = false,
+    ground = Color(0xFFFED137), surface = Color(0xFFFFFFFF), surfaceAlt = Color(0xFFFFF7DA),
+    hairline = Color(0xFFF0EDE3), border = Color(0xFFE9DFBE), ink = Color(0xFF16181B), muted = Color(0xFF55534C),
+    subtle = Color(0xFFA9A497), lime = Color(0xFF16181B), limeDeep = Color(0xFF16181B), onLime = Color(0xFFFFFFFF),
+    lavender = Color(0xFFDDE7FF), lavenderInk = Color(0xFF1A3A9E), lavenderMuted = Color(0xFF336CFC),
+    ember = Color(0xFFE8262B), emberText = Color(0xFFB0131A), emberBg = Color(0xFFFFE0E1), positive = Color(0xFF1B7F45),
+    track = Color(0xFFF2EFE6), hero = Color(0xFFFFFFFF), onHero = Color(0xFF16181B), onHeroMuted = Color(0xFF55534C),
+    heroNumber = Color(0xFF16181B), chipSelected = Color(0xFF16181B), onChipSelected = Color(0xFFFFFFFF), isDark = false,
+    barPill = Color(0xFFFCE59D),
 )
 
 val DarkColors = LeftoverColors(
     ground = Color(0xFF12150F), surface = Color(0xFF1D2219), surfaceAlt = Color(0xFF252B20),
     hairline = Color(0xFF2C3326), border = Color(0xFF343C2D), ink = Color(0xFFF2F2EA), muted = Color(0xFFA9AE9F),
-    subtle = Color(0xFF6B7064), lime = Color(0xFFD6F478), limeDeep = Color(0xFFB7DB3E), onLime = Color(0xFF20251B),
+    subtle = Color(0xFF6B7064), lime = Color(0xFFFED137), limeDeep = Color(0xFFE5B81E), onLime = Color(0xFF20251B),
     lavender = Color(0xFF2A2540), lavenderInk = Color(0xFFE9E3FF), lavenderMuted = Color(0xFFC9BEFA),
     ember = Color(0xFFE8692E), emberText = Color(0xFFF6B08A), emberBg = Color(0xFF3A2418), positive = Color(0xFFC5E86B),
-    track = Color(0xFF2C3326), hero = Color(0xFFD6F478), onHero = Color(0xFF20251B), onHeroMuted = Color(0xFF3A4033),
-    heroNumber = Color(0xFF20251B), chipSelected = Color(0xFFD6F478), onChipSelected = Color(0xFF20251B), isDark = true,
+    track = Color(0xFF2C3326), hero = Color(0xFFFED137), onHero = Color(0xFF20251B), onHeroMuted = Color(0xFF3A4033),
+    heroNumber = Color(0xFF20251B), chipSelected = Color(0xFFFED137), onChipSelected = Color(0xFF20251B), isDark = true,
 )
 
 /** Dark mode on true black, for OLED screens: the ground goes to #000 and surfaces step up from it. */
@@ -203,7 +210,7 @@ object Type {
 data class AccentColor(val fill: Color, val deep: Color)
 
 fun accentOf(accent: Accent): AccentColor = when (accent) {
-    Accent.LIME -> AccentColor(Color(0xFFD6F478), Color(0xFFB7DB3E))
+    Accent.LIME -> AccentColor(Color(0xFFFED137), Color(0xFFE5B81E))
     Accent.LAVENDER -> AccentColor(Color(0xFFC9BEFA), Color(0xFF9F8DF2))
     Accent.PEACH -> AccentColor(Color(0xFFF6C2A0), Color(0xFFEB9A66))
     Accent.SKY -> AccentColor(Color(0xFFAFCFEA), Color(0xFF7FAEDB))
@@ -213,7 +220,8 @@ private fun LeftoverColors.withAccent(accent: Accent): LeftoverColors {
     if (accent == Accent.LIME) return this
     val a = accentOf(accent)
     return if (isDark) copy(lime = a.fill, limeDeep = a.deep, hero = a.fill, chipSelected = a.fill)
-    else copy(lime = a.fill, limeDeep = a.deep, heroNumber = a.fill)
+    // In light mode the accent is the page colour itself, like Sunny's yellow.
+    else copy(ground = a.fill, barPill = Color.White.copy(alpha = 0.55f))
 }
 
 private val LocalColors = staticCompositionLocalOf { LightColors }

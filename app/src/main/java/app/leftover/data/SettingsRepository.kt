@@ -18,7 +18,7 @@ private val Context.dataStore by preferencesDataStore(name = "settings")
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 /** The brand highlight colour, picked in Settings → Appearance. */
-enum class Accent(val label: String) { LIME("Lime"), LAVENDER("Lavender"), PEACH("Peach"), SKY("Sky") }
+enum class Accent(val label: String) { LIME("Sunny"), LAVENDER("Lavender"), PEACH("Peach"), SKY("Sky") }
 
 /** The app's font. Bricolage is used for big numbers and titles only, with Manrope for reading. */
 enum class AppFont(val label: String, val note: String) {

@@ -24,15 +24,12 @@ class TabBarJourneyTest : JourneyBase() {
         // Nothing clips it: what's drawn is the whole button.
         assertEquals("Add button is clipped: $drawn vs ${add.size}", add.size.height.toFloat(), drawn.height, 1f)
 
+        // The open tab is a wide bubble with its name; the other three are icons of equal width, all before Add.
         val tabs = listOf("Today", "Activity", "Plan", "You").map { label ->
             compose.onAllNodes(hasText(label) and isSelectable(), useUnmergedTree = false).fetchSemanticsNodes().single().boundsInWindow
         }
-        val widths = tabs.map { it.width }
-        assertTrue("tab widths differ: $widths", widths.max() - widths.min() < 2f)
-        // The gaps either side of the Add button match.
-        val leftGap = drawn.left - tabs[1].right
-        val rightGap = tabs[2].left - drawn.right
-        assertTrue("gaps $leftGap vs $rightGap", abs(leftGap - rightGap) < 2f)
-        assertTrue(compose.onAllNodes(hasContentDescription("Add an expense")).fetchSemanticsNodes().size == 1)
+        val others = tabs.drop(1).map { it.width }
+        assertTrue("icon tabs differ: $others", others.max() - others.min() < 2f)
+        assertTrue("tabs overlap Add", tabs.all { it.right <= drawn.left })
     }
 }
