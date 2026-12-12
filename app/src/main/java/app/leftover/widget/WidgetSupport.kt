@@ -41,6 +41,7 @@ internal object Widgets {
     suspend fun refreshAll(context: Context) {
         LeftoverWidget().updateAll(context)
         QuickLogWidget().updateAll(context)
+        BillsWidget().updateAll(context)
     }
 
     suspend fun model(context: Context): WidgetModel {
