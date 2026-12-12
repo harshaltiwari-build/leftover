@@ -50,7 +50,7 @@ Opening animation, onboarding, Home, Quick add, Activity, Accounts, Budgets, Goa
 - [x] **UPI-app notifications** as a second source, from an allow-list of apps you tick, with a separate Notification-access switch and de-duplication against bank texts.
 - [ ] More bank formats. The reader is tested on common shapes only, so unfamiliar wording goes to review; reports of texts it misreads (with the numbers and names removed) are welcome.
 - [x] **Linking an account to its digits** from the account screen (Edit account → last digits), not only from the review queue.
-- [ ] Re-run the scan automatically after a restore or reinstall.
+- [x] **Catch up after a restore or reinstall**: a restored backup remembers when it was made, and the bank texts that arrived since then are read once the SMS permission is there (automatically if it already is; otherwise a note on Home leads to it). It never reaches back before the backup, so nothing is added twice.
 - ⚠️ Google Play restricts the SMS permission and requires a permission declaration. Sideloaded / F-Droid builds are not affected.
 
 ## v0.5: money you owe, reminders and safety

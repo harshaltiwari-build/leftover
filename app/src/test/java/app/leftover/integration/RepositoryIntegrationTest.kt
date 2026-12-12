@@ -214,4 +214,17 @@ class RepositoryIntegrationTest {
         assertNull(cleared.pinHash)
         assertEquals(0, cleared.pinFailures)
     }
+
+    @Test fun `restoring a backup with bank-text entries asks for a catch-up from the backup time`() = runBlocking {
+        val made = now() - 3 * 86_400_000L
+        val fromText = app.leftover.data.db.TransactionEntity(type = TxType.EXPENSE, amount = rupees(120), accountId = account(), occurredAt = made - 60_000, source = app.leftover.data.db.TxSource.SMS)
+        repo.addTransaction(fromText)
+        val backup = app.leftover.data.BackupCodec.decode(repo.createBackupText().text).copy(exportedAt = made)
+        repo.restoreBackup(backup)
+        assertEquals(made, settings.settings.first().smsCatchUpSince)
+
+        val manualOnly = backup.copy(transactions = backup.transactions.map { it.copy(source = app.leftover.data.db.TxSource.MANUAL) })
+        repo.restoreBackup(manualOnly)
+        assertEquals(0L, settings.settings.first().smsCatchUpSince)
+    }
 }

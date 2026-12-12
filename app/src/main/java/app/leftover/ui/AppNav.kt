@@ -207,6 +207,7 @@ fun AppNav(viewModel: AppViewModel) {
                         onOpenTimeline = { nav.navigate(Routes.TIMELINE) },
                         onOpenProfile = { nav.navigate(Routes.PROFILE) },
                         onOpenSplit = { nav.navigate(Routes.SPLIT) },
+                        onOpenSms = { nav.navigate(Routes.SMS) },
                         onOpenPlan = { nav.switchTab(Routes.PLAN) },
                     )
                 }
@@ -428,7 +429,7 @@ fun AppNav(viewModel: AppViewModel) {
                         onScan = viewModel::scanInbox, onOpenReview = { nav.navigate(Routes.REVIEW) }, onOpenRules = { nav.navigate(Routes.RULES) },
                         onOpenMandates = { nav.navigate(Routes.MANDATES) }, onSetIgnored = viewModel::setSenderIgnored, onAcceptLinks = viewModel::setAcceptLinks,
                         onSetAutoSave = viewModel::setSmsAutoSave, onSetNotify = viewModel::setSmsNotify, onSetNotifications = viewModel::setCaptureNotifications, onSetNotificationApp = viewModel::setNotificationApp,
-                        onDeleteData = viewModel::deleteSmsData,
+                        onDeleteData = viewModel::deleteSmsData, onCatchUp = viewModel::catchUpSms,
                     )
                 }
                 composable(Routes.BACKUP) {

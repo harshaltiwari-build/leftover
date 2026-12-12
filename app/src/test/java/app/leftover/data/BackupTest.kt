@@ -66,7 +66,7 @@ class BackupTest {
 
     @Test fun everythingSurvivesAWriteAndRead() {
         val back = BackupCodec.decode(BackupCodec.encode(sample, 123))
-        assertEquals(sample, back)
+        assertEquals(sample.copy(exportedAt = 123), back)
     }
 
     @Test fun missingOptionalFieldsStayNull() {

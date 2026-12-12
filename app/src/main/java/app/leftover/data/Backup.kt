@@ -69,6 +69,8 @@ data class BackupData(
     val perks: List<CardPerkEntity> = emptyList(),
     val challenges: List<ChallengeEntity> = emptyList(),
     val recurring: List<RecurringSplitEntity> = emptyList(),
+    /** When the backup file was made (0 when unknown). Not written as a field: it's the file's own exportedAt. */
+    val exportedAt: Long = 0,
 )
 
 class BackupException(message: String) : Exception(message)
@@ -180,6 +182,7 @@ object BackupCodec {
         try {
             val s = root.getJSONObject("settings")
             val data = BackupData(
+                exportedAt = root.optLong("exportedAt", 0L),
                 settings = BackupSettings(
                     name = s.optString("name"),
                     paydayDay = s.optInt("paydayDay", 1).coerceIn(1, 31),

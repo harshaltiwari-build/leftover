@@ -44,6 +44,8 @@ data class Settings(
     val budgetAlerts: Boolean = false,
     /** Master switch for reading bank texts. Off until the user turns it on. */
     val smsTracking: Boolean = false,
+    /** After a restore: bank texts from this time on haven't been read yet. 0 when there's nothing to catch up on. */
+    val smsCatchUpSince: Long = 0,
     /** Backup protection: the salt and the key (wrapped by Android Keystore). Null when backups are not passphrase-protected. */
     /** Plan on the leanest recent month and treat the rest as a buffer. */
     val irregularIncome: Boolean = false,
@@ -116,6 +118,7 @@ class SettingsRepository(private val context: Context) {
         val budgetAlerts = booleanPreferencesKey("budget_alerts")
         val reminderSent = stringSetPreferencesKey("reminder_sent")
         val smsTracking = booleanPreferencesKey("sms_tracking")
+        val smsCatchUpSince = longPreferencesKey("sms_catch_up_since")
         val acceptLinks = booleanPreferencesKey("accept_links")
         val captureNotifications = booleanPreferencesKey("capture_notifications")
         val smsAutoSave = booleanPreferencesKey("sms_auto_save")
@@ -163,6 +166,7 @@ class SettingsRepository(private val context: Context) {
         paydayReminder = this[Keys.paydayReminder] ?: false,
         budgetAlerts = this[Keys.budgetAlerts] ?: false,
         smsTracking = this[Keys.smsTracking] ?: false,
+        smsCatchUpSince = this[Keys.smsCatchUpSince] ?: 0L,
         acceptLinks = this[Keys.acceptLinks] ?: false,
         captureNotifications = this[Keys.captureNotifications] ?: false,
         smsAutoSave = this[Keys.smsAutoSave] ?: true,
@@ -265,6 +269,7 @@ class SettingsRepository(private val context: Context) {
         it[Keys.notificationApps] = if (allowed) current + packageName else current - packageName
     }
     suspend fun setSmsTracking(value: Boolean) = context.dataStore.edit { it[Keys.smsTracking] = value }
+    suspend fun setSmsCatchUpSince(at: Long) = context.dataStore.edit { it[Keys.smsCatchUpSince] = at }
     suspend fun setPaydayDay(value: Int) = context.dataStore.edit { it[Keys.paydayDay] = value }
     suspend fun setName(value: String) = context.dataStore.edit { it[Keys.name] = value }
     suspend fun setSpendingBudget(paise: Long) = context.dataStore.edit { it[Keys.spendingBudget] = paise.coerceIn(0, MAX_BUDGET) }

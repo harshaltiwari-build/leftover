@@ -532,6 +532,7 @@ class LeftoverRepository(private val db: LeftoverDatabase, private val settingsR
             }
         }
         settingsRepository.restore(data.settings)
+        settingsRepository.setSmsCatchUpSince(app.leftover.domain.SmsCatchUp.since(data, System.currentTimeMillis()) ?: 0L)
     }
 
     // ---- automatic tracking from bank texts ----

@@ -100,6 +100,7 @@ fun HomeScreen(
     onOpenSplit: () -> Unit = {},
     onOpenPlan: () -> Unit = onOpenBills,
     onOpenReminders: () -> Unit = {},
+    onOpenSms: () -> Unit = {},
 ) {
     val c = Leftover.colors
     val ledger = snapshot.ledger
@@ -113,6 +114,10 @@ fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         Header(snapshot, onToggleHide, onOpenProfile, onOpenReminders)
+        if (snapshot.settings.smsCatchUpSince > 0) {
+            val since = java.time.Instant.ofEpochMilli(snapshot.settings.smsCatchUpSince).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+            Banner("Pick up bank texts since ${UiFormat.dayMonth(since)}", c.lavender, c.lavenderInk, trailing = "Allow", onClick = onOpenSms)
+        }
         if (snapshot.settings.lastBackupError != null) {
             Banner("Couldn't back up your data", c.emberBg, c.emberText, trailing = "Details", onClick = onOpenBackup)
         }

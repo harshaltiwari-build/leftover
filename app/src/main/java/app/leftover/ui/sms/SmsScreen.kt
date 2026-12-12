@@ -79,6 +79,7 @@ fun SmsScreen(
     onSetNotifications: (Boolean) -> Unit,
     onSetNotificationApp: (String, Boolean) -> Unit,
     onDeleteData: () -> Unit,
+    onCatchUp: (onDone: (ScanResult?) -> Unit) -> Unit = {},
 ) {
     val c = Leftover.colors
     val context = LocalContext.current
@@ -128,6 +129,18 @@ fun SmsScreen(
     val askToRead = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) startScan() else scanMessage = "The SMS permission wasn't granted, so nothing was read."
     }
+    var catchingUp by rememberSaveable { mutableStateOf(false) }
+    var catchUpMessage by rememberSaveable { mutableStateOf<String?>(null) }
+    fun startCatchUp() {
+        catchingUp = true
+        onCatchUp { result ->
+            catchingUp = false
+            catchUpMessage = if (result == null) "The SMS permission wasn't granted, so nothing was read." else null
+        }
+    }
+    val askToCatchUp = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) startCatchUp() else catchUpMessage = "The SMS permission wasn't granted, so nothing was read."
+    }
 
     Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -139,6 +152,21 @@ fun SmsScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ReadList("We read", listOf("Debit and credit alerts", "Card and UPI payments", "Bill and EMI notices"), Modifier.weight(1f), good = true)
                     ReadList("We never read", listOf("OTPs and passwords", "Personal chats", "Promotions"), Modifier.weight(1f), good = false)
+                }
+            }
+            if (snapshot.settings.smsCatchUpSince > 0) {
+                val since = java.time.Instant.ofEpochMilli(snapshot.settings.smsCatchUpSince).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+                Card(padding = PaddingValues(16.dp)) {
+                    Text("Catch up since your backup", style = Type.bodyExtra, color = c.ink)
+                    Text(
+                        "Your restored backup is from ${UiFormat.dayMonth(since)}. Leftover can read the bank texts that arrived since then, the same way as Scan now.",
+                        style = Type.caption, color = c.muted, modifier = Modifier.padding(top = 6.dp),
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    LButton(if (catchingUp) "Reading texts…" else "Catch up now", enabled = !catchingUp, kind = ButtonKind.Lime, height = 48.dp, onClick = {
+                        if (has(Manifest.permission.READ_SMS)) startCatchUp() else askToCatchUp.launch(Manifest.permission.READ_SMS)
+                    })
+                    catchUpMessage?.let { Text(it, style = Type.caption, color = c.emberText, modifier = Modifier.padding(top = 10.dp)) }
                 }
             }
             Card(color = c.lavender, bordered = false, padding = PaddingValues(16.dp)) {

@@ -110,6 +110,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { repository.ensureCategories() }
     }
 
+    // A catch-up left over from a restore runs as soon as the SMS permission is there (it may have been granted outside the app).
+    init { catchUpSms() }
+
     fun showToast(toast: Toast) {
         toastJob?.cancel()
         _toast.value = toast
@@ -404,6 +407,24 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun dismissPending(id: Long) = run { repository.dismissPending(id) }
     fun deleteSmsData() = run { repository.deleteSmsData() }
 
+    /**
+     * After a restore: reads the bank texts that arrived since the backup was made. Does nothing until the SMS permission
+     * is granted (Home shows a note until then). [onDone] gets null when it couldn't run.
+     */
+    fun catchUpSms(onDone: (ScanResult?) -> Unit = {}) {
+        viewModelScope.launch {
+            val since = settings.settings.first().smsCatchUpSince
+            if (since <= 0 || !SmsInboxScanner.hasPermission(app)) { onDone(null); return@launch }
+            val result = SmsInboxScanner.scan(app, app.ingestor, since)
+            if (result != null) {
+                settings.setSmsCatchUpSince(0)
+                val found = result.saved + result.queued
+                showToast(Toast("Caught up on bank texts", if (found == 0) "Nothing new since your backup" else "${result.saved} added, ${result.queued} waiting for review"))
+            }
+            onDone(result)
+        }
+    }
+
     /** Looks back through the inbox once. Returns null to [onDone] when the SMS permission is missing. */
     fun scanInbox(days: Int, onDone: (ScanResult?) -> Unit) {
         viewModelScope.launch {
@@ -441,6 +462,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 if (BackupCrypto.looksEncrypted(text)) RestoreOutcome.NeedsPassphrase(text)
                 else {
                     repository.restoreBackup(BackupCodec.decode(text))
+                    catchUpSms()
                     RestoreOutcome.Done
                 }
             } catch (e: BackupException) {
@@ -458,6 +480,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             val outcome = try {
                 val plain = withContext(Dispatchers.Default) { BackupCrypto.decrypt(text, passphrase) }
                 repository.restoreBackup(BackupCodec.decode(plain))
+                catchUpSms()
                 RestoreOutcome.Done
             } catch (e: WrongPassphraseException) {
                 RestoreOutcome.Failed(e.message.orEmpty())
