@@ -285,6 +285,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         showToast(Toast("Divided into ${parts.size} parts", "Each part counts in its own category"))
     }
     fun joinParts(id: Long) = run { repository.joinParts(id) }
+    fun setBudgetView(view: app.leftover.domain.BudgetView) = run { settings.setBudgetView(view) }
 
     // Accounts and categories
     fun addAccount(account: AccountEntity) = run { repository.addAccount(account) }

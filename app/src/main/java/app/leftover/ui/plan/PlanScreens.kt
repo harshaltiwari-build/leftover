@@ -226,7 +226,7 @@ private fun SpokenFor(snapshot: Snapshot, hidden: Boolean, onOpen: () -> Unit) {
 }
 
 @Composable
-fun BudgetsScreen(snapshot: Snapshot, onSelectTab: (String) -> Unit, onEditLimits: () -> Unit, onCategories: () -> Unit, onOpenTags: () -> Unit, onOpenBreakdown: () -> Unit, onToggleRollover: (CategoryEntity) -> Unit, onOpenSplit: () -> Unit = {}, onSetBudget: (Long) -> Unit = {}) {
+fun BudgetsScreen(snapshot: Snapshot, onSelectTab: (String) -> Unit, onEditLimits: () -> Unit, onCategories: () -> Unit, onOpenTags: () -> Unit, onOpenBreakdown: () -> Unit, onToggleRollover: (CategoryEntity) -> Unit, onOpenSplit: () -> Unit = {}, onSetBudget: (Long) -> Unit = {}, onSetView: (app.leftover.domain.BudgetView) -> Unit = {}) {
     val c = Leftover.colors
     val ledger = snapshot.ledger
     val hidden = snapshot.settings.hideBalances
@@ -275,6 +275,20 @@ fun BudgetsScreen(snapshot: Snapshot, onSelectTab: (String) -> Unit, onEditLimit
             }
         }
 
+        val view = snapshot.settings.budgetView
+        val period = app.leftover.domain.BudgetPeriod.of(view, snapshot.today, cycle)
+        val periodDaysLeft = (java.time.temporal.ChronoUnit.DAYS.between(snapshot.today, period.end) + 1).toInt().coerceAtLeast(1)
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            app.leftover.ui.components.Segmented(app.leftover.domain.BudgetView.entries.map { it.label }, view.label, { picked ->
+                app.leftover.domain.BudgetView.entries.firstOrNull { it.label == picked }?.let(onSetView)
+            })
+            Text(
+                "${app.leftover.domain.BudgetPeriod.title(view)} · ${UiRange.format(period.start)} – ${UiRange.format(period.end)} · $periodDaysLeft ${if (periodDaysLeft == 1) "day" else "days"} left" +
+                    if (view != app.leftover.domain.BudgetView.PAYDAY) ". Limits are per pay cycle, scaled to these days." else "",
+                style = Type.small, color = c.muted, modifier = Modifier.padding(horizontal = 4.dp),
+            )
+        }
+
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("Categories", style = Type.title, color = c.ink)
             Row {
@@ -290,8 +304,8 @@ fun BudgetsScreen(snapshot: Snapshot, onSelectTab: (String) -> Unit, onEditLimit
         Card(padding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
             snapshot.categories.filter { it.kind == CategoryKind.EXPENSE && !it.hidden }.forEachIndexed { index, cat ->
                 if (index > 0) Divider()
-                val spent = ledger.spent(cat.id).coerceAtLeast(0)
-                val limit = cat.budgetLimit
+                val spent = ledger.spent(cat.id, period).coerceAtLeast(0)
+                val limit = cat.budgetLimit?.let { app.leftover.domain.BudgetPeriod.scaledLimit(it, period, cycle) }
                 val over = limit != null && spent > limit
                 val expanded = open == cat.id
                 Column(Modifier.fillMaxWidth().clickable(role = Role.Button) { open = if (expanded) null else cat.id }.padding(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -312,10 +326,10 @@ fun BudgetsScreen(snapshot: Snapshot, onSelectTab: (String) -> Unit, onEditLimit
                         ProgressBar(spent.toFloat() / limit, color = if (over) c.ember else c.ink, track = if (over) c.emberBg else c.track)
                     }
                     if (expanded) {
-                        val average = (1..3).map { ledger.spent(cat.id, cycle.back(it)).coerceAtLeast(0) }.average().toLong()
+                        val average = (1..3).map { ledger.spent(cat.id, app.leftover.domain.BudgetPeriod.of(view, snapshot.today, cycle, back = it)).coerceAtLeast(0) }.average().toLong()
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            InfoPill("Avg last 3 cycles", Money.display(average, hidden), Modifier.weight(1f))
-                            InfoPill("Per day now", if (limit != null && !over) Money.display((limit - spent) / daysLeft, hidden) else "₹0", Modifier.weight(1f))
+                            InfoPill(app.leftover.domain.BudgetPeriod.averageLabel(view), Money.display(average, hidden), Modifier.weight(1f))
+                            InfoPill("Per day now", if (limit != null && !over) Money.display((limit - spent) / periodDaysLeft, hidden) else "₹0", Modifier.weight(1f))
                         }
                         ToggleRow("Roll unspent into next cycle", null, cat.rollover, { onToggleRollover(cat) })
                     }

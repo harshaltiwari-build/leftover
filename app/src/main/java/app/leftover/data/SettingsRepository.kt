@@ -51,6 +51,8 @@ data class Settings(
     val irregularIncome: Boolean = false,
     /** Language the voice recogniser listens for: "en-IN" or "hi-IN". */
     val voiceLanguage: String = "en-IN",
+    /** How the Budgets page counts: by pay cycle, week or calendar month. */
+    val budgetView: app.leftover.domain.BudgetView = app.leftover.domain.BudgetView.PAYDAY,
     /** Lets other apps hand entries to Leftover through a link. They only ever land in the review queue. */
     val acceptLinks: Boolean = false,
     /** Reads payment-app notifications from the apps in [notificationApps]. Needs Notification access in Android settings. */
@@ -129,6 +131,7 @@ class SettingsRepository(private val context: Context) {
         val notificationApps = stringSetPreferencesKey("notification_apps")
         val irregularIncome = booleanPreferencesKey("irregular_income")
         val voiceLanguage = stringPreferencesKey("voice_language")
+        val budgetView = stringPreferencesKey("budget_view")
         val backupSalt = stringPreferencesKey("backup_salt")
         val backupWrappedKey = stringPreferencesKey("backup_wrapped_key")
         val autoBackup = booleanPreferencesKey("auto_backup")
@@ -177,6 +180,7 @@ class SettingsRepository(private val context: Context) {
         notificationApps = this[Keys.notificationApps] ?: emptySet(),
         irregularIncome = this[Keys.irregularIncome] ?: false,
         voiceLanguage = this[Keys.voiceLanguage] ?: "en-IN",
+        budgetView = app.leftover.domain.BudgetPeriod.parse(this[Keys.budgetView]),
         backupSalt = this[Keys.backupSalt],
         backupWrappedKey = this[Keys.backupWrappedKey],
         autoBackup = this[Keys.autoBackup] ?: false,
@@ -254,6 +258,7 @@ class SettingsRepository(private val context: Context) {
     }
     suspend fun setIrregularIncome(value: Boolean) = context.dataStore.edit { it[Keys.irregularIncome] = value }
     suspend fun setVoiceLanguage(value: String) = context.dataStore.edit { it[Keys.voiceLanguage] = value }
+    suspend fun setBudgetView(value: app.leftover.domain.BudgetView) = context.dataStore.edit { it[Keys.budgetView] = value.name }
     suspend fun setIncome(incomeType: String, usualIncome: Long) = context.dataStore.edit { it[Keys.incomeType] = incomeType; it[Keys.usualIncome] = usualIncome }
     suspend fun setAcceptLinks(value: Boolean) = context.dataStore.edit { it[Keys.acceptLinks] = value }
     suspend fun keepSubscription(id: Long) = context.dataStore.edit { it[Keys.keptSubscriptions] = (it[Keys.keptSubscriptions] ?: emptySet()) + id.toString() }
