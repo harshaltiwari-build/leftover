@@ -308,6 +308,19 @@ class LeftoverRepository(private val db: LeftoverDatabase, private val settingsR
         id
     }
 
+    /**
+     * Deletes a group but never money: its bills, settlements and repeating bills stay, just without a group,
+     * so every balance with a friend is the same before and after.
+     */
+    suspend fun deleteGroup(groupId: Long) = db.withTransaction {
+        val shared = db.shared()
+        shared.ungroupExpenses(groupId)
+        shared.ungroupSettlements(groupId)
+        shared.ungroupRecurring(groupId)
+        shared.clearMembers(groupId)
+        shared.deleteGroup(groupId)
+    }
+
     suspend fun updateGroup(group: GroupEntity, memberIds: Set<Long>) = db.withTransaction {
         db.shared().updateGroup(group)
         db.shared().clearMembers(group.id)

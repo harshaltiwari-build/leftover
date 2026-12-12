@@ -337,6 +337,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun updatePerson(person: PersonEntity) = run { repository.updatePerson(person) }
     fun addGroup(group: GroupEntity, memberIds: Set<Long>) = run { repository.addGroup(group, memberIds) }
     fun updateGroup(group: GroupEntity, memberIds: Set<Long>) = run { repository.updateGroup(group, memberIds) }
+    fun deleteGroup(id: Long) = run { repository.deleteGroup(id) }
     private companion object {
         /** How long the app can be out of sight before it asks to be unlocked again. */
         const val RELOCK_AFTER_MILLIS = 30_000L

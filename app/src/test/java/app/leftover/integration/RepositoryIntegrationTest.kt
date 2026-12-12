@@ -133,7 +133,8 @@ class RepositoryIntegrationTest {
         val oldId = repo.addAccount(app.leftover.data.db.AccountEntity(name = "Old savings", type = app.leftover.data.db.AccountType.BANK, openingBalance = 0, includeInLeft = true))
         repo.addTransaction(TransactionEntity(type = TxType.INCOME, amount = rupees(100), accountId = oldId, categoryId = food(), occurredAt = now()))
         repo.addTransaction(TransactionEntity(type = TxType.EXPENSE, amount = rupees(100), accountId = oldId, categoryId = food(), occurredAt = now()))
-        db.bills().insertAll(listOf(app.leftover.data.db.BillEntity(name = "Wi-Fi", amount = rupees(599), dueDay = 10, icon = "wifi", accountId = oldId)))
+        // Due on the last day of the month: always before the next payday (the 1st), whatever today is.
+        db.bills().insertAll(listOf(app.leftover.data.db.BillEntity(name = "Wi-Fi", amount = rupees(599), dueDay = 31, icon = "wifi", accountId = oldId)))
         val old = repo.snapshot.first().accounts.single { it.id == oldId }
         repo.setAccountHidden(old, true)
         val s = repo.snapshot.first()

@@ -158,6 +158,11 @@ interface SharedDao {
     @Query("DELETE FROM group_members WHERE groupId = :groupId")
     suspend fun clearMembers(groupId: Long)
 
+    @Query("UPDATE shared_expenses SET groupId = NULL WHERE groupId = :groupId") suspend fun ungroupExpenses(groupId: Long)
+    @Query("UPDATE settlements SET groupId = NULL WHERE groupId = :groupId") suspend fun ungroupSettlements(groupId: Long)
+    @Query("UPDATE recurring_splits SET groupId = NULL WHERE groupId = :groupId") suspend fun ungroupRecurring(groupId: Long)
+    @Query("DELETE FROM friend_groups WHERE id = :groupId") suspend fun deleteGroup(groupId: Long)
+
     @Insert suspend fun insertExpense(expense: SharedExpenseEntity): Long
     @Update suspend fun updateExpense(expense: SharedExpenseEntity)
     @Insert suspend fun insertShares(shares: List<SplitShareEntity>)

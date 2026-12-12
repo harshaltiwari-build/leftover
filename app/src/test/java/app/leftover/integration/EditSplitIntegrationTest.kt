@@ -9,6 +9,8 @@ import app.leftover.data.NewSharedExpense
 import app.leftover.data.OnboardingAnswers
 import app.leftover.data.SettingsRepository
 import app.leftover.data.db.LeftoverDatabase
+import app.leftover.data.db.GroupEntity
+import app.leftover.data.db.GroupKind
 import app.leftover.data.db.PersonEntity
 import app.leftover.data.db.TxFeeling
 import app.leftover.domain.ME
@@ -76,5 +78,23 @@ class EditSplitIntegrationTest {
         val txId = db.shared().expense(id)!!.transactionId!!
         assertEquals(rupees(400), db.transactions().get(txId)!!.amount)
         assertEquals(1, db.transactions().all().size)
+    }
+
+    @Test fun `deleting a group keeps its bills and every balance`() = runBlocking {
+        val group = repo.addGroup(GroupEntity(name = "Goa", kind = GroupKind.TRIP), setOf(friend))
+        val id = repo.addSharedExpense(bill(rupees(1_000), shares = mapOf(ME to rupees(500), friend to rupees(500))).copy(groupId = group))
+        val before = repo.snapshot.first()
+        val owedBefore = before.shared.sharesOf(id).sumOf { it.amount }
+        val leftBefore = before.ledger.leftToSpend.left
+
+        repo.deleteGroup(group)
+
+        val after = repo.snapshot.first()
+        assertEquals(true, after.shared.groups.none { it.id == group })
+        assertNull(db.shared().expense(id)!!.groupId)
+        assertEquals(owedBefore, after.shared.sharesOf(id).sumOf { it.amount })
+        assertEquals(leftBefore, after.ledger.leftToSpend.left)
+        assertEquals(0, db.shared().allMembers().count { it.groupId == group })
+        assertEquals(0, db.shared().allGroups().count { it.id == group })
     }
 }

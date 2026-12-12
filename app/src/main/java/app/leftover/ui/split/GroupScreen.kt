@@ -64,6 +64,7 @@ fun GroupScreen(
     onSettle: (personId: Long, amount: Long) -> Unit,
     onDeleteExpense: (Long) -> Unit,
     onEditExpense: (Long) -> Unit = {},
+    onDeleteGroup: () -> Unit = {},
     onUpdateGroup: (GroupEntity) -> Unit = {},
 ) {
     val c = Leftover.colors
@@ -85,6 +86,7 @@ fun GroupScreen(
     var mine by rememberSaveable { mutableStateOf(false) }
     var pickingDates by rememberSaveable { mutableStateOf(false) }
     var confirmArchive by rememberSaveable { mutableStateOf(false) }
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
     // "My share" reads the hero as your part of the bills against your even slice of the budget.
     val budget = group.budget?.let { if (mine) TripDates.budgetShare(it, people) else it }
     val shown = if (mine) summary.yourShare else summary.total
@@ -143,6 +145,19 @@ fun GroupScreen(
                         LButton("Archive", { confirmArchive = false; onUpdateGroup(group.copy(archived = true)); onBack() }, modifier = Modifier.weight(1f), height = 44.dp)
                     }
                 }
+            }
+            if (confirmDelete) {
+                Card(padding = PaddingValues(16.dp)) {
+                    Text("Delete ${group.name}?", style = Type.bodyExtra, color = c.ink)
+                    Text("The group goes away for good. Its bills and payments stay on each friend's page, so nobody's balance changes.", style = Type.caption, color = c.muted)
+                    Spacer(Modifier.height(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        LButton("Keep", { confirmDelete = false }, modifier = Modifier.weight(1f), kind = ButtonKind.Outline, height = 44.dp)
+                        LButton("Delete group", { confirmDelete = false; onDeleteGroup() }, modifier = Modifier.weight(1f), height = 44.dp)
+                    }
+                }
+            } else if (!confirmArchive) {
+                LButton("Delete group", { confirmDelete = true }, kind = ButtonKind.Outline, height = 44.dp)
             }
 
             if (summary.byCategory.isNotEmpty()) {

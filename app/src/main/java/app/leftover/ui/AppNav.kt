@@ -420,6 +420,7 @@ fun AppNav(viewModel: AppViewModel) {
                         onSettle = { person, amount -> nav.navigate(Routes.settle(person, groupId = id, amount = amount)) },
                         onDeleteExpense = viewModel::deleteSharedExpense,
                         onEditExpense = { nav.navigate(Routes.splitBill(editId = it)) },
+                        onDeleteGroup = { viewModel.deleteGroup(id); nav.popBackStack() },
                         onUpdateGroup = { g -> viewModel.updateGroup(g, data.shared.groupMembers(id).map { it.id }.toSet()) },
                     )
                 }

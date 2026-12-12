@@ -23,7 +23,7 @@ Opening animation, onboarding, Home, Quick add, Activity, Accounts, Budgets, Goa
 - [x] **Settle up** by opening your UPI app with the payee, amount and note filled in, then asking "Did the payment go through?". The app never assumes a payment succeeded. Cash and "paid another way" are recorded directly, and a friend paying you is recorded by hand (Android has no way to request money).
 - [x] **Groups** for flatmates, trips and events: group total and your share, an optional budget for trips and events, spending by category, who owes whom, and the fewest payments to settle.
 - [x] Money friends owe you shows as *Coming back* and is **not** counted in Left to spend until they pay.
-- [x] Trip and event dates, and archiving a group (v0.6). Deleting a group is still not built.
+- [x] Trip and event dates, archiving a group (v0.6), and **deleting a group**: its bills and payments stay on each friend's page, so balances never change.
 - [x] **Editing a split bill**: tap a bill on a friend or group screen. It keeps its transaction, so receipts, tags and Needed / Worth it / Regret survive.
 - [x] **Repeating shared bills** such as rent: turn on "Repeat every month" when splitting equally and Leftover adds the split again on its day.
 - [ ] Settling a group payment that doesn't involve you. Only your own payments are tracked.
