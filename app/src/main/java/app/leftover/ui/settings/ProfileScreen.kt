@@ -30,7 +30,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.leftover.data.Snapshot
-import app.leftover.data.db.WishStatus
 import app.leftover.domain.Money
 import app.leftover.domain.PayCycle
 import app.leftover.domain.RangePreset
@@ -83,8 +82,6 @@ private data class ProfileStats(
     val cycles: Int,
     val since: String?,
     val movedToGoals: Long,
-    val keptByWaiting: Long,
-    val skipped: Int,
     val calmest: Pair<PayCycle, Long>?,
     val biggest: Pair<String, Long>?,
     val regrets: Long,
@@ -98,15 +95,12 @@ private fun statsOf(snapshot: Snapshot): ProfileStats {
         .map { it to ledger.totalSpent(it) }.filter { it.second > 0 }.toList()
     val year = RangeReport.build(ledger, RangePreset.THIS_YEAR.span(snapshot.today, snapshot.cycle))
     val top = year.categories.firstOrNull()
-    val skipped = snapshot.wishes.filter { it.status == WishStatus.SKIPPED }
     return ProfileStats(
         entries = snapshot.transactions.size,
         perDay = if (first == null) 0 else Math.round(snapshot.transactions.size.toDouble() / (java.time.temporal.ChronoUnit.DAYS.between(first, snapshot.today) + 1)).toInt(),
         cycles = cycles,
         since = first?.let { it.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH) + if (it.year != snapshot.today.year) " ${it.year}" else "" },
         movedToGoals = snapshot.goals.sumOf { ledger.goalSaved(it.id) }.coerceAtLeast(0),
-        keptByWaiting = skipped.sumOf { it.price },
-        skipped = skipped.size,
         calmest = past.minByOrNull { it.second },
         biggest = top?.let { it.category.name to (it.spent * 100 / year.spent.coerceAtLeast(1)) },
         regrets = year.regret,
@@ -118,7 +112,7 @@ fun ProfileScreen(snapshot: Snapshot, actions: ProfileActions) {
     val c = Leftover.colors
     val s = snapshot.settings
     val hidden = s.hideBalances
-    val stats = remember(snapshot.ledger, snapshot.wishes) { statsOf(snapshot) }
+    val stats = remember(snapshot.ledger, snapshot.goals) { statsOf(snapshot) }
     val name = s.name.ifBlank { "You" }
     val backedUp = if (s.lastBackupAt == 0L) null else Duration.between(Instant.ofEpochMilli(s.lastBackupAt), Instant.now()).toDays()
     val bills = snapshot.bills.filter { !it.archived }.sumOf { it.amount } + snapshot.emis.filter { !it.archived && it.remainingMonths > 0 }.sumOf { it.monthlyAmount }
@@ -155,7 +149,6 @@ fun ProfileScreen(snapshot: Snapshot, actions: ProfileActions) {
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Stat("Moved to goals", Money.display(stats.movedToGoals, hidden), "${snapshot.goals.count { !it.archived }} goals", c.lime, c.onLime, c.onLime.copy(alpha = 0.75f), Modifier.weight(1f), bordered = false)
-                    Stat("Kept by waiting", Money.display(stats.keptByWaiting, hidden), "${stats.skipped} wishlist ${if (stats.skipped == 1) "item" else "items"} skipped", c.lavender, c.lavenderInk, c.lavenderMuted, Modifier.weight(1f), bordered = false)
                 }
             }
 

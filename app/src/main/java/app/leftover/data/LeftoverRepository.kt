@@ -673,8 +673,6 @@ class LeftoverRepository(private val db: LeftoverDatabase, private val settingsR
     suspend fun addTemplate(template: TemplateEntity): Long = db.more().insertTemplate(template)
     suspend fun deleteTemplate(id: Long) = db.more().deleteTemplate(id)
     suspend fun saveCardPerk(perk: CardPerkEntity) = db.more().upsertPerk(perk)
-    suspend fun addChallenge(challenge: ChallengeEntity): Long = db.more().insertChallenge(challenge)
-    suspend fun deleteChallenge(id: Long) = db.more().deleteChallenge(id)
 
     suspend fun importTransactions(transactions: List<TransactionEntity>) = db.transactions().insertAll(transactions)
 
@@ -688,13 +686,7 @@ class LeftoverRepository(private val db: LeftoverDatabase, private val settingsR
         addTransaction(TransactionEntity(type = TxType.EXPENSE, amount = emi.monthlyAmount, accountId = fromAccountId, merchant = emi.name, note = "EMI ${paid} of ${emi.totalMonths}", occurredAt = System.currentTimeMillis()))
     }
 
-    suspend fun addWish(wish: WishEntity) = db.wishlist().insert(wish)
-    suspend fun restoreWish(wish: WishEntity) = db.wishlist().update(wish)
     suspend fun keepSubscription(id: Long) = settingsRepository.keepSubscription(id)
-    suspend fun resolveWish(wish: WishEntity, status: WishStatus) =
-        db.wishlist().update(wish.copy(status = status, resolvedAt = if (status == WishStatus.WAITING) null else System.currentTimeMillis()))
-    suspend fun postponeWish(wish: WishEntity, days: Int) =
-        db.wishlist().update(wish.copy(decideAt = System.currentTimeMillis() + days * 86_400_000L))
 
     companion object {
         fun billIcon(name: String): String = when (name.lowercase()) {

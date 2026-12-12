@@ -49,7 +49,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.unit.dp
 import app.leftover.data.Snapshot
 import app.leftover.data.db.CategoryKind
-import app.leftover.data.db.WishEntity
 import app.leftover.domain.AffordCheck
 import app.leftover.domain.Money
 import app.leftover.domain.Verdict
@@ -68,7 +67,7 @@ import app.leftover.ui.theme.Type
 /** Shows what a purchase would do to Left to spend and the category budget before the user commits. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun AffordScreen(snapshot: Snapshot, onBack: () -> Unit, onAddToWishlist: (WishEntity) -> Unit, onBought: () -> Unit) {
+fun AffordScreen(snapshot: Snapshot, onBack: () -> Unit, onBought: () -> Unit) {
     val c = Leftover.colors
     val ledger = snapshot.ledger
     val left = ledger.leftToSpend
@@ -165,10 +164,6 @@ fun AffordScreen(snapshot: Snapshot, onBack: () -> Unit, onAddToWishlist: (WishE
             }
 
             Column(Modifier.padding(top = 4.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            LButton(
-                "Add to wishlist · decide in 7 days", enabled = item.isNotBlank(),
-                onClick = { onAddToWishlist(WishEntity(name = item.trim(), price = rupees(price.toLong()), categoryId = categoryId, decideAt = System.currentTimeMillis() + 7 * 86_400_000L)) },
-            )
             val context = LocalContext.current
             var remindMessage by rememberSaveable { mutableStateOf<String?>(null) }
             val gate = rememberNotificationGate(onDenied = { remindMessage = "Notifications are off, so a reminder can't show. Turn them on in Android settings." })
@@ -183,7 +178,7 @@ fun AffordScreen(snapshot: Snapshot, onBack: () -> Unit, onAddToWishlist: (WishE
                 LButton("Bought it", onBought, kind = ButtonKind.Outline, height = 50.dp, modifier = Modifier.weight(1f))
             }
             remindMessage?.let { Text(it, style = Type.caption, color = c.muted) }
-            if (item.isBlank()) Text("Name it to add it to your wishlist or set a reminder.", style = Type.small, color = c.muted)
+            if (item.isBlank()) Text("Name it to set a payday reminder.", style = Type.small, color = c.muted)
         }
         }
     }

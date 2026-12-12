@@ -168,7 +168,6 @@ fun EmiDetailScreen(snapshot: Snapshot, id: Long, onBack: () -> Unit, onMarkPaid
     val c = Leftover.colors
     val hidden = snapshot.settings.hideBalances
     val emi = snapshot.emis.firstOrNull { it.id == id }
-    var early by rememberSaveable { mutableStateOf("") }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     if (emi == null) {
         Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding().padding(20.dp)) {
@@ -178,8 +177,6 @@ fun EmiDetailScreen(snapshot: Snapshot, id: Long, onBack: () -> Unit, onMarkPaid
         return
     }
     val summary = EmiSchedule.summary(emi, snapshot.today)
-    val lump = rupees(early.toLongOrNull() ?: 0L)
-    val prepay = EmiSchedule.prepay(emi, lump)
     val due = summary.nextDue
 
     Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding()) {
@@ -205,30 +202,6 @@ fun EmiDetailScreen(snapshot: Snapshot, id: Long, onBack: () -> Unit, onMarkPaid
             }
             if (due != null) {
                 LButton("Mark instalment paid", onClick = { onMarkPaid(emi, due) }, kind = ButtonKind.Lime, enabled = emi.accountId != null || snapshot.accounts.any { it.type == AccountType.BANK })
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SectionLabel("What if I pay some off early?")
-                LabeledField("Extra payment now", early, "0", { early = it.filter(Char::isDigit).take(7) }, KeyboardType.Number, prefix = "₹")
-                if (early.isNotEmpty() && prepay == null) {
-                    Text("That's more than is still owed.", style = Type.caption, color = c.emberText)
-                }
-                prepay?.let { p ->
-                    Column(Modifier.fillMaxWidth().clip(Radius.md).background(c.lime).padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            if (p.newRemainingMonths == 0) "That would finish it." else "Done ${UiFormat.count(p.monthsSaved, "month")} sooner",
-                            style = Type.bodyExtra, color = c.onLime,
-                        )
-                        Text(
-                            buildString {
-                                append("Same instalment, ${UiFormat.count(p.newRemainingMonths, "month")} left.")
-                                if (p.interestSaved > 0) append(" About ${Money.display(p.interestSaved, hidden)} less interest.")
-                            },
-                            style = Type.caption, color = c.onLime,
-                        )
-                    }
-                    Text("A guide from the numbers you entered. Check with your lender for fees and their exact rules.", style = Type.small, color = c.muted)
-                }
             }
 
             if (confirmDelete) {

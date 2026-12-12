@@ -45,7 +45,7 @@ data class Tab(val label: String, val icon: ImageVector, val route: String, val 
 val tabs = listOf(
     Tab("Home", FeatureIcons.tabs.getValue("Home"), Routes.HOME, setOf(Routes.HOME)),
     Tab("Activity", FeatureIcons.tabs.getValue("Activity"), Routes.ACTIVITY, setOf(Routes.ACTIVITY)),
-    Tab("Plan", FeatureIcons.tabs.getValue("Plan"), Routes.PLAN, setOf(Routes.PLAN, Routes.GOALS, Routes.BILLS, Routes.WISHLIST, Routes.SPLIT)),
+    Tab("Plan", FeatureIcons.tabs.getValue("Plan"), Routes.PLAN, setOf(Routes.PLAN, Routes.GOALS, Routes.BILLS, Routes.SPLIT)),
     Tab("Insights", FeatureIcons.tabs.getValue("Insights"), Routes.INSIGHTS, setOf(Routes.INSIGHTS)),
 )
 

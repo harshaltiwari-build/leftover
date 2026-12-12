@@ -9,15 +9,14 @@ data class ReminderPrefs(
     val bills: Boolean = false,
     val payday: Boolean = false,
     val budgets: Boolean = false,
-    val weekly: Boolean = false,
     val backup: Boolean = false,
     /** The evening "anything to log?" nudge. It runs on its own evening schedule, so it isn't part of [any]. */
     val daily: Boolean = false,
 ) {
-    val any: Boolean get() = bills || payday || budgets || weekly || backup
+    val any: Boolean get() = bills || payday || budgets || backup
 }
 
-enum class ReminderKind { BILL, PAYDAY, BUDGET, WEEKLY, BACKUP, DAILY }
+enum class ReminderKind { BILL, PAYDAY, BUDGET, BACKUP, DAILY }
 
 /**
  * One notification to show. [key] is unique per occasion (a bill's due date, a cycle's budget), so the same
@@ -68,12 +67,6 @@ object ReminderPlanner {
             }
         }
 
-        if (prefs.weekly) {
-            val key = "weekly:${today.toEpochDay()}"
-            if (today.dayOfWeek == DayOfWeek.SUNDAY && key !in alreadySent) {
-                out += Reminder(key, ReminderKind.WEEKLY, "Your week in money", "Two minutes to look back at the week.", "checkin")
-            }
-        }
         if (prefs.backup) {
             // At most once a week, and only once there's a month of entries worth keeping.
             val key = "backup:${today.toEpochDay() / 7}"

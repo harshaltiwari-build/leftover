@@ -51,7 +51,6 @@ fun RemindersScreen(
     onBills: (Boolean) -> Unit,
     onPayday: (Boolean) -> Unit,
     onBudgets: (Boolean) -> Unit,
-    onWeekly: (Boolean) -> Unit,
     onDaily: (Boolean) -> Unit,
     onBackup: (Boolean) -> Unit,
 ) {
@@ -94,7 +93,7 @@ fun RemindersScreen(
                     style = Type.caption, color = c.lavenderMuted, modifier = Modifier.padding(top = 6.dp),
                 )
             }
-            if (denied || ((s.billReminders || s.paydayReminder || s.budgetAlerts || s.weeklyCheckIn || s.dailyLog || s.backupReminder) && !allowed)) {
+            if (denied || ((s.billReminders || s.paydayReminder || s.budgetAlerts || s.dailyLog || s.backupReminder) && !allowed)) {
                 Banner(
                     "Notifications are off for Leftover, so reminders can't show. Turn them on in Android settings.", c.emberBg, c.emberText,
                     trailing = "Settings",
@@ -107,8 +106,6 @@ fun RemindersScreen(
                 ToggleRow("Payday", "A note on the day your cycle starts", s.paydayReminder, switch(s.paydayReminder, onPayday))
                 Divider()
                 ToggleRow("Close to a budget limit", "Once per category per cycle, at 90% used", s.budgetAlerts, switch(s.budgetAlerts, onBudgets))
-                Divider()
-                ToggleRow("Weekly check-in", "Sunday morning: a look back at the week", s.weeklyCheckIn, switch(s.weeklyCheckIn, onWeekly))
                 Divider()
                 ToggleRow("Log today", "9 pm, only on days with nothing added yet", s.dailyLog, switch(s.dailyLog, onDaily))
                 Divider()

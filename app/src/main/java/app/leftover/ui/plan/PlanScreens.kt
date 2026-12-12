@@ -82,7 +82,7 @@ import java.time.LocalDate
 /** The four sections under the Plan tab. */
 @Composable
 fun PlanTabs(current: String, onSelect: (String) -> Unit) {
-    val entries = listOf("Budgets" to Routes.PLAN, "Goals" to Routes.GOALS, "Bills" to Routes.BILLS, "Wishlist" to Routes.WISHLIST)
+    val entries = listOf("Budgets" to Routes.PLAN, "Goals" to Routes.GOALS, "Bills" to Routes.BILLS)
     val c = Leftover.colors
     // Four equal tabs, icon over label, so all four fit on a phone without scrolling.
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -226,7 +226,7 @@ private fun SpokenFor(snapshot: Snapshot, hidden: Boolean, onOpen: () -> Unit) {
 }
 
 @Composable
-fun BudgetsScreen(snapshot: Snapshot, onSelectTab: (String) -> Unit, onEditLimits: () -> Unit, onCategories: () -> Unit, onOpenTags: () -> Unit, onOpenCheckIn: () -> Unit, onOpenBreakdown: () -> Unit, onToggleRollover: (CategoryEntity) -> Unit, onOpenSplit: () -> Unit = {}, onSetBudget: (Long) -> Unit = {}) {
+fun BudgetsScreen(snapshot: Snapshot, onSelectTab: (String) -> Unit, onEditLimits: () -> Unit, onCategories: () -> Unit, onOpenTags: () -> Unit, onOpenBreakdown: () -> Unit, onToggleRollover: (CategoryEntity) -> Unit, onOpenSplit: () -> Unit = {}, onSetBudget: (Long) -> Unit = {}) {
     val c = Leftover.colors
     val ledger = snapshot.ledger
     val hidden = snapshot.settings.hideBalances
@@ -325,8 +325,6 @@ fun BudgetsScreen(snapshot: Snapshot, onSelectTab: (String) -> Unit, onEditLimit
 
         Card(padding = PaddingValues(horizontal = 16.dp, vertical = 2.dp)) {
             app.leftover.ui.components.SettingsRow("Tags and events", "See what a trip or a wedding cost across categories", onOpenTags, value = snapshot.tags.size.takeIf { it > 0 }?.toString())
-            app.leftover.ui.components.Divider()
-            app.leftover.ui.components.SettingsRow("Weekly check-in", "A look back at the week, and challenges you set", onOpenCheckIn, value = snapshot.challenges.size.takeIf { it > 0 }?.toString())
         }
     }
 }

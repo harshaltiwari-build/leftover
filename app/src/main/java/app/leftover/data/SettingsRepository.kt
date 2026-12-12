@@ -42,7 +42,6 @@ data class Settings(
     val billReminders: Boolean = false,
     val paydayReminder: Boolean = false,
     val budgetAlerts: Boolean = false,
-    val weeklyCheckIn: Boolean = false,
     /** Master switch for reading bank texts. Off until the user turns it on. */
     val smsTracking: Boolean = false,
     /** Backup protection: the salt and the key (wrapped by Android Keystore). Null when backups are not passphrase-protected. */
@@ -70,8 +69,6 @@ data class Settings(
     val backupEveryDays: Int = 7,
     val lastBackupAt: Long = 0,
     /** Look for a new version once a day. Off until you switch it on: Leftover goes online only when asked. */
-    val autoCheckUpdates: Boolean = false,
-    val lastUpdateCheckAt: Long = 0,
     val lastBackupError: String? = null,
     /** True black behind dark mode, for OLED screens. */
     val pureBlack: Boolean = false,
@@ -117,7 +114,6 @@ class SettingsRepository(private val context: Context) {
         val billReminders = booleanPreferencesKey("bill_reminders")
         val paydayReminder = booleanPreferencesKey("payday_reminder")
         val budgetAlerts = booleanPreferencesKey("budget_alerts")
-        val weeklyCheckIn = booleanPreferencesKey("weekly_check_in")
         val reminderSent = stringSetPreferencesKey("reminder_sent")
         val smsTracking = booleanPreferencesKey("sms_tracking")
         val acceptLinks = booleanPreferencesKey("accept_links")
@@ -136,8 +132,6 @@ class SettingsRepository(private val context: Context) {
         val backupFolder = stringPreferencesKey("backup_folder")
         val backupEveryDays = intPreferencesKey("backup_every_days")
         val lastBackupAt = longPreferencesKey("last_backup_at")
-        val autoCheckUpdates = booleanPreferencesKey("auto_check_updates")
-        val lastUpdateCheckAt = longPreferencesKey("last_update_check_at")
         val lastBackupError = stringPreferencesKey("last_backup_error")
         val pureBlack = booleanPreferencesKey("pure_black")
         val dailyLog = booleanPreferencesKey("daily_log")
@@ -168,7 +162,6 @@ class SettingsRepository(private val context: Context) {
         billReminders = this[Keys.billReminders] ?: false,
         paydayReminder = this[Keys.paydayReminder] ?: false,
         budgetAlerts = this[Keys.budgetAlerts] ?: false,
-        weeklyCheckIn = this[Keys.weeklyCheckIn] ?: false,
         smsTracking = this[Keys.smsTracking] ?: false,
         acceptLinks = this[Keys.acceptLinks] ?: false,
         captureNotifications = this[Keys.captureNotifications] ?: false,
@@ -186,8 +179,6 @@ class SettingsRepository(private val context: Context) {
         backupFolder = this[Keys.backupFolder],
         backupEveryDays = this[Keys.backupEveryDays] ?: 7,
         lastBackupAt = this[Keys.lastBackupAt] ?: 0L,
-        autoCheckUpdates = this[Keys.autoCheckUpdates] ?: false,
-        lastUpdateCheckAt = this[Keys.lastUpdateCheckAt] ?: 0L,
         lastBackupError = this[Keys.lastBackupError],
         pureBlack = this[Keys.pureBlack] ?: false,
         dailyLog = this[Keys.dailyLog] ?: false,
@@ -230,8 +221,6 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun clear() = context.dataStore.edit { it.clear() }
 
-    suspend fun setAutoCheckUpdates(value: Boolean) = context.dataStore.edit { it[Keys.autoCheckUpdates] = value }
-    suspend fun setLastUpdateCheckAt(at: Long) = context.dataStore.edit { it[Keys.lastUpdateCheckAt] = at }
     suspend fun setAutoSaveScreenshots(value: Boolean) = context.dataStore.edit { it[Keys.autoSaveScreenshots] = value }
 
     /** Only names the photo store made are kept; anything else clears the photo. */
@@ -245,7 +234,6 @@ class SettingsRepository(private val context: Context) {
     suspend fun setBillReminders(value: Boolean) = context.dataStore.edit { it[Keys.billReminders] = value }
     suspend fun setPaydayReminder(value: Boolean) = context.dataStore.edit { it[Keys.paydayReminder] = value }
     suspend fun setBudgetAlerts(value: Boolean) = context.dataStore.edit { it[Keys.budgetAlerts] = value }
-    suspend fun setWeeklyCheckIn(value: Boolean) = context.dataStore.edit { it[Keys.weeklyCheckIn] = value }
     suspend fun reminderSent(): Set<String> = context.dataStore.data.first()[Keys.reminderSent] ?: emptySet()
     suspend fun setReminderSent(keys: Set<String>) = context.dataStore.edit { it[Keys.reminderSent] = keys }
     suspend fun setBackupKey(salt: String?, wrappedKey: String?) = context.dataStore.edit {

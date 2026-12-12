@@ -37,14 +37,6 @@ object CardRewards {
         return FeeWaiver(target, spent, start, end, left)
     }
 
-    /** Days until reward points lapse when that is within [withinDays] and they are worth something; null otherwise. */
-    fun pointsLapseIn(perk: CardPerkEntity?, today: LocalDate, withinDays: Int = 60): Int? {
-        if (perk == null || perk.points <= 0) return null
-        val expiry = perk.pointsExpiryEpochDay?.let(LocalDate::ofEpochDay) ?: return null
-        val days = ChronoUnit.DAYS.between(today, expiry).toInt()
-        return days.takeIf { it in 0..withinDays }
-    }
-
     /** How much of the credit limit is in use, 0 to beyond 1. Null without a limit. */
     fun limitUsed(perk: CardPerkEntity?, owed: Paise): Float? = perk?.creditLimit?.takeIf { it > 0 }?.let { owed.toFloat() / it }
 }

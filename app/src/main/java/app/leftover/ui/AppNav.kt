@@ -52,7 +52,6 @@ import app.leftover.ui.home.LeftBreakdownScreen
 import app.leftover.ui.insights.InsightsScreen
 import app.leftover.ui.insights.RecapScreen
 import app.leftover.ui.insights.ReportsScreen
-import app.leftover.ui.insights.AskScreen
 import app.leftover.ui.launch.LaunchScreen
 import app.leftover.ui.onboarding.BalanceScreen
 import app.leftover.ui.onboarding.FirstExpenseScreen
@@ -62,7 +61,6 @@ import app.leftover.ui.onboarding.RhythmScreen
 import app.leftover.ui.onboarding.SetupDoneScreen
 import app.leftover.ui.plan.AddBillScreen
 import app.leftover.ui.plan.AddEmiScreen
-import app.leftover.ui.plan.CheckInScreen
 import app.leftover.ui.plan.TagDetailScreen
 import app.leftover.ui.settings.RemindersScreen
 import app.leftover.ui.plan.TagsScreen
@@ -74,7 +72,6 @@ import app.leftover.ui.plan.CategoriesScreen
 import app.leftover.ui.plan.EditLimitsScreen
 import app.leftover.ui.plan.GoalDetailScreen
 import app.leftover.ui.plan.GoalsScreen
-import app.leftover.ui.plan.WishlistScreen
 import app.leftover.ui.settings.AboutScreen
 import app.leftover.ui.settings.AppearanceScreen
 import app.leftover.ui.settings.DeleteDataScreen
@@ -208,8 +205,6 @@ fun AppNav(viewModel: AppViewModel) {
                         onAddBalance = { nav.navigate(Routes.addAccount()) },
                         onOpenRecap = { nav.navigate(Routes.RECAP) },
                         onOpenTimeline = { nav.navigate(Routes.TIMELINE) },
-                        updateVersion = (viewModel.updateState.collectAsState().value as? app.leftover.data.UpdateState.Available)?.info?.version,
-                        onOpenUpdate = { nav.navigate(Routes.ABOUT) },
                         onOpenProfile = { nav.navigate(Routes.PROFILE) },
                         onOpenSplit = { nav.navigate(Routes.SPLIT) },
                         onOpenPlan = { nav.switchTab(Routes.PLAN) },
@@ -255,7 +250,6 @@ fun AppNav(viewModel: AppViewModel) {
                     AffordScreen(
                         snapshot = data,
                         onBack = { nav.popBackStack() },
-                        onAddToWishlist = { wish -> viewModel.addWish(wish); nav.navigate(Routes.WISHLIST) { popUpTo(Routes.HOME) } },
                         onBought = { nav.navigate(Routes.ADD) { popUpTo(Routes.HOME) } },
                     )
                 }
@@ -303,7 +297,7 @@ fun AppNav(viewModel: AppViewModel) {
 
                 composable(Routes.PLAN) {
                     BudgetsScreen(
-                        snapshot = data, onSelectTab = { nav.switchTab(it) }, onEditLimits = { nav.navigate(Routes.EDIT_LIMITS) }, onCategories = { nav.navigate(Routes.CATEGORIES) }, onOpenTags = { nav.navigate(Routes.TAGS) }, onOpenCheckIn = { nav.navigate(Routes.CHECKIN) },
+                        snapshot = data, onSelectTab = { nav.switchTab(it) }, onEditLimits = { nav.navigate(Routes.EDIT_LIMITS) }, onCategories = { nav.navigate(Routes.CATEGORIES) }, onOpenTags = { nav.navigate(Routes.TAGS) },
                         onOpenBreakdown = { nav.navigate(Routes.LEFT) }, onToggleRollover = { viewModel.updateCategory(it.copy(rollover = !it.rollover)) },
                         onOpenSplit = { nav.navigate(Routes.SPLIT) },
                         onSetBudget = viewModel::setSpendingBudget,
@@ -328,9 +322,8 @@ fun AppNav(viewModel: AppViewModel) {
                         onKeepSubscription = viewModel::keepSubscription,
                     )
                 }
-                composable(Routes.CHECKIN) { CheckInScreen(data, onBack = { nav.popBackStack() }, onAddChallenge = viewModel::addChallenge, onDeleteChallenge = viewModel::deleteChallenge) }
                 composable(Routes.REMINDERS) {
-                    RemindersScreen(data, onBack = { nav.popBackStack() }, onBills = viewModel::setBillReminders, onPayday = viewModel::setPaydayReminder, onBudgets = viewModel::setBudgetAlerts, onWeekly = viewModel::setWeeklyCheckIn, onDaily = viewModel::setDailyLog, onBackup = viewModel::setBackupReminder)
+                    RemindersScreen(data, onBack = { nav.popBackStack() }, onBills = viewModel::setBillReminders, onPayday = viewModel::setPaydayReminder, onBudgets = viewModel::setBudgetAlerts, onDaily = viewModel::setDailyLog, onBackup = viewModel::setBackupReminder)
                 }
                 composable(Routes.TAGS) { TagsScreen(data, onBack = { nav.popBackStack() }, onOpen = { nav.navigate(Routes.tag(it)) }, onAdd = viewModel::addTag) }
                 composable(Routes.TAG, arguments = listOf(navArgument("id") { type = NavType.LongType })) { backStack ->
@@ -345,12 +338,6 @@ fun AppNav(viewModel: AppViewModel) {
                     )
                 }
                 composable(Routes.ADD_BILL) { AddBillScreen(data, onClose = { nav.popBackStack() }, onSave = viewModel::saveBill) }
-                composable(Routes.WISHLIST) {
-                    WishlistScreen(
-                        data, onSelectTab = { nav.switchTab(it) }, onAdd = viewModel::addWish, onResolve = viewModel::resolveWish,
-                        onPostpone = viewModel::postponeWish, onBuy = { nav.navigate(Routes.ADD) }, onRestore = viewModel::restoreWish,
-                    )
-                }
 
                 composable(Routes.SPLIT) {
                     SplitScreen(
@@ -432,9 +419,8 @@ fun AppNav(viewModel: AppViewModel) {
                 }
                 composable(Routes.ADD_PERSON) { AddPersonScreen(onClose = { nav.popBackStack() }, onSave = viewModel::addPerson) }
 
-                composable(Routes.INSIGHTS) { InsightsScreen(data, onBack = { nav.popBackStack() }, onOpenRecap = { nav.navigate(Routes.RECAP) }, onOpenReports = { nav.navigate(Routes.REPORTS) }, onOpenAsk = { nav.navigate(Routes.ASK) }) }
+                composable(Routes.INSIGHTS) { InsightsScreen(data, onBack = { nav.popBackStack() }, onOpenRecap = { nav.navigate(Routes.RECAP) }, onOpenReports = { nav.navigate(Routes.REPORTS) }) }
                 composable(Routes.REPORTS) { ReportsScreen(data, onBack = { nav.popBackStack() }) }
-                composable(Routes.ASK) { AskScreen(data, onBack = { nav.popBackStack() }, onOpenTransaction = { nav.navigate(Routes.tx(it)) }) }
                 composable(Routes.RECAP) { RecapScreen(data, onClose = { nav.popBackStack() }) }
                 composable(Routes.SMS) {
                     SmsScreen(
@@ -491,15 +477,7 @@ fun AppNav(viewModel: AppViewModel) {
                 composable(Routes.RHYTHM) { MoneyRhythmScreen(data, onBack = { nav.popBackStack() }, onSetPayday = viewModel::setPaydayDay, onSetIncome = viewModel::setIncome, onSetIrregular = viewModel::setIrregularIncome) }
                 composable(Routes.APPEARANCE) { AppearanceScreen(data, onBack = { nav.popBackStack() }, onSetTheme = viewModel::setThemeMode, onSetVoiceLanguage = viewModel::setVoiceLanguage, onSetPureBlack = viewModel::setPureBlack, onSetAccent = viewModel::setAccent, onSetFont = viewModel::setFont) }
                 composable(Routes.PRIVACY) { PrivacyScreen(onBack = { nav.popBackStack() }) }
-                composable(Routes.ABOUT) {
-                    val update by viewModel.updateState.collectAsState()
-                    val context = androidx.compose.ui.platform.LocalContext.current
-                    AboutScreen(
-                        onBack = { nav.popBackStack() }, update = update, autoCheck = data.settings.autoCheckUpdates,
-                        onCheck = viewModel::checkForUpdates, onDownload = viewModel::downloadUpdate,
-                        onInstall = { viewModel.installUpdate(context) }, onAutoCheck = viewModel::setAutoCheckUpdates,
-                    )
-                }
+                composable(Routes.ABOUT) { AboutScreen(onBack = { nav.popBackStack() }) }
                 composable(Routes.DELETE) {
                     DeleteDataScreen(data, onBack = { nav.popBackStack() }, onBackup = { nav.navigate(Routes.BACKUP) }, onDelete = { viewModel.deleteEverything { nav.navigate(Routes.LAUNCH) { popUpTo(0) } } })
                 }

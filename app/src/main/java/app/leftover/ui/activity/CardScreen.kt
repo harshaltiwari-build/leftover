@@ -163,7 +163,7 @@ private fun Line(label: String, value: String, note: String, emphasise: Boolean 
     }
 }
 
-/** Credit limit, annual-fee waiver progress and reward points: the three things a card quietly costs or earns. */
+/** Credit limit and annual-fee waiver progress: what a card quietly costs. */
 @Composable
 private fun RewardsSection(snapshot: Snapshot, card: AccountEntity, onSavePerk: (CardPerkEntity) -> Unit) {
     val c = Leftover.colors
@@ -177,35 +177,26 @@ private fun RewardsSection(snapshot: Snapshot, card: AccountEntity, onSavePerk: 
     val start = perk?.yearStartEpochDay?.let(java.time.LocalDate::ofEpochDay)
     var startDay by rememberSaveable(card.id) { mutableStateOf(start?.dayOfMonth?.toString().orEmpty()) }
     var startMonth by rememberSaveable(card.id) { mutableStateOf(start?.monthValue?.toString().orEmpty()) }
-    var points by rememberSaveable(card.id) { mutableStateOf(perk?.points?.takeIf { it > 0 }?.toString().orEmpty()) }
-    val expiry = perk?.pointsExpiryEpochDay?.let(java.time.LocalDate::ofEpochDay)
-    var expDay by rememberSaveable(card.id) { mutableStateOf(expiry?.dayOfMonth?.toString().orEmpty()) }
-    var expMonth by rememberSaveable(card.id) { mutableStateOf(expiry?.monthValue?.toString().orEmpty()) }
-    var expYear by rememberSaveable(card.id) { mutableStateOf(expiry?.year?.toString().orEmpty()) }
 
     val waiverInfo = CardRewards.waiver(perk, card.id, snapshot.transactions, today)
     val usedFraction = CardRewards.limitUsed(perk, snapshot.ledger.cardOwed(card))
-    val lapse = CardRewards.pointsLapseIn(perk, today)
 
-    fun parseDate(d: String, m: String, y: String): java.time.LocalDate? =
-        runCatching { java.time.LocalDate.of(y.toInt(), m.toInt(), d.toInt()) }.getOrNull()
     val startValue = startDay.toIntOrNull()?.takeIf { it in 1..31 }?.let { d -> startMonth.toIntOrNull()?.takeIf { it in 1..12 }?.let { m -> CardRewards.yearStart(d, m, today) } }
-    val expiryValue = parseDate(expDay, expMonth, expYear)
     val feeValid = (startDay.isBlank() && startMonth.isBlank()) || startValue != null
-    val expiryValid = (expDay.isBlank() && expMonth.isBlank() && expYear.isBlank()) || expiryValue != null
     val next = CardPerkEntity(
         accountId = card.id,
         annualFee = fee.toLongOrNull()?.let(::rupees),
         waiverSpend = waiver.toLongOrNull()?.let(::rupees),
         yearStartEpochDay = startValue?.toEpochDay(),
-        points = points.toLongOrNull() ?: 0,
-        pointsExpiryEpochDay = expiryValue?.toEpochDay(),
+        // Reward points are no longer tracked; whatever was stored before is kept as it was.
+        points = perk?.points ?: 0,
+        pointsExpiryEpochDay = perk?.pointsExpiryEpochDay,
         creditLimit = limit.toLongOrNull()?.takeIf { it > 0 }?.let(::rupees),
     )
     val changed = next != (perk ?: CardPerkEntity(card.id))
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionLabel("Limit, fee and rewards")
+        SectionLabel("Limit and fee")
         if (usedFraction != null) {
             Card(padding = PaddingValues(16.dp)) {
                 Text("${(usedFraction * 100).toInt()}% of your limit is in use", style = Type.bodyStrong, color = c.ink)
@@ -227,9 +218,6 @@ private fun RewardsSection(snapshot: Snapshot, card: AccountEntity, onSavePerk: 
                 )
             }
         }
-        if (lapse != null) {
-            Banner("${perk!!.points} reward points lapse in ${UiFormat.count(lapse, "day")}. Worth redeeming.", c.lavender, c.lavenderInk)
-        }
         Card(padding = PaddingValues(16.dp)) {
             LabeledField("Credit limit", limit, "50000", { limit = it.filter(Char::isDigit).take(8) }, KeyboardType.Number, prefix = "₹")
             Spacer(Modifier.height(12.dp))
@@ -244,21 +232,11 @@ private fun RewardsSection(snapshot: Snapshot, card: AccountEntity, onSavePerk: 
                 LabeledField("Day", startDay, "15", { startDay = it.filter(Char::isDigit).take(2) }, KeyboardType.Number, modifier = Modifier.weight(1f))
                 LabeledField("Month", startMonth, "3", { startMonth = it.filter(Char::isDigit).take(2) }, KeyboardType.Number, modifier = Modifier.weight(1f))
             }
-            Spacer(Modifier.height(12.dp))
-            LabeledField("Reward points", points, "0", { points = it.filter(Char::isDigit).take(8) }, KeyboardType.Number)
-            Spacer(Modifier.height(12.dp))
-            Text("Points expire on (optional)", style = Type.captionBold, color = c.muted)
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                LabeledField("Day", expDay, "31", { expDay = it.filter(Char::isDigit).take(2) }, KeyboardType.Number, modifier = Modifier.weight(1f))
-                LabeledField("Month", expMonth, "12", { expMonth = it.filter(Char::isDigit).take(2) }, KeyboardType.Number, modifier = Modifier.weight(1f))
-                LabeledField("Year", expYear, "2026", { expYear = it.filter(Char::isDigit).take(4) }, KeyboardType.Number, modifier = Modifier.weight(1f))
-            }
-            if (!feeValid || !expiryValid) {
-                Text(if (!feeValid) "Enter a real day (1 to 31) and month (1 to 12) for the card year." else "That expiry date doesn't exist.", style = Type.small, color = c.emberText, modifier = Modifier.padding(top = 8.dp))
+            if (!feeValid) {
+                Text("Enter a real day (1 to 31) and month (1 to 12) for the card year.", style = Type.small, color = c.emberText, modifier = Modifier.padding(top = 8.dp))
             }
             Spacer(Modifier.height(14.dp))
-            LButton("Save", enabled = changed && feeValid && expiryValid, kind = ButtonKind.Lime, height = 48.dp, onClick = { onSavePerk(next) })
+            LButton("Save", enabled = changed && feeValid, kind = ButtonKind.Lime, height = 48.dp, onClick = { onSavePerk(next) })
         }
     }
 }

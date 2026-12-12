@@ -21,7 +21,7 @@ class FeatureIconsTest {
         assertNotEquals(FeatureIcons.quickActions.getValue("Afford?").name, FeatureIcons.quickActions.getValue("Goals").name)
     }
 
-    @Test fun `plan sections`() = assertDistinct("plan", FeatureIcons.planTabs, listOf("Budgets", "Goals", "Bills", "Wishlist"))
+    @Test fun `plan sections`() = assertDistinct("plan", FeatureIcons.planTabs, listOf("Budgets", "Goals", "Bills"))
 
     @Test fun `profile money rhythm`() = assertDistinct("rhythm", FeatureIcons.rhythm, listOf("Payday", "Comes in", "Bills and EMIs", "Spending budget", "Saving"))
 

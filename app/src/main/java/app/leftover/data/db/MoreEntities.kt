@@ -29,8 +29,9 @@ data class TemplateEntity(
 )
 
 /**
- * Things worth knowing about a credit card, entered by hand: the annual fee and the spend that waives it,
- * and a rewards balance with its expiry.
+ * Things worth knowing about a credit card, entered by hand: the credit limit, the annual fee and the spend that
+ * waives it. [points] and [pointsExpiryEpochDay] are from the retired reward-points feature: kept so old data and
+ * backups still load, no longer shown or edited.
  */
 @Entity(tableName = "card_perks")
 data class CardPerkEntity(

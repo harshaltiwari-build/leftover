@@ -44,8 +44,6 @@ object Routes {
     const val ADD_GOAL = "plan/goals/add"
     const val BILLS = "plan/bills"
     const val ADD_BILL = "plan/bills/add"
-    const val WISHLIST = "plan/wishlist"
-    const val CHECKIN = "plan/checkin"
     const val TAGS = "plan/tags"
     const val TAG = "plan/tags/{id}"
     fun tag(id: Long) = "plan/tags/$id"
@@ -68,7 +66,6 @@ object Routes {
     const val INSIGHTS = "insights"
     const val RECAP = "insights/recap"
     const val REPORTS = "insights/reports"
-    const val ASK = "insights/ask"
     const val SETTINGS = "settings"
     const val PROFILE = "profile"
     const val SMS = "settings/sms"
@@ -84,5 +81,5 @@ object Routes {
     const val MANDATES = "settings/sms/mandates"
     const val RULES = "settings/sms/rules"
 
-    val withBottomBar = setOf(HOME, ACTIVITY, PLAN, GOALS, BILLS, WISHLIST, SPLIT, INSIGHTS)
+    val withBottomBar = setOf(HOME, ACTIVITY, PLAN, GOALS, BILLS, SPLIT, INSIGHTS)
 }

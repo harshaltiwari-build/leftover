@@ -2,6 +2,18 @@
 
 The full design has 45+ screens. v0.1 shipped the core, v0.2 added widgets and voice, and v0.3 added Split, v0.4 added automatic tracking from bank texts, v0.5 added the money-you-owe tools, reminders, app lock and encrypted backups, and v0.6 adds reports, Ask and most of the remaining design; the rest is staged so each release is usable and honest: **nothing appears in the app until it works.**
 
+
+## Removed in the cleanup (v0.9.2)
+
+Six features that saw little use were taken out to keep the app focused. Their stored data (wishlist items, challenges, reward points) is left in the database and backups untouched, so nothing is lost:
+
+- Weekly check-in and challenges, and its Sunday reminder
+- Wishlist and its cooldown (and the "Kept by waiting" stats)
+- Card reward points and their expiry (credit limit and fee waiver stay)
+- EMI prepayment what-ifs (EMI tracking stays)
+- Ask about your money
+- The in-app updater: the app no longer has the internet or install-apps permission
+
 ## v0.1: core (shipped)
 
 Opening animation, onboarding, Home, Quick add, Activity, Accounts, Budgets, Goals, Bills, Wishlist, "Can I afford this?", Insights, Recap, Settings, CSV export.

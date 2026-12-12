@@ -138,7 +138,7 @@ object LeftoverIcons {
 object FeatureIcons {
     val tabs by lazy { linkedMapOf("Home" to LeftoverIcons.Home, "Activity" to LeftoverIcons.List, "Plan" to LeftoverIcons.Pie, "Insights" to LeftoverIcons.Trend) }
     val quickActions by lazy { linkedMapOf("Say it" to LeftoverIcons.Mic, "Afford?" to LeftoverIcons.Tag, "Split" to LeftoverIcons.People, "Goals" to LeftoverIcons.Flag) }
-    val planTabs by lazy { linkedMapOf("Budgets" to LeftoverIcons.Wallet, "Goals" to LeftoverIcons.Flag, "Bills" to LeftoverIcons.Receipt, "Wishlist" to LeftoverIcons.Heart) }
+    val planTabs by lazy { linkedMapOf("Budgets" to LeftoverIcons.Wallet, "Goals" to LeftoverIcons.Flag, "Bills" to LeftoverIcons.Receipt) }
     val rhythm by lazy {
         linkedMapOf(
             "Payday" to LeftoverIcons.Calendar, "Comes in" to LeftoverIcons.Income, "Bills and EMIs" to LeftoverIcons.Receipt,

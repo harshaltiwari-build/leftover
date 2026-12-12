@@ -37,13 +37,6 @@ class CardRewardsTest {
         assertTrue(w.met); assertEquals(0L, w.perDayNeeded)
     }
     @Test fun `no waiver without a target`() = assertNull(CardRewards.waiver(CardPerkEntity(7), 7, emptyList(), LocalDate.of(2026, 6, 1)))
-    @Test fun `points lapse warning`() {
-        val today = LocalDate.of(2026, 10, 25)
-        assertEquals(20, CardRewards.pointsLapseIn(CardPerkEntity(7, points = 5_000, pointsExpiryEpochDay = today.plusDays(20).toEpochDay()), today))
-        assertNull(CardRewards.pointsLapseIn(CardPerkEntity(7, points = 5_000, pointsExpiryEpochDay = today.plusDays(200).toEpochDay()), today))
-        assertNull(CardRewards.pointsLapseIn(CardPerkEntity(7, points = 0, pointsExpiryEpochDay = today.plusDays(5).toEpochDay()), today))
-        assertNull(CardRewards.pointsLapseIn(CardPerkEntity(7, points = 100, pointsExpiryEpochDay = today.minusDays(1).toEpochDay()), today))
-    }
     @Test fun `limit used`() {
         assertEquals(0.05f, CardRewards.limitUsed(CardPerkEntity(7, creditLimit = rupees(50_000)), rupees(2_500))!!, 0.0001f)
         assertNull(CardRewards.limitUsed(CardPerkEntity(7), rupees(100)))

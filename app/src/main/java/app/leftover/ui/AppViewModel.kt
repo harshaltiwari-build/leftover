@@ -3,9 +3,6 @@ package app.leftover.ui
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.filterNotNull
 import app.leftover.BuildConfig
-import app.leftover.data.UpdateInstaller
-import app.leftover.data.UpdateManager
-import app.leftover.data.UpdateState
 
 import kotlinx.coroutines.sync.withLock
 
@@ -37,7 +34,6 @@ import app.leftover.data.db.BillEntity
 import app.leftover.data.db.EmiEntity
 import app.leftover.data.db.CategoryEntity
 import app.leftover.data.db.CardPerkEntity
-import app.leftover.data.db.ChallengeEntity
 import app.leftover.data.db.RecurringSplitEntity
 import app.leftover.data.db.GoalEntity
 import app.leftover.data.db.GroupEntity
@@ -50,9 +46,7 @@ import app.leftover.data.db.TemplateEntity
 import app.leftover.data.db.SettleDirection
 import app.leftover.data.db.SettleMethod
 import app.leftover.data.db.TransactionEntity
-import app.leftover.data.db.WishEntity
 import app.leftover.data.db.TxType
-import app.leftover.data.db.WishStatus
 import app.leftover.domain.PendingReason
 import app.leftover.domain.SmsKind
 import app.leftover.domain.LinkEntry
@@ -224,32 +218,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setAutoSaveScreenshots(value: Boolean) = run { settings.setAutoSaveScreenshots(value) }
 
-    // Updates: only ever on a tap, or the optional once-a-day check.
-    val updates = UpdateManager(
-        source = { app.updateSource }, installedVersion = BuildConfig.VERSION_NAME, dir = java.io.File(app.cacheDir, "updates"),
-        verify = { file, info -> app.updateVerify(file, info) }, scope = viewModelScope,
-    )
-    val updateState: StateFlow<UpdateState> = updates.state
-
-    fun checkForUpdates() = updates.check()
-    fun downloadUpdate() = updates.download()
-    fun setAutoCheckUpdates(value: Boolean) = run { settings.setAutoCheckUpdates(value) }
-
-    /** Hands the verified file to Android's installer (or first to the screen that allows Leftover to install apps). */
-    fun installUpdate(context: android.content.Context) {
-        val ready = updates.state.value as? UpdateState.Ready ?: return
-        if (!UpdateInstaller.start(context, ready.file)) {
-            showToast(Toast("Allow Leftover to install apps", "Switch it on, come back, and tap Install now again."))
-        }
-    }
-
-    private fun checkForUpdatesIfDue() = viewModelScope.launch {
-        val s = snapshot.filterNotNull().first()
-        updates.autoCheckIfDue(s.settings.autoCheckUpdates, s.settings.lastUpdateCheckAt) { settings.setLastUpdateCheckAt(it) }
-    }
-
-    // After `updates` exists: the optional daily check, once per app start.
-    init { checkForUpdatesIfDue() }
 
     /** One photo change at a time, so two quick picks can't leave the setting pointing at a deleted file. */
     private val photoLock = kotlinx.coroutines.sync.Mutex()
@@ -321,7 +289,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun updateCategory(category: CategoryEntity) = run { repository.updateCategory(category) }
     fun updateCategories(categories: List<CategoryEntity>) = run { repository.updateCategories(categories) }
 
-    // Goals, bills, wishlist
+    // Goals, bills
     fun addGoal(goal: GoalEntity) = run { repository.addGoal(goal) }
     fun updateGoal(goal: GoalEntity) = run { repository.updateGoal(goal) }
 
@@ -393,7 +361,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         leftAt = 0L
     }
 
-    fun restoreWish(wish: WishEntity) = run { repository.restoreWish(wish) }
     fun keepSubscription(id: Long) = run { repository.keepSubscription(id) }
     fun materialiseRecurring() = run { repository.materialiseRecurring() }
     fun stopRecurringSplit(id: Long) = run { repository.stopRecurringSplit(id) }
@@ -567,9 +534,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         repository.markEmiPaid(emi, due, account)
     }
 
-    fun addWish(wish: WishEntity) = run { repository.addWish(wish) }
-    fun resolveWish(wish: WishEntity, status: WishStatus) = run { repository.resolveWish(wish, status) }
-    fun postponeWish(wish: WishEntity, days: Int) = run { repository.postponeWish(wish, days) }
 
     fun deleteEverything(then: () -> Unit) = run {
         AutoBackup.cancel(app)
@@ -585,10 +549,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun setBillReminders(value: Boolean) = run { settings.setBillReminders(value) }
     fun setPaydayReminder(value: Boolean) = run { settings.setPaydayReminder(value) }
     fun setBudgetAlerts(value: Boolean) = run { settings.setBudgetAlerts(value) }
-    fun setWeeklyCheckIn(value: Boolean) = run { settings.setWeeklyCheckIn(value) }
     fun saveCardPerk(perk: CardPerkEntity) = run { repository.saveCardPerk(perk) }
-    fun addChallenge(challenge: ChallengeEntity) = run { repository.addChallenge(challenge) }
-    fun deleteChallenge(id: Long) = run { repository.deleteChallenge(id) }
     fun setIncome(type: String, usual: Long) = run { settings.setIncome(type, usual) }
     fun setIrregularIncome(value: Boolean) = run { settings.setIrregularIncome(value) }
     fun setVoiceLanguage(value: String) = run { settings.setVoiceLanguage(value) }

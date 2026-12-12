@@ -43,7 +43,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.leftover.data.Snapshot
 import app.leftover.data.db.TxType
-import app.leftover.data.db.WishStatus
 import app.leftover.domain.CategorySpend
 import app.leftover.domain.InsightText
 import app.leftover.domain.CategoryDrivers
@@ -69,7 +68,7 @@ import java.time.format.TextStyle
 import java.util.Locale
 
 @Composable
-fun InsightsScreen(snapshot: Snapshot, onBack: () -> Unit, onOpenRecap: () -> Unit, onOpenReports: () -> Unit, onOpenAsk: () -> Unit) {
+fun InsightsScreen(snapshot: Snapshot, onBack: () -> Unit, onOpenRecap: () -> Unit, onOpenReports: () -> Unit) {
     val c = Leftover.colors
     val hidden = snapshot.settings.hideBalances
     val insights = Insights.build(snapshot.ledger)
@@ -86,10 +85,7 @@ fun InsightsScreen(snapshot: Snapshot, onBack: () -> Unit, onOpenRecap: () -> Un
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 120.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             PeriodOverview(snapshot, hidden)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                LinkTile("Reports", "Any dates · PDF", onOpenReports, Modifier.weight(1f))
-                LinkTile("Ask", "Questions about your money", onOpenAsk, Modifier.weight(1f))
-            }
+            LinkTile("Reports", "Any dates, any category · save as PDF", onOpenReports, Modifier.fillMaxWidth())
             Card(shape = Radius.xl, padding = PaddingValues(18.dp)) {
                 Text(InsightText.comparison(insights.comparison, hidden), style = Type.title, color = c.ink)
                 if (insights.comparison.hasHistory && insights.averageSpent > 0 && !hidden) {
@@ -360,12 +356,11 @@ fun RecapScreen(snapshot: Snapshot, onClose: () -> Unit) {
     val spentBefore = ledger.totalSpent(before)
     val top = ledger.categories.map { it to ledger.spent(it.id, cycle) }.filter { it.second > 0 }.maxByOrNull { it.second }
     val saved = snapshot.transactions.filter { it.type == TxType.GOAL_SAVE && cycle.contains(it.occurredAt.toLocalDate()) }.sumOf { it.amount }
-    val skipped = snapshot.wishes.filter { it.status == WishStatus.SKIPPED }
     val monthName = cycle.start.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
 
     val hasData = spent > 0 || saved > 0
     val cards = listOf(
-        RecapCard("${cycle.start.dayOfMonth} ${cycle.start.month.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)} – ${cycle.end.dayOfMonth} ${cycle.end.month.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)}", "$monthName.", "Your cycle in money, in five cards.", "Tap through. Nothing is shared unless you choose to.", true),
+        RecapCard("${cycle.start.dayOfMonth} ${cycle.start.month.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)} – ${cycle.end.dayOfMonth} ${cycle.end.month.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)}", "$monthName.", "Your cycle in money, in four cards.", "Tap through. Nothing is shared unless you choose to.", true),
         RecapCard("You spent", if (hideAmounts) "—" else Money.format(spent), when {
             !hasData -> "Not enough data for a recap yet."
             spentBefore <= 0 -> "Your first tracked cycle."
@@ -373,8 +368,7 @@ fun RecapScreen(snapshot: Snapshot, onClose: () -> Unit) {
             else -> if (hideAmounts) "More than the cycle before." else "${Money.format(spent - spentBefore)} more than the cycle before."
         }, "Recaps appear once you have a full cycle of entries.", false, accent = true),
         RecapCard("Biggest category", top?.first?.name ?: "—", if (top == null) "No spending recorded." else if (hideAmounts) "${(top.second * 100 / spent.coerceAtLeast(1))}% of spending" else "${Money.format(top.second)} · ${(top.second * 100 / spent.coerceAtLeast(1))}% of spending", "", true),
-        RecapCard("Into your goals", if (hideAmounts) "—" else "+${Money.format(saved)}", if (saved > 0) "You moved money into goals this cycle." else "Nothing moved into goals this cycle.", "Small and steady beats big and rare.", false),
-        RecapCard("Kept by waiting", if (hideAmounts) "${skipped.size} skips" else Money.format(skipped.sumOf { it.price }), if (skipped.isEmpty()) "No wishlist items skipped yet." else "${skipped.size} wishlist ${if (skipped.size == 1) "item" else "items"} you decided you didn't need.", if (hideAmounts) "Sharing shows percentages and counts only." else "Amounts will be visible to anyone you share with.", true),
+        RecapCard("Into your goals", if (hideAmounts) "—" else "+${Money.format(saved)}", if (saved > 0) "You moved money into goals this cycle." else "Nothing moved into goals this cycle.", if (hideAmounts) "Sharing shows percentages and counts only." else "Amounts will be visible to anyone you share with.", true),
     )
     val card = cards[index]
     val background = if (card.dark) c.hero else if (card.accent) c.lime else c.ground
@@ -406,8 +400,8 @@ fun RecapScreen(snapshot: Snapshot, onClose: () -> Unit) {
             LButton("Share my recap", {
                 val change = if (spentBefore > 0) ((spentBefore - spent) * 100 / spentBefore).toInt() else null
                 val text = "My Leftover recap for $monthName: " + when {
-                    hideAmounts && change != null -> "${kotlin.math.abs(change)}% ${if (change >= 0) "below" else "above"} the cycle before, ${skipped.size} wishlist skips."
-                    hideAmounts -> "my first tracked cycle, ${skipped.size} wishlist skips."
+                    hideAmounts && change != null -> "${kotlin.math.abs(change)}% ${if (change >= 0) "below" else "above"} the cycle before."
+                    hideAmounts -> "my first tracked cycle."
                     else -> "spent ${Money.format(spent)}, ${Money.format(saved)} into goals."
                 }
                 val share = (top?.second ?: 0L) * 100 / spent.coerceAtLeast(1)
@@ -419,7 +413,6 @@ fun RecapScreen(snapshot: Snapshot, onClose: () -> Unit) {
                     ),
                     RecapStat("Biggest category", top?.first?.name ?: "—", if (top == null) "No spending recorded" else "$share% of spending"),
                     RecapStat("Into my goals", if (hideAmounts) (if (saved > 0) "Saved" else "Not yet") else "+${Money.format(saved)}", if (saved > 0) "Moved money on payday" else "Next cycle"),
-                    RecapStat("Kept by waiting", if (hideAmounts) "${skipped.size} ${if (skipped.size == 1) "skip" else "skips"}" else Money.format(skipped.sumOf { it.price }), "Wishlist items I didn't need"),
                 )
                 val period = "${cycle.start.dayOfMonth} ${cycle.start.month.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)} – ${cycle.end.dayOfMonth} ${cycle.end.month.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)}"
                 val image = runCatching { RecapImage.write(context, monthName, period, stats) }.getOrNull()

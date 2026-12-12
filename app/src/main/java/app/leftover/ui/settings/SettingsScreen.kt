@@ -129,7 +129,7 @@ fun SettingsScreen(snapshot: Snapshot, actions: SettingsActions) {
     }
 
     val liveAccounts = snapshot.accounts.count { !it.archived }
-    val reminders = listOf(s.billReminders, s.paydayReminder, s.budgetAlerts, s.weeklyCheckIn).count { it }
+    val reminders = listOf(s.billReminders, s.paydayReminder, s.budgetAlerts).count { it }
     val backupAgeDays = if (s.lastBackupAt == 0L) null else Duration.between(Instant.ofEpochMilli(s.lastBackupAt), Instant.now()).toDays()
     val backupNeedsAttention = backupAgeDays == null || backupAgeDays > 30
 
@@ -234,7 +234,7 @@ fun SettingsScreen(snapshot: Snapshot, actions: SettingsActions) {
             }
 
             Group("Reminders") {
-                SettingsRow("Reminders", "Bills due, payday, budgets and the weekly check-in", actions.onOpenReminders, value = if (reminders == 0) "Off" else "$reminders on")
+                SettingsRow("Reminders", "Bills due, payday, budgets and backups", actions.onOpenReminders, value = if (reminders == 0) "Off" else "$reminders on")
             }
 
             Group("Keep your data safe") {
