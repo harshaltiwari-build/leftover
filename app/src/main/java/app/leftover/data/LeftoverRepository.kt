@@ -217,8 +217,44 @@ class LeftoverRepository(private val db: LeftoverDatabase, private val settingsR
     suspend fun addTransaction(tx: TransactionEntity): Long = db.transactions().insert(tx)
     suspend fun updateTransaction(tx: TransactionEntity) = db.transactions().update(tx)
 
+    /**
+     * Divides one payment across categories. The entry keeps its id as the first part; the other parts are new entries
+     * with the same date, account, merchant, note and tags. Nothing is saved unless the parts add up to what was paid.
+     */
+    suspend fun divideTransaction(id: Long, parts: List<app.leftover.domain.CategoryPart>) = db.withTransaction {
+        val tx = db.transactions().get(id) ?: return@withTransaction
+        require(tx.partOf == null) { "Already divided" }
+        require(app.leftover.domain.CategoryParts.problem(tx.amount, parts) == null) { "Parts don't add up" }
+        val tags = db.more().tagIdsOf(id)
+        db.transactions().update(tx.copy(amount = parts[0].amount, categoryId = parts[0].categoryId, partOf = id))
+        parts.drop(1).forEach { part ->
+            val newId = db.transactions().insert(tx.copy(id = 0, amount = part.amount, categoryId = part.categoryId, partOf = id, receiptFile = null, createdAt = System.currentTimeMillis()))
+            if (tags.isNotEmpty()) db.more().insertTxTags(tags.map { app.leftover.data.db.TransactionTagEntity(newId, it) })
+        }
+    }
+
+    /** Puts a divided payment back together as one entry, in the first part's category. */
+    suspend fun joinParts(anyPartId: Long) = db.withTransaction {
+        val first = db.transactions().get(anyPartId)?.partOf ?: return@withTransaction
+        val parts = db.transactions().parts(first)
+        val head = parts.firstOrNull { it.id == first } ?: parts.first()
+        db.transactions().update(head.copy(amount = parts.sumOf { it.amount }, partOf = null))
+        parts.filter { it.id != head.id }.forEach {
+            db.more().clearTagsOf(it.id)
+            db.transactions().deleteById(it.id)
+        }
+    }
+
     /** Deleting a transaction also removes the split or settlement it belongs to, so balances never drift from the ledger. */
     suspend fun deleteTransaction(id: Long) = db.withTransaction {
+        // A part of a divided payment goes with the rest of that payment: one payment, one delete.
+        val first = db.transactions().get(id)?.partOf
+        if (first != null) {
+            db.transactions().parts(first).filter { it.id != id }.forEach {
+                db.more().clearTagsOf(it.id)
+                db.transactions().deleteById(it.id)
+            }
+        }
         val shared = db.shared()
         shared.expenseIdsForTransaction(id).forEach { expenseId ->
             shared.deleteSharesOf(expenseId)

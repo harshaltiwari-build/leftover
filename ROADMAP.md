@@ -107,7 +107,7 @@ Opening animation, onboarding, Home, Quick add, Activity, Accounts, Budgets, Goa
 ## Not built, on purpose or not yet
 
 - [ ] **Reading shop receipts line by line** and splitting their items across categories. Payment screenshots are read since v0.6 (Tesseract, on the phone); paper receipts are harder to read reliably.
-- [ ] **Splitting one transaction across several categories.**
+- [x] **Divide one payment across categories**: from an entry's page, split one bill into up to six parts, each in its own category, that always add up to what was paid. Parts stay linked: join them back into one, or delete them together.
 - [ ] **Encrypting the database itself** (SQLCipher with a Keystore-held key, migrating the existing file). Backups are already encrypted.
 - [ ] **Cycle switch** (payday / weekly / monthly) on Budgets.
 - [ ] **A linked goal** on trip screens.

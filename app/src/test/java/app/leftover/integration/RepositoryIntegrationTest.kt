@@ -227,4 +227,32 @@ class RepositoryIntegrationTest {
         repo.restoreBackup(manualOnly)
         assertEquals(0L, settings.settings.first().smsCatchUpSince)
     }
+
+    @Test fun `dividing a payment keeps its total, joins back, and deletes as one`() = runBlocking {
+        val groceries = repo.snapshot.first().categories.first { it.name == "Groceries" }.id
+        val id = repo.addTransaction(app.leftover.data.db.TransactionEntity(type = TxType.EXPENSE, amount = rupees(1_000), accountId = account(), categoryId = food(), merchant = "Big Bazaar", occurredAt = now()))
+        val before = repo.snapshot.first()
+        repo.divideTransaction(id, listOf(app.leftover.domain.CategoryPart(food(), rupees(400)), app.leftover.domain.CategoryPart(groceries, rupees(600))))
+
+        val parts = repo.snapshot.first().transactions.filter { it.partOf == id }
+        assertEquals(listOf(rupees(400), rupees(600)), parts.sortedBy { it.id }.map { it.amount })
+        assertTrue(parts.all { it.merchant == "Big Bazaar" && it.accountId == account() })
+        assertEquals(before.ledger.balance(account()), repo.snapshot.first().ledger.balance(account()))
+
+        // A backup keeps the link between the parts.
+        val back = app.leftover.data.BackupCodec.decode(repo.createBackupText().text)
+        assertEquals(2, back.transactions.count { it.partOf == id })
+
+        repo.joinParts(parts.last().id)
+        val joined = repo.snapshot.first().transactions.filter { it.merchant == "Big Bazaar" }
+        assertEquals(1, joined.size)
+        assertEquals(rupees(1_000), joined.single().amount)
+        assertEquals(id, joined.single().id)
+        assertEquals(null, joined.single().partOf)
+
+        repo.divideTransaction(id, listOf(app.leftover.domain.CategoryPart(food(), rupees(300)), app.leftover.domain.CategoryPart(groceries, rupees(700))))
+        val other = repo.snapshot.first().transactions.first { it.partOf == id && it.id != id }.id
+        repo.deleteTransaction(other)
+        assertTrue(repo.snapshot.first().transactions.none { it.merchant == "Big Bazaar" })
+    }
 }

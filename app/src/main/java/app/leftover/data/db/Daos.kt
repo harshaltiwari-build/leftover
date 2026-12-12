@@ -79,6 +79,9 @@ interface TransactionDao {
     @Query("DELETE FROM transactions WHERE id = :id")
     suspend fun deleteById(id: Long)
 
+    @Query("SELECT * FROM transactions WHERE partOf = :first ORDER BY id")
+    suspend fun parts(first: Long): List<TransactionEntity>
+
     @Query("SELECT COUNT(*) FROM transactions WHERE source IN ('SMS', 'NOTIFICATION')")
     suspend fun countFromSms(): Int
 
@@ -277,6 +280,7 @@ interface MoreDao {
     @Query("DELETE FROM tags WHERE id = :id") suspend fun deleteTag(id: Long)
     @Query("DELETE FROM transaction_tags WHERE tagId = :tagId") suspend fun clearTag(tagId: Long)
     @Query("DELETE FROM transaction_tags WHERE transactionId = :transactionId") suspend fun clearTagsOf(transactionId: Long)
+    @Query("SELECT tagId FROM transaction_tags WHERE transactionId = :transactionId") suspend fun tagIdsOf(transactionId: Long): List<Long>
     @Insert suspend fun insertTxTags(links: List<TransactionTagEntity>)
 
     @Query("SELECT * FROM templates ORDER BY id DESC") fun observeTemplates(): Flow<List<TemplateEntity>>

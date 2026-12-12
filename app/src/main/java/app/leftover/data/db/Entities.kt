@@ -81,6 +81,11 @@ data class TransactionEntity(
     val feeling: TxFeeling? = null,
     /** File name of an attached receipt photo inside the app's private `receipts` folder. Photos are not part of backups. */
     val receiptFile: String? = null,
+    /**
+     * Set when one payment was divided across categories: every part carries the id of the first part, and the parts
+     * together add up to what was paid. Each part is an ordinary entry, so budgets and reports need no special case.
+     */
+    val partOf: Long? = null,
 )
 
 @Entity(tableName = "goals")

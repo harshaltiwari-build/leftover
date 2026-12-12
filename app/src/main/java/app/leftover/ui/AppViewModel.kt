@@ -280,6 +280,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         showToast(Toast("Moved to $name", tx.merchant.ifBlank { tx.note }.ifBlank { "Entry" }, revert = tx))
     }
     fun deleteTransaction(id: Long) = run { repository.deleteTransaction(id) }
+    fun divideTransaction(id: Long, parts: List<app.leftover.domain.CategoryPart>) = run {
+        repository.divideTransaction(id, parts)
+        showToast(Toast("Divided into ${parts.size} parts", "Each part counts in its own category"))
+    }
+    fun joinParts(id: Long) = run { repository.joinParts(id) }
 
     // Accounts and categories
     fun addAccount(account: AccountEntity) = run { repository.addAccount(account) }

@@ -91,6 +91,7 @@ private fun explain(type: TxType) = when (type) {
 fun TransactionDetailScreen(
     snapshot: Snapshot, id: Long, onBack: () -> Unit, onUpdate: (TransactionEntity) -> Unit, onDelete: (Long) -> Unit, onSetTags: (Long, Set<Long>) -> Unit,
     onAttachReceipt: (TransactionEntity, String?) -> Unit, onOpenOther: (Long) -> Unit = {},
+    onDivide: (Long, List<app.leftover.domain.CategoryPart>) -> Unit = { _, _ -> }, onJoin: (Long) -> Unit = {},
 ) {
     val c = Leftover.colors
     val ledger = snapshot.ledger
@@ -145,7 +146,7 @@ fun TransactionDetailScreen(
                 }
             }
 
-            if (tx.type in editableTypes && splitExpense == null && settlement == null) {
+            if (tx.type in editableTypes && splitExpense == null && settlement == null && tx.partOf == null) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Segmented(editableTypes.map { it.label() }, tx.type.label(), { picked -> editableTypes.firstOrNull { it.label() == picked }?.let { onUpdate(tx.copy(type = it)) } })
                     Text(explain(tx.type), style = Type.caption, color = c.muted, modifier = Modifier.padding(horizontal = 4.dp))
@@ -162,6 +163,13 @@ fun TransactionDetailScreen(
                         categories.forEach { cat -> Chip(cat.name, tx.categoryId == cat.id, { onUpdate(tx.copy(categoryId = cat.id)) }, icon = app.leftover.ui.theme.LeftoverIcons.forKey(cat.icon)) }
                     }
                 }
+            }
+
+            if (tx.partOf != null) {
+                val family = app.leftover.domain.CategoryParts.family(tx, snapshot.transactions)
+                if (family.size > 1) PartsCard(tx, family, snapshot.categories, hidden, onOpen = onOpenOther, onJoin = { onJoin(tx.id) })
+            } else if (app.leftover.domain.CategoryParts.canDivide(tx, linkedToFriends = splitExpense != null || settlement != null)) {
+                DivideCard(tx, categories, hidden, onDivide = { parts -> onDivide(tx.id, parts) })
             }
 
             if (tx.type == TxType.EXPENSE) {
