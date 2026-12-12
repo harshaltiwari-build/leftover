@@ -22,8 +22,8 @@ android {
         applicationId = "io.github.yourorg.leftover"
         minSdk = 26
         targetSdk = 37
-        versionCode = 14
-        versionName = "0.9.2"
+        versionCode = 15
+        versionName = "0.10.0"
         // Text recognition is native code. Phones are ARM; leaving out x86 keeps about 16 MB out of the APK.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -121,6 +121,7 @@ dependencies {
 
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
+    implementation(libs.sqlcipher.android)
     ksp(libs.androidx.room.compiler)
 
     testImplementation(libs.junit)

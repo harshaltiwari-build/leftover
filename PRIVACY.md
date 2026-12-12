@@ -6,6 +6,7 @@ Leftover is designed so that your financial data stays on your phone.
 - **No internet access at all.** The app does not declare the `INTERNET` permission, so it can't go online. New versions are on the website; you download and install them yourself. Your entries and backups never leave the phone: backups are files you save and keep yourself.
 - **No tracking.** No analytics, advertising IDs or third-party SDKs.
 - **Local storage only.** Transactions, accounts, goals, bills and settings are stored in an on-device database. Automatic cloud backup is turned off (`android:allowBackup="false"`).
+- **The database file is encrypted.** It uses SQLCipher (AES-256) with a random passphrase made on your phone. That passphrase is stored only wrapped by a key that never leaves the Android Keystore, so a copy of the file taken off the phone can't be read. An older, unencrypted database is converted the first time the new version opens it, and the plain file is removed only after the encrypted copy has been checked row by row.
 - **You control your data.** Export everything as CSV from Settings, or delete everything with one tap.
 
 ## Permissions the app holds
@@ -14,7 +15,7 @@ Leftover is designed so that your financial data stays on your phone.
 |---|---|
 | `RECORD_AUDIO` | Voice entry, requested only when you tap the mic |
 | `RECEIVE_SMS` | Automatic tracking. Declared in the app but requested at runtime only when you switch **Track from bank texts** on |
-| `READ_SMS` | The one-time **Scan the last 30 days**. Requested only when you tap *Scan now* |
+| `READ_SMS` | The one-time **Scan the last 30 days**, requested only when you tap *Scan now*; and, after you restore a backup, one catch-up read of bank texts that arrived since that backup was made |
 | `POST_NOTIFICATIONS` | The note shown when a bank text is added or needs you, and the reminders you switch on. Requested the first time you switch one of those on (Android 13+) |
 | `USE_BIOMETRIC`, `USE_FINGERPRINT` | App lock, through Android's own prompt. Added by the AndroidX Biometric library. Leftover never sees your fingerprint or face, only whether Android said yes |
 | `WAKE_LOCK`, `RECEIVE_BOOT_COMPLETED`, `FOREGROUND_SERVICE`, `ACCESS_NETWORK_STATE` | Added automatically by AndroidX WorkManager, which the home-screen widget library uses to refresh widgets. Leftover also uses `RECEIVE_BOOT_COMPLETED` to put your reminders back after the phone restarts. It does not use them for anything else, and `ACCESS_NETWORK_STATE` only lets Android's scheduler know whether the phone is online. |

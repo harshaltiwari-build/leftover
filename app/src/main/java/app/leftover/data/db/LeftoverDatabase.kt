@@ -51,8 +51,15 @@ abstract class LeftoverDatabase : RoomDatabase() {
     abstract fun more(): MoreDao
 
     companion object {
-        fun create(context: Context): LeftoverDatabase =
-            Room.databaseBuilder(context, LeftoverDatabase::class.java, "leftover.db").build()
+        fun create(context: Context): LeftoverDatabase {
+            val builder = Room.databaseBuilder(context, LeftoverDatabase::class.java, DatabaseEncryption.NAME)
+            if (DatabaseEncryption.available) {
+                val passphrase = DatabaseEncryption.passphrase(context)
+                DatabaseEncryption.prepare(context, passphrase)
+                builder.openHelperFactory(net.zetetic.database.sqlcipher.SupportOpenHelperFactory(passphrase))
+            }
+            return builder.build()
+        }
     }
 }
 

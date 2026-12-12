@@ -239,7 +239,7 @@ fun PrivacyScreen(onBack: () -> Unit) {
         Card(color = c.lavender, bordered = false, padding = PaddingValues(16.dp)) {
             Text("Everything stays on this phone", style = Type.bodyExtra, color = c.lavenderInk)
             Text(
-                "Leftover has no accounts and no servers, and no internet permission: it can't go online at all. Your entries never leave the phone. You can take any permission back in Android settings.",
+                "Leftover has no accounts and no servers, and no internet permission: it can't go online at all. Your entries never leave the phone, and the file they're kept in is encrypted. You can take any permission back in Android settings.",
                 style = Type.caption, color = c.lavenderMuted, modifier = Modifier.padding(top = 6.dp),
             )
         }
@@ -248,7 +248,7 @@ fun PrivacyScreen(onBack: () -> Unit) {
             Divider()
             Perm("Receive texts", "Sees new texts from bank-style senders only, never phone numbers. Used for automatic tracking.", if (sms) "Allowed" else "Not allowed", sms)
             Divider()
-            Perm("Read texts", "Only when you tap Scan: one pass over the last 30 days of bank texts.", if (readSms) "Allowed" else "Not allowed", readSms)
+            Perm("Read texts", "Only when you tap Scan, or once after a restore to pick up bank texts since the backup.", if (readSms) "Allowed" else "Not allowed", readSms)
             Divider()
             Perm("Notifications", "Shows reminders and bank-text results.", if (notifications) "Allowed" else "Not allowed", notifications)
             Divider()

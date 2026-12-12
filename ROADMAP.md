@@ -108,10 +108,11 @@ Opening animation, onboarding, Home, Quick add, Activity, Accounts, Budgets, Goa
 
 - [ ] **Reading shop receipts line by line** and splitting their items across categories. Payment screenshots are read since v0.6 (Tesseract, on the phone); paper receipts are harder to read reliably.
 - [x] **Divide one payment across categories**: from an entry's page, split one bill into up to six parts, each in its own category, that always add up to what was paid. Parts stay linked: join them back into one, or delete them together.
-- [ ] **Encrypting the database itself** (SQLCipher with a Keystore-held key, migrating the existing file). Backups are already encrypted.
+- [x] **Encrypting the database itself**: SQLCipher (AES-256) with a random passphrase wrapped by an Android Keystore key. An existing plain file is converted on first open and removed only after the encrypted copy is checked.
 - [x] **Cycle switch** (payday / weekly / monthly) on Budgets: count categories by pay cycle, by week (Monday to Sunday) or by calendar month. Limits stay per pay cycle and are scaled to the days shown; the choice is remembered.
 - [ ] **A linked goal** on trip screens.
-- [ ] A bill-reminder widget and lock-screen widgets.
+- [x] **Bill-reminder widget**: a "Bills due" home-screen widget lists the next unpaid bills, overdue first, with what's due this week; tapping opens Bills.
+- [ ] Lock-screen widgets.
 - [ ] Remind or message a friend. Leftover has no way to contact anyone.
 
 ## Also planned
