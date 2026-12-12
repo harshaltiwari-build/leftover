@@ -18,8 +18,9 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        // Change "yourorg" to the GitHub organisation that owns the repository before the first Play release.
-        applicationId = "io.github.yourorg.leftover"
+        // From 0.10.0. Versions up to 0.9.2 were io.github.yourorg.leftover, signed with a key that was lost; the new id
+        // lets this version install next to the old one so people can restore a backup before removing it.
+        applicationId = "io.github.harshaltiwari.leftover"
         minSdk = 26
         targetSdk = 37
         versionCode = 15
