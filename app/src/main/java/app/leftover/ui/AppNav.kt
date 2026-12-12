@@ -271,9 +271,15 @@ fun AppNav(viewModel: AppViewModel) {
                 composable(Routes.EDIT_ACCOUNT, arguments = listOf(navArgument("id") { type = NavType.LongType })) { backStack ->
                     val id = backStack.arguments?.getLong("id") ?: 0L
                     val account = (data.accounts + data.hiddenAccounts).firstOrNull { it.id == id }
+                    val isCard = account?.type == app.leftover.data.db.AccountType.CARD
+                    val linkable = account?.type == app.leftover.data.db.AccountType.BANK || isCard
+                    // Wait for the saved digits before drawing the form, so the field starts with them.
+                    val digits by androidx.compose.runtime.produceState<String?>(null, id) { value = if (linkable) viewModel.accountDigits(id, isCard).orEmpty() else "" }
                     if (account == null) LaunchedEffect(Unit) { nav.popBackStack() }
-                    else AddAccountScreen(
+                    else if (digits != null) AddAccountScreen(
                         onClose = { nav.popBackStack() }, onSave = viewModel::updateAccount, existing = account,
+                        linkedDigits = digits.takeIf { linkable },
+                        onSaveDigits = { viewModel.setAccountDigits(id, isCard, it) },
                         currentBalance = data.ledger.balance(account.id), accounts = data.accounts,
                         onSetHidden = viewModel::setAccountHidden,
                         onOpenDetail = when (account.type) {

@@ -37,7 +37,7 @@ Opening animation, onboarding, Home, Quick add, Activity, Accounts, Budgets, Goa
 - [x] **Per-sender control**, an optional one-time **scan of the last 30 days**, and **Turn off and delete SMS data**.
 - [x] **UPI-app notifications** as a second source, from an allow-list of apps you tick, with a separate Notification-access switch and de-duplication against bank texts.
 - [ ] More bank formats. The reader is tested on common shapes only, so unfamiliar wording goes to review; reports of texts it misreads (with the numbers and names removed) are welcome.
-- [ ] Linking an account to its digits from the account screen, not only from the review queue.
+- [x] **Linking an account to its digits** from the account screen (Edit account → last digits), not only from the review queue.
 - [ ] Re-run the scan automatically after a restore or reinstall.
 - ⚠️ Google Play restricts the SMS permission and requires a permission declaration. Sideloaded / F-Droid builds are not affected.
 

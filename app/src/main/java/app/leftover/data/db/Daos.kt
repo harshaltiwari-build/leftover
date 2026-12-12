@@ -238,6 +238,12 @@ interface SmsDao {
 
     @Upsert suspend fun upsertLink(link: SmsAccountLinkEntity)
 
+    @Query("SELECT accountKey FROM sms_account_links WHERE accountId = :accountId")
+    suspend fun linksFor(accountId: Long): List<String>
+
+    @Query("DELETE FROM sms_account_links WHERE accountId = :accountId AND accountKey LIKE :prefix || '%'")
+    suspend fun clearLinksFor(accountId: Long, prefix: String)
+
     @Query("SELECT COUNT(*) FROM pending_sms")
     suspend fun pendingCount(): Int
 

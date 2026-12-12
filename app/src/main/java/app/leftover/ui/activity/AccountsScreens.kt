@@ -195,6 +195,7 @@ fun AddAccountScreen(
     onClose: () -> Unit, onSave: (AccountEntity) -> Unit, initialType: AccountType = AccountType.BANK,
     existing: AccountEntity? = null, currentBalance: Long = 0, accounts: List<AccountEntity> = emptyList(),
     onSetHidden: (AccountEntity, Boolean) -> Unit = { _, _ -> }, onOpenDetail: (() -> Unit)? = null,
+    linkedDigits: String? = null, onSaveDigits: (String?) -> Unit = {},
 ) {
     val c = Leftover.colors
     var type by rememberSaveable { mutableStateOf(existing?.type ?: initialType) }
@@ -205,6 +206,7 @@ fun AddAccountScreen(
     var statementDay by rememberSaveable { mutableStateOf(existing?.statementDay?.toString().orEmpty()) }
     var include by rememberSaveable { mutableStateOf(existing?.includeInLeft) }
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
+    var digits by rememberSaveable { mutableStateOf(linkedDigits.orEmpty()) }
 
     val defaults = mapOf(
         AccountType.BANK to Triple("Bank account", "Savings, salary, UPI", "Current balance"),
@@ -251,6 +253,13 @@ fun AddAccountScreen(
                     LabeledField("Bill due day", dueDay, "28", { dueDay = it.filter(Char::isDigit).take(2); problem = null }, KeyboardType.Number, modifier = Modifier.weight(1f))
                 }
             }
+            if (linkedDigits != null) {
+                LabeledField(
+                    if (type == AccountType.CARD) "Card's last 4 digits" else "Account's last digits", digits, "1234",
+                    { digits = it.filter(Char::isDigit).take(4); problem = null }, KeyboardType.Number,
+                )
+                Text("Bank texts that mention these digits go straight to this account. Only the digits are kept.", style = Type.small, color = c.muted)
+            }
             Card(padding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
                 ToggleRow(
                     title = if (type == AccountType.CARD) "Subtract dues before payday" else "Count in Left to spend",
@@ -282,8 +291,17 @@ fun AddAccountScreen(
             } else Text("We never ask for bank logins or card numbers. Balances update from your entries.", style = Type.small, color = c.muted)
         }
         LButton(if (existing == null) "Add account" else "Save changes", onClick = {
+            val minDigits = if (type == AccountType.CARD) 4 else 3
+            if (linkedDigits != null && digits.isNotEmpty() && digits.length < minDigits) {
+                problem = if (minDigits == 4) "Type all 4 last digits of the card, or leave it empty." else "Type the last 3 or 4 digits, or leave it empty."
+                return@LButton
+            }
             when (val result = AccountForm.save(existing, type, currentBalance, name, balance, counts, dueDay, statementDay, accounts)) {
-                is AccountForm.Result.Ok -> { onSave(result.account); onClose() }
+                is AccountForm.Result.Ok -> {
+                    onSave(result.account)
+                    if (linkedDigits != null && digits != linkedDigits) onSaveDigits(digits.ifEmpty { null })
+                    onClose()
+                }
                 is AccountForm.Result.Invalid -> problem = result.message
             }
         })

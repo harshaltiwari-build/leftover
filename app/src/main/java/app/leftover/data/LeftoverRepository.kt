@@ -605,6 +605,22 @@ class LeftoverRepository(private val db: LeftoverDatabase, private val settingsR
     suspend fun setAcceptLinks(on: Boolean) = settingsRepository.setAcceptLinks(on)
 
     suspend fun linkedAccount(accountKey: String): Long? = db.sms().linkedAccount(accountKey)
+
+    /** The digits bank texts use for this account ("acct:1234" or "card:1234" with the prefix removed), if linked. */
+    suspend fun accountDigits(accountId: Long, isCard: Boolean): String? {
+        val prefix = if (isCard) "card:" else "acct:"
+        return db.sms().linksFor(accountId).firstOrNull { it.startsWith(prefix) }?.removePrefix(prefix)
+    }
+
+    /**
+     * Links bank texts that mention [digits] to this account, replacing its old digits. Digits already linked to
+     * another account move here. Null or blank removes the link.
+     */
+    suspend fun setAccountDigits(accountId: Long, isCard: Boolean, digits: String?) = db.withTransaction {
+        val prefix = if (isCard) "card:" else "acct:"
+        db.sms().clearLinksFor(accountId, prefix)
+        digits?.takeIf { it.isNotBlank() }?.let { db.sms().upsertLink(SmsAccountLinkEntity(prefix + it, accountId)) }
+    }
     suspend fun addPending(pending: PendingSmsEntity): Long = db.sms().insertPending(pending)
     suspend fun pendingSms(id: Long): PendingSmsEntity? = db.sms().pending(id)
     suspend fun dismissPending(id: Long) = db.sms().deletePending(id)

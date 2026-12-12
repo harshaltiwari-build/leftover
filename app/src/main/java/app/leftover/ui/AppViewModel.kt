@@ -313,6 +313,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     // Accounts and categories
     fun addAccount(account: AccountEntity) = run { repository.addAccount(account) }
     fun updateAccount(account: AccountEntity) = run { repository.updateAccount(account) }
+    suspend fun accountDigits(accountId: Long, isCard: Boolean) = repository.accountDigits(accountId, isCard)
+    fun setAccountDigits(accountId: Long, isCard: Boolean, digits: String?) = run { repository.setAccountDigits(accountId, isCard, digits) }
     fun setAccountHidden(account: AccountEntity, hidden: Boolean) = run { repository.setAccountHidden(account, hidden) }
     fun mergeCategory(from: Long, into: Long) = run { repository.mergeCategory(from, into) }
     fun addCategory(category: CategoryEntity) = run { repository.addCategory(category) }
