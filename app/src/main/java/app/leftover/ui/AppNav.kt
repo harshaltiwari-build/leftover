@@ -295,6 +295,8 @@ fun AppNav(viewModel: AppViewModel) {
                         onOpenSplit = { nav.switchTab(Routes.SPLIT) },
                         onOpenSms = { nav.navigate(Routes.SMS) },
                         onOpenPlan = { nav.switchTab(Routes.PLAN) },
+                        onOpenGoals = { nav.switchTab(Routes.GOALS) },
+                        onOpenGoal = { nav.navigate(Routes.goal(it)) },
                         onBillPaid = { bill, due ->
                             val from = data.accounts.firstOrNull { it.id == bill.accountId } ?: data.accounts.firstOrNull()
                             if (from != null) viewModel.markBillPaid(bill, due, from.id)

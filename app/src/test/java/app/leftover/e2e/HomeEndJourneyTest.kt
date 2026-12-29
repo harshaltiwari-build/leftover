@@ -33,11 +33,11 @@ class HomeEndJourneyTest : JourneyBase() {
 
     private fun folds(name: String) {
         settle(); shot("$name-top")
-        val rest = top("Recent")
+        val rest = top("Recent entries")
         // Let go early and it goes back; past the middle and it finishes.
-        swipe(0.5f, 0.47f, 600); assertEquals("$name: a nudge doesn't go back", rest, top("Recent"), 1f)
+        swipe(0.5f, 0.47f, 600); assertEquals("$name: a nudge doesn't go back", rest, top("Recent entries"), 1f)
         swipe(0.6f, 0.45f, 900); shot("$name-end")
-        val folded = top("Recent")
+        val folded = top("Recent entries")
         assertTrue("$name: the head only moved ${rest - folded} dp", rest - folded > 100f)
         val shown = compose.onAllNodes(isRoot()).onLast().captureToImage().asAndroidBitmap()
         val density = app.resources.displayMetrics.density

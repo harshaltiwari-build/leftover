@@ -7,7 +7,7 @@ data class Tip(val title: String, val text: String, val mood: Mood = Mood.HAPPY,
 enum class TipPage(val tips: List<Tip>) {
     TODAY(
         listOf(
-            Tip("What's left to spend", "What you have, minus the bills and savings due before payday. Tap How? to see the sum.", Mood.HAPPY, "left"),
+            Tip("What's left until payday", "The big number is what you've spent. This one is what you can still spend, after bills and savings. Tap How? to see the sum.", Mood.HAPPY, "left"),
             Tip("Add a spend", "Amount, category, done. You can also share a payment screenshot to Leftover.", Mood.HAPPY, "add"),
             Tip("Or just say it", "“Chai 20 and auto 80” becomes two entries, each with its own category.", Mood.CHEERING, "voice"),
             Tip("One question, one page", "Money is where it went. Plan is what's coming. People is who owes whom.", Mood.CALM, "bar"),

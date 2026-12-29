@@ -120,6 +120,8 @@ fun HomeScreen(
     onOpenPlan: () -> Unit = onOpenBills,
     onOpenReminders: () -> Unit = {},
     onOpenSms: () -> Unit = {},
+    onOpenGoals: () -> Unit = {},
+    onOpenGoal: (Long) -> Unit = {},
     onBillPaid: (app.leftover.data.db.BillEntity, java.time.LocalDate) -> Unit = { _, _ -> },
 ) {
     val c = Leftover.colors
@@ -138,53 +140,53 @@ fun HomeScreen(
     var cyclesBack by rememberSaveable(snapshot.cycle.start.toString()) { mutableStateOf(0) }
     var pickingCycle by rememberSaveable { mutableStateOf(false) }
     val cycle = remember(snapshot.cycle, snapshot.settings.paydayDay, cyclesBack) { app.leftover.domain.CyclePages.of(snapshot.cycle, snapshot.settings.paydayDay, cyclesBack) }
-    val past = cyclesBack > 0 && !noBalance
+    val past = cyclesBack > 0
     val pace = remember(ledger, cycle, past) { if (past) SpendingPace.of(ledger, cycle) else SpendingPace.of(ledger) }
     // A day picked by dragging along the chart: its spending takes the headline's place, and its entries come first.
     var dragged by rememberSaveable(cycle.start.toString()) { mutableStateOf<Int?>(null) }
-    val picked = dragged?.takeIf { !hidden && !noBalance && it < pace.day }
+    val picked = dragged?.takeIf { !hidden && it < pace.day }
     val pickedDay = picked?.let { PickedDay(cycle.start.plusDays(it.toLong()), pace.daily[it]) }
+    val spentAll = remember(ledger, cycle) { ledger.totalSpent(cycle) }
     val shown = pickedDay?.let { Looking(pickedName.format(it.date), it.spent, "Whole cycle") }
-        ?: if (past) Looking("Spent ${UiFormat.cycle(cycle)}", ledger.totalSpent(cycle), "This cycle") else null
-    androidx.activity.compose.BackHandler(enabled = shown != null) { if (dragged != null) dragged = null else cyclesBack = 0 }
+        ?: if (past) Looking("Spent ${UiFormat.cycle(cycle)}", spentAll, "This cycle") else Looking("Spent this cycle", spentAll, null)
+    androidx.activity.compose.BackHandler(enabled = shown.back != null) { if (dragged != null) dragged = null else cyclesBack = 0 }
 
     app.leftover.ui.components.InkPage(
-        pinned = { PinnedAmount(hero, left, hidden, shown) }, refresh = cyclesBack, scroll = scroll, peek = true, end = "That's all for today",
+        pinned = { PinnedAmount(shown, hidden) }, refresh = cyclesBack, scroll = scroll, peek = true, end = "That's all for today",
         // The rest comes up a little after the headline.
         sheet = Modifier.graphicsLayer { translationY = (1f - arrive.value) * 56.dp.toPx() },
         head = {
             Header(snapshot, onToggleHide, onOpenProfile, onOpenReminders)
             Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                val first = remember(snapshot.transactions) { snapshot.transactions.minOfOrNull { UiFormat.date(it) } }
                 Headline(
-                    snapshot, left, hidden, showHow, onToggleHow = { showHow = !showHow }, hero = hero, day = shown, cycle = cycle, onWholeCycle = { if (dragged != null) dragged = null else cyclesBack = 0 },
-                    onHeroAction = {
-                        when (hero.kind) {
-                            app.leftover.domain.HeroKind.NO_BALANCE -> onAddBalance()
-                            app.leftover.domain.HeroKind.OVER -> onOpenTimeline()
-                            app.leftover.domain.HeroKind.PAYDAY -> onOpenRecap()
-                            app.leftover.domain.HeroKind.NORMAL -> Unit
-                        }
-                    },
+                    snapshot, cycle, past, hidden, shown, earlier = first != null && first < cycle.start,
+                    onEarlier = { cyclesBack++ }, onLater = { cyclesBack-- }, onChoose = { pickingCycle = true }, onBack = { if (dragged != null) dragged = null else cyclesBack = 0 },
                 )
-                if (!noBalance) Column {
-                    val first = remember(snapshot.transactions) { snapshot.transactions.minOfOrNull { UiFormat.date(it) } }
-                    CyclePicker(cycle, past, earlier = first != null && first < cycle.start, onEarlier = { cyclesBack++ }, onLater = { cyclesBack-- }, onChoose = { pickingCycle = true })
-                    // Each cycle's bars grow in afresh.
-                    androidx.compose.runtime.key(cyclesBack) { DailyBars(pace, cycle, hidden, onOpenInsights, picked = picked, over = past, onPick = { dragged = it }) }
-                }
+                // Each cycle's bars grow in afresh.
+                androidx.compose.runtime.key(cyclesBack) { DailyBars(pace, cycle, hidden, onOpenInsights, picked = picked, over = past, onPick = { dragged = it }) }
             }
         },
     ) {
-        if (past) PastStats(ledger, cycle, hidden) else if (!noBalance) CycleStats(snapshot, left, hidden)
-        if (pickedDay != null) DayEntries(snapshot, pickedDay.date, hidden, onOpenActivity, onOpenTransaction)
-        else if (past) BiggestSpends(snapshot, cycle, hidden, onOpenTransaction)
-        // What's safe today, and what needs you, belong to the cycle you're in.
-        if (past) return@InkPage
+        if (past) PastStats(ledger, cycle, hidden) else CycleStats(snapshot, left, hidden, noBalance, showHow, onHow = { showHow = !showHow })
+        // What's left, what needs you and what's coming belong to the cycle you're in.
+        if (past) {
+            if (pickedDay != null) DayEntries(snapshot, pickedDay.date, hidden, onOpenActivity, onOpenTransaction) else BiggestSpends(snapshot, cycle, hidden, onOpenTransaction)
+            return@InkPage
+        }
         AnimatedVisibility(
-            showHow, enter = fadeIn(tween(Motion.ENTER_MS)) + expandVertically(tween(Motion.ENTER_MS, easing = Motion.settle)),
+            showHow && !noBalance, enter = fadeIn(tween(Motion.ENTER_MS)) + expandVertically(tween(Motion.ENTER_MS, easing = Motion.settle)),
             exit = fadeOut(tween(120)) + shrinkVertically(tween(Motion.ENTER_MS, easing = Motion.settle)),
         ) {
             HowPanel(ledger, left, hidden, onOpenTimeline, onOpenBreakdown)
+        }
+        if (hero.line != null) StateCard(hero) {
+            when (hero.kind) {
+                app.leftover.domain.HeroKind.NO_BALANCE -> onAddBalance()
+                app.leftover.domain.HeroKind.OVER -> onOpenTimeline()
+                app.leftover.domain.HeroKind.PAYDAY -> onOpenRecap()
+                app.leftover.domain.HeroKind.NORMAL -> Unit
+            }
         }
         // "Not yet" puts the question away until the app is opened again.
         var notYet by rememberSaveable { mutableStateOf(emptySet<Long>()) }
@@ -198,25 +200,26 @@ fun HomeScreen(
         // The bill just answered. While its card is leaving, its buttons must not work again: a second tap would pay it twice.
         var lastPaid by remember { mutableStateOf<Pair<Long, java.time.LocalDate>?>(null) }
         LaunchedEffect(question) { if (question != null) last = question }
-        if (!noBalance || showing.currentState || showing.targetState) Column {
-            if (!noBalance) SafeTodayCard(safe, hidden, onOpenAfford)
+        if (showing.currentState || showing.targetState) Column {
             AnimatedVisibility(
                 showing, enter = fadeIn(tween(Motion.ENTER_MS)) + expandVertically(tween(Motion.ENTER_MS, easing = Motion.settle), clip = false),
                 exit = fadeOut(tween(160)) + shrinkVertically(tween(Motion.ENTER_MS, easing = Motion.settle), clip = false),
             ) {
                 (question ?: last)?.let { (bill, due) ->
                     key(bill.id, due) {
-                        Box(Modifier.padding(top = if (noBalance) 0.dp else 18.dp).rise()) {
+                        Box(Modifier.rise()) {
                             DidYouPay(bill, due, snapshot.today, hidden, open = question != null && stamped == null, paid = stamped != null || (question == null && lastPaid == bill.id to due), onPaid = { if (stamped == null) { lastPaid = bill.id to due; stamped = bill to due; onBillPaid(bill, due) } }, onNotYet = { notYet = notYet + bill.id })
                         }
                     }
                 }
             }
         }
+        if (pickedDay != null) DayEntries(snapshot, pickedDay.date, hidden, onOpenActivity, onOpenTransaction) else Recent(snapshot, hidden, onOpenActivity, onOpenTransaction)
+        // Bills have a card of their own just below, so they aren't listed here as well.
         val needs = remember(snapshot, asked) {
             app.leftover.domain.TodayNeeds.of(
                 app.leftover.domain.TodayNeeds.Inputs(
-                    ledger = ledger, bills = snapshot.bills, pendingTexts = snapshot.pendingSms.size,
+                    ledger = ledger, bills = emptyList(), pendingTexts = snapshot.pendingSms.size,
                     newMandates = snapshot.mandates.count { it.status == app.leftover.data.db.MandateStatus.NEW },
                     catchUpSince = snapshot.settings.smsCatchUpSince.takeIf { it > 0 }?.let { java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalDate() },
                     backupFailed = snapshot.settings.lastBackupError != null, hidden = hidden, askedBill = asked?.first?.id,
@@ -233,7 +236,9 @@ fun HomeScreen(
                 app.leftover.domain.NeedKind.OWED -> onOpenSplit()
             }
         }
-        if (pickedDay == null) Recent(snapshot, hidden, onOpenActivity, onOpenTransaction)
+        RecurringCard(snapshot, left, hidden, onOpenBills)
+        GoalLines(snapshot, hidden, onOpenGoals, onOpenGoal)
+        if (!noBalance) SafeTodayCard(safe, hidden, onOpenAfford)
         if (!noBalance) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(11.dp)) {
             ActionTile("Can I afford this?", LeftoverIcons.Tag, "lavender", Modifier.weight(1f), onOpenAfford)
             ActionTile("Day by day", LeftoverIcons.Calendar, "mint", Modifier.weight(1f), onOpenTimeline)
@@ -284,73 +289,51 @@ private fun ActionTile(label: String, icon: ImageVector, tint: String, modifier:
 /** How long the page takes to come up when the app opens. */
 private const val ARRIVE_MS = 520
 
-/** What the headline shows in place of what's left: a day or an earlier cycle, what went out, and the button that goes [back]. */
-private data class Looking(val title: String, val spent: Long, val back: String)
-
-/** Which cycle the chart is about, with a list to choose from and an arrow each way. */
-@Composable
-private fun CyclePicker(cycle: app.leftover.domain.PayCycle, past: Boolean, earlier: Boolean, onEarlier: () -> Unit, onLater: () -> Unit, onChoose: () -> Unit) {
-    val c = Leftover.colors
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Row(
-            Modifier.heightIn(min = 44.dp).clip(Radius.sm).clickable(role = Role.Button, onClickLabel = "Choose a month", onClick = onChoose),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Text(if (past) UiFormat.cycle(cycle).removePrefix("in ") else "This cycle", style = Type.captionBold, color = c.ink)
-            Icon(LeftoverIcons.ChevronDown, null, tint = c.muted, modifier = Modifier.size(14.dp))
-        }
-        Spacer(Modifier.weight(1f))
-        app.leftover.ui.activity.CycleArrow("Earlier cycle", back = true, enabled = earlier, onClick = onEarlier)
-        app.leftover.ui.activity.CycleArrow("Later cycle", back = false, enabled = past, onClick = onLater)
-    }
-}
+/** What the headline is about: this cycle, an earlier one or a single day, what went out, and the button that goes [back] to where you were. */
+private data class Looking(val title: String, val spent: Long, val back: String?)
 
 /** A day picked on the chart, and what went out on it. */
 private data class PickedDay(val date: java.time.LocalDate, val spent: Long)
 
-/** The headline: what's left, big, on the page's ink card. While a [day] is picked it's that day instead, in the same room, so the chart stays under the finger. */
+/** The headline: what went out, big, with its month to choose from and an arrow each way. A day picked on the chart takes the same room, so the chart stays under the finger. */
 @Composable
-private fun Headline(snapshot: Snapshot, left: LeftToSpend, hidden: Boolean, showHow: Boolean, onToggleHow: () -> Unit, hero: app.leftover.domain.HeroState, day: Looking?, cycle: app.leftover.domain.PayCycle, onWholeCycle: () -> Unit, onHeroAction: () -> Unit) {
+private fun Headline(
+    snapshot: Snapshot, cycle: app.leftover.domain.PayCycle, past: Boolean, hidden: Boolean, shown: Looking, earlier: Boolean,
+    onEarlier: () -> Unit, onLater: () -> Unit, onChoose: () -> Unit, onBack: () -> Unit,
+) {
     val c = Leftover.colors
     val ledger = snapshot.ledger
-    val past = cycle != snapshot.cycle
-    val spentNow = ledger.totalSpent(cycle)
-    val spentBefore = ledger.totalSpent(cycle.previous(), upToDayOfCycle = if (past) null else cycle.dayOfCycle(snapshot.today))
-    val over = hero.kind == app.leftover.domain.HeroKind.OVER
-    Column(Modifier.tipSpot("left").fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    val before = ledger.totalSpent(cycle.previous(), upToDayOfCycle = if (past) null else cycle.dayOfCycle(snapshot.today))
+    val now = ledger.totalSpent(cycle)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(day?.title ?: hero.title, style = Type.body, color = c.muted, modifier = Modifier.travels(Travels.LABEL))
-            if (!past) Text("${left.daysUntilPayday} ${if (left.daysUntilPayday == 1) "day" else "days"} · ${UiFormat.dayMonth(snapshot.cycle.nextPayday)}", style = Type.caption, color = c.muted)
-        }
-        if (hero.kind != app.leftover.domain.HeroKind.NO_BALANCE) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            // Over until payday shows by how much, in the warm colour; the title already says it's over.
-            RollingAmount(day?.spent ?: if (over) -left.left else left.left, hidden, Type.display48, Modifier.weight(1f), if (day != null) c.ink else if (over) c.emberText else c.heroNumber)
-            val turn = animateFloatAsState(if (showHow) 180f else 0f, tween(Motion.ENTER_MS, easing = Motion.settle), label = "how")
             Row(
-                Modifier.height(44.dp).clip(Radius.pill).background(c.ink.copy(alpha = 0.07f)).clickable(role = Role.Button, onClick = if (day != null) ticking(onWholeCycle) else onToggleHow).padding(horizontal = 14.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
+                Modifier.weight(1f, fill = false).heightIn(min = 44.dp).clip(Radius.sm).clickable(role = Role.Button, onClickLabel = "Choose a month", onClick = onChoose),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Text(day?.back ?: "How?", style = Type.captionBold, color = c.ink)
-                if (day != null) Icon(LeftoverIcons.Close, null, tint = c.ink, modifier = Modifier.size(14.dp))
-                else Icon(LeftoverIcons.ChevronDown, null, tint = c.ink, modifier = Modifier.size(14.dp).graphicsLayer { rotationZ = turn.value })
+                Text(shown.title, style = Type.body, color = c.muted, modifier = Modifier.weight(1f, fill = false).travels(Travels.LABEL))
+                Icon(LeftoverIcons.ChevronDown, null, tint = c.muted, modifier = Modifier.size(14.dp))
+            }
+            Row {
+                app.leftover.ui.activity.CycleArrow("Earlier cycle", back = true, enabled = earlier, onClick = onEarlier)
+                app.leftover.ui.activity.CycleArrow("Later cycle", back = false, enabled = past, onClick = onLater)
             }
         }
-        // These are about the whole cycle, so they wait out of sight while a day is picked.
-        val waits = if (day != null) Modifier.graphicsLayer { alpha = 0f }.clearAndSetSemantics {} else Modifier
-        hero.line?.let { Text(it, style = Type.caption, color = c.muted, modifier = waits) }
-        hero.action?.let { label ->
-            Text(
-                label, style = Type.captionBold, color = c.onLime,
-                modifier = waits.padding(top = 4.dp).clip(Radius.pill).background(c.lime).clickable(enabled = day == null, role = Role.Button, onClick = onHeroAction).heightIn(min = 44.dp).wrapContentHeight().padding(horizontal = 18.dp),
-            )
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            RollingAmount(shown.spent, hidden, Type.display48, Modifier.weight(1f), if (shown.back != null) c.ink else c.heroNumber)
+            if (shown.back != null) Row(
+                Modifier.height(44.dp).clip(Radius.pill).background(c.ink.copy(alpha = 0.07f)).clickable(role = Role.Button, onClick = ticking(onBack)).padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(shown.back, style = Type.captionBold, color = c.ink)
+                Icon(LeftoverIcons.Close, null, tint = c.ink, modifier = Modifier.size(14.dp))
+            }
         }
-        if (spentBefore > 0 && !hidden) {
-            val less = spentNow <= spentBefore
-            Text(
-                "${if (less) "↓" else "↑"} ${Money.format(kotlin.math.abs(spentBefore - spentNow))} ${if (less) "less" else "more"} spent than ${if (past) "the cycle before" else "last cycle by today"}",
-                style = Type.small, color = c.muted, modifier = if (past && day?.back == "This cycle") Modifier else waits,
-            )
-        }
+        // It's about the whole cycle, so it waits out of sight while a day is picked.
+        if (before > 0 && !hidden) Text(
+            "${if (now <= before) "↓" else "↑"} ${Money.format(kotlin.math.abs(before - now))} ${if (now <= before) "less" else "more"} than ${if (past) "the cycle before" else "last cycle by today"}",
+            style = Type.small, color = c.muted, modifier = if (shown.back == "Whole cycle") Modifier.graphicsLayer { alpha = 0f }.clearAndSetSemantics {} else Modifier,
+        )
     }
 }
 
@@ -358,25 +341,108 @@ private val pickedName = DateTimeFormatter.ofPattern("'Spent on' EEE, d MMM", ja
 
 /** Once the headline has scrolled away, a small copy stays at the top. */
 @Composable
-private fun PinnedAmount(hero: app.leftover.domain.HeroState, left: LeftToSpend, hidden: Boolean, day: Looking?) {
+private fun PinnedAmount(shown: Looking, hidden: Boolean) {
     val c = Leftover.colors
-    val over = hero.kind == app.leftover.domain.HeroKind.OVER
-    if (day != null) {
-        Text(day.title, style = Type.small, color = c.muted, modifier = Modifier.travels(Travels.LABEL))
-        Amount(day.spent, hidden, Type.h2, Modifier.travels(Travels.NUMBER), color = c.ink)
-        return
-    }
-    Text(hero.title, style = Type.small, color = c.muted, modifier = Modifier.travels(Travels.LABEL))
-    if (hero.kind != app.leftover.domain.HeroKind.NO_BALANCE) Amount(if (over) -left.left else left.left, hidden, Type.h2, Modifier.travels(Travels.NUMBER), color = if (over) c.emberText else c.heroNumber)
+    Text(shown.title, style = Type.small, color = c.muted, modifier = Modifier.travels(Travels.LABEL))
+    Amount(shown.spent, hidden, Type.h2, Modifier.travels(Travels.NUMBER), color = if (shown.back != null) c.ink else c.heroNumber)
 }
 
+/** What came in, and what's left until payday. "How?" opens the sum behind it. */
 @Composable
-private fun CycleStats(snapshot: Snapshot, left: LeftToSpend, hidden: Boolean) {
-    val ledger = snapshot.ledger
-    Row(Modifier.fillMaxWidth()) {
-        HeroStat("Came in", ledger.income(), hidden, plus = true, modifier = Modifier.weight(1f), emptyText = "Not logged yet")
-        HeroStat("Spent", ledger.totalSpent(snapshot.cycle), hidden, minus = true, modifier = Modifier.weight(1f), align = Alignment.CenterHorizontally)
-        HeroStat("For goals", left.goalsTotal, hidden, modifier = Modifier.weight(1f), align = Alignment.End)
+private fun CycleStats(snapshot: Snapshot, left: LeftToSpend, hidden: Boolean, noBalance: Boolean, showHow: Boolean, onHow: () -> Unit) {
+    val c = Leftover.colors
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        HeroStat("Came in", snapshot.ledger.income(), hidden, plus = true, modifier = Modifier.weight(1f), emptyText = "Not logged yet")
+        val over = left.left < 0
+        val turn = animateFloatAsState(if (showHow) 180f else 0f, tween(Motion.ENTER_MS, easing = Motion.settle), label = "how")
+        Column(
+            Modifier.tipSpot("left").clip(Radius.sm).clickable(enabled = !noBalance, role = Role.Button, onClick = onHow).heightIn(min = 48.dp),
+            horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            Text(if (over && !noBalance) "Over until payday" else "Left until payday", style = Type.caption, color = c.muted)
+            if (noBalance) Text("Needs a balance", style = Type.captionBold, color = c.muted, modifier = Modifier.padding(top = 2.dp))
+            else {
+                Amount(kotlin.math.abs(left.left), hidden, Type.title, color = if (over) c.emberText else c.ink)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("${UiFormat.count(left.daysUntilPayday, "day")} ·", style = Type.small, color = c.muted)
+                    Text("How?", style = Type.smallBold, color = c.ink)
+                    Icon(LeftoverIcons.ChevronDown, null, tint = c.ink, modifier = Modifier.size(12.dp).graphicsLayer { rotationZ = turn.value })
+                }
+            }
+        }
+    }
+}
+
+/** No balance yet, over until payday, or payday itself: what happened, and one way forward. */
+@Composable
+private fun StateCard(hero: app.leftover.domain.HeroState, onAction: () -> Unit) {
+    val c = Leftover.colors
+    Card(shape = Radius.lg, padding = PaddingValues(16.dp)) {
+        if (hero.kind == app.leftover.domain.HeroKind.PAYDAY) Text(hero.title, style = Type.title, color = c.ink)
+        Text(hero.line.orEmpty(), style = Type.caption, color = c.muted)
+        hero.action?.let { label ->
+            Text(
+                label, style = Type.captionBold, color = c.onLime,
+                modifier = Modifier.padding(top = 12.dp).clip(Radius.pill).background(c.lime).clickable(role = Role.Button, onClick = onAction).heightIn(min = 44.dp).wrapContentHeight().padding(horizontal = 18.dp),
+            )
+        }
+    }
+}
+
+/** Everything you pay again and again, behind one card: the next few by picture, which is due first, and what's still to go out. */
+@Composable
+private fun RecurringCard(snapshot: Snapshot, left: LeftToSpend, hidden: Boolean, onOpen: () -> Unit) {
+    val c = Leftover.colors
+    val coming = remember(snapshot) { snapshot.bills.filter { !it.archived }.map { it to snapshot.ledger.billNextDue(it) }.sortedBy { it.second } }
+    Card(shape = Radius.lg, padding = PaddingValues(16.dp), modifier = Modifier.clickable(role = Role.Button, onClick = onOpen)) {
+        Row(Modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            val ring = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(13.dp)).background(c.surface).padding(2.dp)
+            Row(horizontalArrangement = Arrangement.spacedBy((-16).dp)) {
+                if (coming.isEmpty()) listOf("Netflix", "Spotify", "Airtel").forEach { Box(ring) { app.leftover.ui.plan.BillPicture(it, "", 40.dp) } }
+                else coming.take(3).forEach { (bill, _) -> Box(ring) { app.leftover.ui.plan.BillPicture(bill.name, bill.icon, 40.dp) } }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Recurring payments", style = Type.bodyExtra, color = c.ink)
+                val next = coming.firstOrNull()
+                Text(
+                    if (next == null) "Leftover can ask on the day they're due"
+                    else "${next.first.name} ${app.leftover.domain.TodayNeeds.whenDue(next.second, snapshot.today).replaceFirstChar { it.lowercase() }}" + if (left.billsTotal > 0) " · ${Money.display(left.billsTotal, hidden)} to go" else "",
+                    style = Type.small, color = if (next != null && next.second < snapshot.today) c.emberText else c.muted,
+                )
+            }
+            Icon(LeftoverIcons.Chevron, null, tint = c.subtle, modifier = Modifier.size(18.dp))
+        }
+    }
+}
+
+/** What you're saving for, each with how far along it is. */
+@Composable
+private fun GoalLines(snapshot: Snapshot, hidden: Boolean, onSeeAll: () -> Unit, onOpen: (Long) -> Unit) {
+    val c = Leftover.colors
+    Column {
+        SectionHead("Goals", null, "See all", onSeeAll)
+        if (snapshot.goals.isEmpty()) Row(
+            Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable(role = Role.Button, onClick = onSeeAll).semantics(mergeDescendants = true) {},
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(Modifier.size(44.dp).clip(Radius.sm).background(c.track), contentAlignment = Alignment.Center) { app.leftover.ui.components.EmojiText("🎯", 24.dp) }
+            Column(Modifier.weight(1f)) {
+                Text("Saving for something?", style = Type.bodyStrong, color = c.ink)
+                Text("Put a little aside each payday", style = Type.small, color = c.muted)
+            }
+            Icon(LeftoverIcons.Chevron, null, tint = c.subtle, modifier = Modifier.size(16.dp))
+        }
+        snapshot.goals.take(2).forEachIndexed { i, goal ->
+            if (i > 0) Divider()
+            val progress = app.leftover.ui.plan.progressOf(snapshot, goal)
+            Column(Modifier.fillMaxWidth().clickable(role = Role.Button) { onOpen(goal.id) }.padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(goal.name, style = Type.bodyStrong, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Text("${progress.percent}% of ${Money.display(goal.target, hidden)}", style = Type.captionBold, color = c.muted)
+                }
+                app.leftover.ui.components.ProgressBar(progress.percent / 100f, color = c.limeDeep, track = c.track)
+            }
+        }
     }
 }
 
@@ -679,11 +745,11 @@ private fun Recent(snapshot: Snapshot, hidden: Boolean, onSeeAll: () -> Unit, on
     val ledger = snapshot.ledger
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("Recent", style = Type.title, color = c.ink)
+            Text("Recent entries", style = Type.title, color = c.ink)
             Text("See all", style = Type.captionBold, color = c.muted, modifier = Modifier.clickable(role = Role.Button, onClick = onSeeAll).padding(start = 12.dp, top = 8.dp, bottom = 8.dp))
         }
         Column {
-            val recent = snapshot.transactions.take(4)
+            val recent = snapshot.transactions.take(5)
             if (recent.isEmpty()) {
                 Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     app.leftover.ui.components.EmptyBuddy(app.leftover.domain.Mood.HAPPY, 104.dp)

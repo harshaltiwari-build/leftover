@@ -49,11 +49,11 @@ class ChartMonthJourneyTest : JourneyBase() {
         // The phone's own Back returns to now, and doesn't leave the app.
         pressBack()
         compose.mainClock.advanceTimeBy(1_500)
-        waitForText("Recent")
+        waitForText("Recent entries")
         assertTrue("back to now", shows("How?") && shows("Corner cafe"))
 
         // The name opens the list of months.
-        navigate { compose.onNodeWithText("This cycle").performClick() }
+        navigate { compose.onNodeWithText("Spent this cycle").performClick() }
         waitForText("Choose a month")
     }
 }
