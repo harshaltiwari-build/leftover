@@ -41,6 +41,9 @@ class WidgetSizesTest {
     private fun shows(text: String, vararg wanted: String) = wanted.forEach { assertTrue("$it is missing from $text", it in text) }
 
     @Test fun `left to spend keeps its buttons at every size`() {
+        shows(words(LeftoverWidget.Tiny) { LeftContent(full) }, "₹12,480")
+        shows(words(LeftoverWidget.Slim) { LeftContent(full) }, "₹12,480", "+ Add")
+        shows(words(LeftoverWidget.Larger) { LeftContent(full) }, "Eating out", "Shopping", "Last: Uber", "Expense", "Income")
         shows(words(LeftoverWidget.Small) { LeftContent(full) }, "+ Add")
         shows(words(LeftoverWidget.Low) { LeftContent(full) }, "Expense")
         shows(words(LeftoverWidget.Medium) { LeftContent(full) }, "Expense", "Income")
@@ -66,5 +69,43 @@ class WidgetSizesTest {
 
     @Test fun `quick log keeps Undo and Other beside four spends`() {
         shows(words(DpSize(200.dp, 400.dp)) { QuickLogContent(full, LastLogged.Entry(1, "Uber", 100, 0)) }, "Undo", "Chai", "Uber", "Swiggy", "Metro", "+ Other")
+    }
+
+    /** Found on the phone: a three-column number pad drew six tiles, and "Eating out" ran into "Transport". */
+    @Test fun `place names never touch their neighbours`() {
+        val names = listOf("Eating out", "Transport", "Coffee", "Groceries", "Shopping", "Snacks")
+        val picks = names.mapIndexed { i, n -> app.leftover.domain.CategoryPick(app.leftover.data.db.CategoryEntity(i + 1L, n, "food", "sky", app.leftover.data.db.CategoryKind.EXPENSE)) }
+        val density = context.resources.displayMetrics.density
+        // The launcher says 312 dp here and draws 298.
+        listOf(250 to 240, 312 to 298, 400 to 386).forEach { (said, drawn) ->
+            val view = EntryPads.views(context, PadKind.PAD, 79, PadModel(true, false, picks), said, null).apply(context, FrameLayout(context))
+            view.measure(View.MeasureSpec.makeMeasureSpec((drawn * density).toInt(), View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec((600 * density).toInt(), View.MeasureSpec.EXACTLY))
+            view.layout(0, 0, view.measuredWidth, view.measuredHeight)
+            val tiles = view.findViewById<ViewGroup>(app.leftover.R.id.tiles)
+            (0 until tiles.childCount).forEach { n ->
+                val tile = tiles.getChildAt(n)
+                val name = tile.findViewById<android.widget.ImageView>(app.leftover.R.id.name).drawable.intrinsicWidth
+                assertTrue("${names[n]} is $name wide in a ${tile.width} tile at $drawn dp", tile.width - name >= 3 * density)
+            }
+        }
+    }
+
+    /** One row of a home screen is anything from 90 to 150 dp, so keys are checked by height, not by rows. */
+    @Test fun `every key and place can be hit at any height`() {
+        val density = context.resources.displayMetrics.density
+        val pad = PadModel(true, false, List(9) { app.leftover.domain.CategoryPick(app.leftover.data.db.CategoryEntity(it + 1L, "Place $it", "food", "sky", app.leftover.data.db.CategoryKind.EXPENSE)) })
+        PadKind.entries.forEach { kind ->
+            listOf(200, 230, 270, 290, 305, 340, 380, 457, 600).forEach { tall ->
+                val view = EntryPads.views(context, kind, 80, pad, 298, null, tall).apply(context, FrameLayout(context))
+                view.measure(View.MeasureSpec.makeMeasureSpec((298 * density).toInt(), View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec((tall * density).toInt(), View.MeasureSpec.EXACTLY))
+                view.layout(0, 0, view.measuredWidth, view.measuredHeight)
+                val shape = kind.shape(tall)
+                shape.keys.keys.forEach { id -> view.findViewById<View>(id).let { assertTrue("$kind $tall dp: a key is ${it.height / density} high", it.height >= 40 * density - 1 && it.width >= 40 * density) } }
+                shape.tileRows.forEach { id -> view.findViewById<ViewGroup>(id).let { row ->
+                    assertEquals("$kind $tall dp", PadModel.tilesIn(298), row.childCount)
+                    assertTrue("$kind $tall dp: places are ${row.height / density} high", row.height >= 62 * density && row.bottom <= view.height)
+                } }
+            }
+        }
     }
 }

@@ -61,7 +61,7 @@ class EntryPadTest {
 
     @After fun nothingOpened() = assertNull("A tap on the widget opened something", shadowOf(app).nextStartedActivity)
 
-    private fun place(kind: PadKind): Int = widgets.createWidget(kind.receiver, kind.layout).also { draw() }
+    private fun place(kind: PadKind): Int = widgets.createWidget(kind.receiver, kind.shape(kind.usualHeight).layout).also { draw() }
     private fun draw() = runBlocking { EntryPads.draw(context); ShadowLooper.idleMainLooper() }
     private fun view(id: Int): View = widgets.getViewFor(id)
     private fun tap(id: Int, vararg views: Int) = views.forEach { view(id).findViewById<View>(it).performClick(); ShadowLooper.idleMainLooper() }

@@ -23,10 +23,10 @@ data class BillsWidgetModel(val ready: Boolean, val hidden: Boolean, val lines: 
         const val HORIZON_DAYS = 35L
         val Empty = BillsWidgetModel(false, false, emptyList(), 0, 0)
 
-        fun from(snapshot: Snapshot, limit: Int = 4): BillsWidgetModel =
+        fun from(snapshot: Snapshot, limit: Int = 6): BillsWidgetModel =
             of(snapshot.bills, snapshot.ledger, snapshot.settings.onboarded, snapshot.settings.hideBalances, limit)
 
-        fun of(bills: List<app.leftover.data.db.BillEntity>, ledger: app.leftover.domain.Ledger, ready: Boolean, hidden: Boolean, limit: Int = 4): BillsWidgetModel {
+        fun of(bills: List<app.leftover.data.db.BillEntity>, ledger: app.leftover.domain.Ledger, ready: Boolean, hidden: Boolean, limit: Int = 6): BillsWidgetModel {
             val all = bills.filter { !it.archived }.map { bill ->
                 val due = ledger.billNextDue(bill)
                 BillDueLine(bill.id, bill.name, bill.amount, due, ChronoUnit.DAYS.between(ledger.today, due).toInt())

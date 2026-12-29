@@ -58,15 +58,10 @@ data class LeftoverColors(
     /** The floating tab bar. */
     val barPill: Color = Color(0xFFFFFFFF),
 ) {
-    /**
-     * The colours for what's drawn on a [hero] card: the page's main number. The card is ink with a lime number in light
-     * mode, and lime with an ink number in the dark.
-     */
+    /** The colours for what's drawn on the page's main card: ink with a lime number, or a raised charcoal card in the dark. */
     fun onHeroCard(): LeftoverColors =
         if (isDark) copy(
-            ground = hero, surface = Color.White.copy(alpha = 0.34f), surfaceAlt = Color.White.copy(alpha = 0.34f), hairline = onHero.copy(alpha = 0.16f), border = onHero.copy(alpha = 0.22f),
-            ink = onHero, muted = onHeroMuted, subtle = onHeroMuted, lime = onHero, limeDeep = onHero, onLime = hero, ember = Color(0xFF9C2F08), emberText = Color(0xFF8A2A05), emberBg = Color.White.copy(alpha = 0.45f),
-            positive = onHero, track = onHero.copy(alpha = 0.16f), chipSelected = onHero, onChipSelected = hero, second = onHeroMuted, isDark = false,
+            ground = surfaceAlt, surface = hairline, surfaceAlt = hairline, hairline = border, track = border, hero = surfaceAlt, onHero = ink, onHeroMuted = muted, heroNumber = lime,
         ) else copy(
             ground = hero, surface = Color(0xFF2E342A), surfaceAlt = Color(0xFF2E342A), hairline = Color(0xFF3A4033), border = Color(0xFF3A4033), ink = onHero, muted = onHeroMuted, subtle = Color(0xFF7D8374),
             emberText = Color(0xFFF6B08A), emberBg = Color(0xFF3F2A1D), positive = lime, track = Color(0xFF3A4033), chipSelected = lime, onChipSelected = onLime, second = onHeroMuted, isDark = true,
@@ -77,7 +72,7 @@ data class LeftoverColors(
         if (isDark) copy(ground = surface, surface = hairline, surfaceAlt = hairline, hairline = border, track = border, heroNumber = lime, hero = surface, onHero = ink, onHeroMuted = muted) else onHeroCard()
 
     /** Quieter tones for the parts of a bar, from the strongest, where [ink] or [lime] is the part that matters. */
-    val shades: List<Color> get() = if (isDark) listOf(Color(0xFF9AA08E), Color(0xFFB9A8F5), Color(0xFF565D4D)) else listOf(Color(0xFFE5B04F), Color(0xFFB9A8F5), Color(0xFFCBCDC0))
+    val shades: List<Color> get() = if (isDark) listOf(Color(0xFF9E9E99), Color(0xFFB9A8F5), Color(0xFF5B5B57)) else listOf(Color(0xFFE5B04F), Color(0xFFB9A8F5), Color(0xFFCBCDC0))
 }
 
 /**
@@ -95,21 +90,22 @@ val LightColors = LeftoverColors(
     second = Color(0xFFB7DB3E),
 )
 
+/** Dark mode is plain charcoal, with no tint, so lime stays for what you tap and the number that matters. */
 val DarkColors = LeftoverColors(
-    ground = Color(0xFF12150F), surface = Color(0xFF1D2219), surfaceAlt = Color(0xFF252B20),
-    hairline = Color(0xFF2C3326), border = Color(0xFF3B4433), ink = Color(0xFFF2F2EA), muted = Color(0xFFA9AE9F),
-    subtle = Color(0xFF747A6B), lime = Color(0xFFD6F478), limeDeep = Color(0xFFD6F478), onLime = Color(0xFF20251B),
+    ground = Color(0xFF121212), surface = Color(0xFF1D1D1C), surfaceAlt = Color(0xFF262625),
+    hairline = Color(0xFF2E2E2C), border = Color(0xFF403F3C), ink = Color(0xFFF4F4F0), muted = Color(0xFFADADA8),
+    subtle = Color(0xFF797975), lime = Color(0xFFD6F478), limeDeep = Color(0xFFD6F478), onLime = Color(0xFF20251B),
     lavender = Color(0xFF2A2540), lavenderInk = Color(0xFFE9E3FF), lavenderMuted = Color(0xFFC9BEFA),
     ember = Color(0xFFF07F45), emberText = Color(0xFFF6B08A), emberBg = Color(0xFF3A2418), positive = Color(0xFFC5E86B),
-    track = Color(0xFF2C3326), hero = Color(0xFFD6F478), onHero = Color(0xFF20251B), onHeroMuted = Color(0xFF3F4636),
+    track = Color(0xFF2E2E2C), hero = Color(0xFFD6F478), onHero = Color(0xFF20251B), onHeroMuted = Color(0xFF3F4636),
     heroNumber = Color(0xFF20251B), chipSelected = Color(0xFFD6F478), onChipSelected = Color(0xFF20251B), isDark = true,
-    second = Color(0xFF8A907E), barPill = Color(0xFF1D2219),
+    second = Color(0xFF8F8F8A), barPill = Color(0xFF1D1D1C),
 )
 
 /** Dark mode on true black, for OLED screens: the page goes to #000 and the cards step up from it. */
 val BlackColors = DarkColors.copy(
-    ground = Color(0xFF000000), surface = Color(0xFF11140E), surfaceAlt = Color(0xFF191D15),
-    hairline = Color(0xFF20251B), border = Color(0xFF2C3326), track = Color(0xFF20251B), barPill = Color(0xFF151912),
+    ground = Color(0xFF000000), surface = Color(0xFF121211), surfaceAlt = Color(0xFF1B1B1A),
+    hairline = Color(0xFF232322), border = Color(0xFF2E2E2C), track = Color(0xFF232322), barPill = Color(0xFF181817),
 )
 
 /** The colour each category has: [of] in charts and budgets, and the soft [tile] behind its icon. */
@@ -198,7 +194,7 @@ fun accentOf(accent: Accent): AccentColor = when (accent) {
 private fun LeftoverColors.withAccent(accent: Accent): LeftoverColors {
     if (accent == Accent.LIME) return this
     val a = accentOf(accent)
-    // In the dark the main card is the accent itself; in light it's ink with an accent number.
+    // The add button is the accent itself in the dark; in light it's ink with an accent plus.
     return copy(
         lime = a.fill, limeDeep = if (isDark) a.fill else a.deep, second = if (isDark) second else a.deep,
         hero = if (isDark) a.fill else hero, heroNumber = if (isDark) heroNumber else a.fill, chipSelected = if (isDark) a.fill else chipSelected,

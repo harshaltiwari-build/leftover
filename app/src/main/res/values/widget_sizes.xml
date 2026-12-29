@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Rows the Number pad takes when it's added. Rows are about 110 dp on most phones. -->
+    <integer name="widget_pad_rows">3</integer>
+</resources>

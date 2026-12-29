@@ -39,12 +39,12 @@ import app.leftover.domain.Money
 import app.leftover.ui.Routes
 
 /**
- * "Left to spend" on the home screen. One widget, three layouts chosen by size:
- * small (the number and an add button), medium (adds Expense / Income buttons), large (adds budgets and the last entry).
+ * "Left to spend" on the home screen. One widget, laid out by size: one row (the number and
+ * an add button), medium (adds Expense / Income buttons), then a chart of your days, budgets and the last entry as it grows.
  * Amounts follow the in-app "Hide balances" setting.
  */
 class LeftoverWidget : GlanceAppWidget() {
-    override val sizeMode = SizeMode.Responsive(setOf(Small, Low, LowWide, Medium, MediumWide, Chart, Large, Full))
+    override val sizeMode = SizeMode.Responsive(setOf(Tiny, Slim, Small, Low, LowWide, Medium, MediumWide, Chart, Large, Larger, Full))
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val model = Widgets.model(context)
@@ -52,6 +52,8 @@ class LeftoverWidget : GlanceAppWidget() {
     }
 
     companion object {
+        val Tiny = DpSize(110.dp, 84.dp)
+        val Slim = DpSize(250.dp, 84.dp)
         val Small = DpSize(110.dp, 110.dp)
         val Low = DpSize(250.dp, 110.dp)
         val LowWide = DpSize(300.dp, 110.dp)
@@ -59,6 +61,7 @@ class LeftoverWidget : GlanceAppWidget() {
         val MediumWide = DpSize(300.dp, 126.dp)
         val Chart = DpSize(250.dp, 190.dp)
         val Large = DpSize(250.dp, 250.dp)
+        val Larger = DpSize(250.dp, 298.dp)
         val Full = DpSize(250.dp, 340.dp)
     }
 }
@@ -87,9 +90,22 @@ internal fun LeftContent(model: WidgetModel) {
     // Too low for two buttons, or a fourth line.
     val low = size.height < 126.dp
     val tall = size.height >= 220.dp
-    val chart = wide && model.days.isNotEmpty() && (size.height >= 330.dp || (!tall && size.height >= 180.dp))
+    val chart = wide && model.days.isNotEmpty() && (size.height >= 298.dp || (!tall && size.height >= 180.dp))
 
-    Column(root) {
+    if (size.height < 110.dp) {
+        // One row of the home screen: the number, and a way to add beside it.
+        val room = size.width.value.toInt() - 28 - if (wide) 102 else 0
+        Row(GlanceModifier.fillMaxSize().background(ImageProvider(R.drawable.widget_bg)).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(GlanceModifier.defaultWeight().clickable(openHome)) {
+                Words("Left to spend", 12, WidgetColors.muted, bold = true, maxWidthDp = room)
+                Words(Money.display(model.left, model.hidden), 28, WidgetColors.ink, bold = true, maxWidthDp = room)
+            }
+            if (wide) Pill("+ Add", R.drawable.widget_btn_primary, WidgetColors.onPrimary, addExpense, GlanceModifier.width(92.dp))
+        }
+        return
+    }
+
+    Column(root, verticalAlignment = if (wide && !tall && !chart) Alignment.CenterVertically else Alignment.Top) {
         if (wide) {
             Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(GlanceModifier.defaultWeight().clickable(openHome)) { Summary(model, short = low || (chart && !tall), beside = !tall && !chart) }
@@ -124,7 +140,7 @@ internal fun LeftContent(model: WidgetModel) {
         if (tall) {
             Spacer(GlanceModifier.height(10.dp))
             // Each in a column of its own: a widget's column shows ten things at most and drops the rest.
-            model.budgets.take(if (chart) 3 else 2).forEach { line ->
+            model.budgets.take(if (size.height >= 330.dp) 3 else 2).forEach { line ->
                 Column(GlanceModifier.fillMaxWidth()) {
                     Row(GlanceModifier.fillMaxWidth()) {
                         Box(GlanceModifier.defaultWeight()) { Words(line.name, 12, WidgetColors.ink, bold = true, maxWidthDp = 130) }

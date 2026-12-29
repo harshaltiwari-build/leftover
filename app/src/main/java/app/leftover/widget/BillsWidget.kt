@@ -31,7 +31,7 @@ import app.leftover.domain.Money
 
 /** The next bills to pay, soonest first. Tapping opens Bills, where a bill is marked paid. Amounts follow "Hide balances". */
 class BillsWidget : GlanceAppWidget() {
-    override val sizeMode = SizeMode.Responsive(setOf(Small, Tall))
+    override val sizeMode = SizeMode.Responsive(setOf(Small, Tall, Taller, Tallest))
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val app = context.applicationContext as LeftoverApp
@@ -42,6 +42,8 @@ class BillsWidget : GlanceAppWidget() {
     companion object {
         val Small = DpSize(180.dp, 110.dp)
         val Tall = DpSize(180.dp, 220.dp)
+        val Taller = DpSize(180.dp, 280.dp)
+        val Tallest = DpSize(180.dp, 360.dp)
     }
 }
 
@@ -61,7 +63,8 @@ internal fun BillsContent(model: BillsWidgetModel) {
         return
     }
     val room = LocalSize.current.width.value.toInt() - 28
-    val rows = if (LocalSize.current.height >= 200.dp) 4 else 2
+    // A column shows ten things at most: the heading, six bills and "more".
+    val rows = LocalSize.current.height.let { if (it >= 360.dp) 6 else if (it >= 280.dp) 5 else if (it >= 200.dp) 4 else 2 }
     Column(root) {
         Words("Bills due", 12, WidgetColors.muted, bold = true)
         if (model.lines.isEmpty()) {

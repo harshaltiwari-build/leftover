@@ -87,6 +87,15 @@ class WidgetPreviewPictures {
         draw("preview_widget_bills$suffix", 240, 200, glance(240, 200) { BillsContent(BillsWidgetModel(true, false, bills, rupees(12_898), 3)) })
         draw("quick_logged$suffix", 200, 340, glance(200, 340) { QuickLogContent(left, LastLogged.Entry(1, "Uber", rupees(120), 0)) })
         draw("left_full$suffix", 300, 400, glance(250, 340) { LeftContent(left) })
+        // As a tall phone's home screen gives them: 104 dp across and 152 dp down for each cell.
+        TypedAmounts.put(context, 1, "240")
+        draw("cells_pad_3x2$suffix", 298, 305, EntryPads.views(context, PadKind.PAD, 1, pad, 312, null, 305))
+        draw("cells_pad_3x3$suffix", 298, 457, EntryPads.views(context, PadKind.PAD, 1, pad, 312, null, 457))
+        draw("cells_tap_4x2$suffix", 402, 305, EntryPads.views(context, PadKind.TAP, 2, pad.copy(picks = picks + listOf(pick("Snacks", "snacks"), pick("Personal", "personal"), pick("Other", "other"))), 416, null, 305))
+        draw("cells_left_4x2$suffix", 402, 305, glance(250, 298) { LeftContent(left) })
+        draw("cells_left_4x1$suffix", 402, 152, glance(300, 126) { LeftContent(left) })
+        draw("cells_left_slim$suffix", 330, 90, glance(250, 84) { LeftContent(left) })
+        draw("cells_bills_3x2$suffix", 298, 305, glance(180, 280) { BillsContent(BillsWidgetModel(true, false, bills + bills, rupees(12_898), 7)) })
         draw("preview_widget_quick$suffix", 200, 250, glance(200, 250) { QuickLogContent(left, null) })
     }
 

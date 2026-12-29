@@ -24,23 +24,40 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
+private val digits = mapOf(
+    R.id.key_0 to "0", R.id.key_1 to "1", R.id.key_2 to "2", R.id.key_3 to "3", R.id.key_4 to "4", R.id.key_5 to "5", R.id.key_6 to "6",
+    R.id.key_7 to "7", R.id.key_8 to "8", R.id.key_9 to "9", R.id.key_point to KeypadInput.POINT, R.id.key_del to KeypadInput.DELETE,
+)
+private val steps = mapOf(R.id.add_10 to "+10", R.id.add_50 to "+50", R.id.add_100 to "+100", R.id.add_500 to "+500")
+
+/** How a widget is laid out. Each has keys that are easy to hit in the height it's for. */
+internal enum class PadShape(val layout: Int, val typed: Boolean, val tileRows: List<Int>) {
+    CLASSIC(R.layout.widget_pad, true, listOf(R.id.tiles)),
+    SHORT(R.layout.widget_pad_short, true, listOf(R.id.tiles)),
+    STEPS(R.layout.widget_tap, false, listOf(R.id.tiles)),
+    STEPS_TALL(R.layout.widget_tap_tall, false, listOf(R.id.tiles, R.id.tiles_more));
+
+    val keys: Map<Int, String> get() = if (typed) digits else steps + (R.id.key_clear to PadKeys.CLEAR)
+    val labels: Map<Int, String> get() = if (typed) emptyMap() else steps
+    val hint: Int get() = if (typed) R.string.widget_pad_hint else R.string.widget_tap_hint
+    val first: Int get() = if (typed) R.string.widget_pad_first else R.string.widget_tap_first
+}
+
 /**
  * Widgets that save an expense without opening anything: make an amount, tap where it went. They use plain views rather than
  * Glance, because each key has to answer at once and a plain widget can redraw just its amount.
  */
-internal enum class PadKind(val layout: Int, val receiver: Class<out AppWidgetProvider>, val hint: Int, val keys: Map<Int, String>, val labels: Map<Int, String> = emptyMap()) {
-    PAD(
-        R.layout.widget_pad, PadWidgetReceiver::class.java, R.string.widget_pad_hint,
-        mapOf(
-            R.id.key_0 to "0", R.id.key_1 to "1", R.id.key_2 to "2", R.id.key_3 to "3", R.id.key_4 to "4", R.id.key_5 to "5", R.id.key_6 to "6",
-            R.id.key_7 to "7", R.id.key_8 to "8", R.id.key_9 to "9", R.id.key_point to KeypadInput.POINT, R.id.key_del to KeypadInput.DELETE,
-        ),
-    ),
-    TAP(
-        R.layout.widget_tap, TapWidgetReceiver::class.java, R.string.widget_tap_hint,
-        mapOf(R.id.add_10 to "+10", R.id.add_50 to "+50", R.id.add_100 to "+100", R.id.add_500 to "+500", R.id.key_clear to PadKeys.CLEAR),
-        mapOf(R.id.add_10 to "+10", R.id.add_50 to "+50", R.id.add_100 to "+100", R.id.add_500 to "+500"),
-    ),
+internal enum class PadKind(val receiver: Class<out AppWidgetProvider>, val usualHeight: Int) {
+    PAD(PadWidgetReceiver::class.java, 380),
+    TAP(TapWidgetReceiver::class.java, 200);
+
+    /** The same number of rows is 200 dp on one phone and 300 on another, so the height decides, not the rows. */
+    fun shape(heightDp: Int): PadShape = when {
+        this == TAP -> if (heightDp >= 270) PadShape.STEPS_TALL else PadShape.STEPS
+        heightDp >= 340 -> PadShape.CLASSIC
+        heightDp >= 290 -> PadShape.SHORT
+        else -> PadShape.STEPS
+    }
 }
 
 class PadWidgetReceiver : EntryPadReceiver()
@@ -131,48 +148,57 @@ internal object EntryPads {
             synchronized(turn) {
                 // Undone while this was being worked out: don't offer it again.
                 val still = saved?.takeIf { LastLogged.fresh(context)?.id == it.id }
-                manager(context).updateAppWidget(id, views(context, kind, id, model, width, still) { pictures.getValue(it) })
+                manager(context).updateAppWidget(id, views(context, kind, id, model, width, still, heightOf(context, id, kind)) { pictures.getValue(it) })
             }
         }
     }
 
     private fun widthOf(context: Context, id: Int): Int = manager(context).getAppWidgetOptions(id)?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)?.takeIf { it > 0 } ?: 250
 
+    /** Upright, a widget is as tall as the most it's told. */
+    private fun heightOf(context: Context, id: Int, kind: PadKind): Int = manager(context).getAppWidgetOptions(id)?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)?.takeIf { it > 0 } ?: kind.usualHeight
+
     private fun picture(context: Context, pick: CategoryPick) = WidgetPictures.tile(context, pick.place, pick.category.icon, pick.category.name)
 
     fun views(
-        context: Context, kind: PadKind, id: Int, model: PadModel, widthDp: Int, saved: LastLogged.Entry?, pictureOf: (CategoryPick) -> Bitmap = { picture(context, it) },
+        context: Context, kind: PadKind, id: Int, model: PadModel, widthDp: Int, saved: LastLogged.Entry?, heightDp: Int = kind.usualHeight, pictureOf: (CategoryPick) -> Bitmap = { picture(context, it) },
     ): RemoteViews {
         if (!model.ready) return RemoteViews(context.packageName, R.layout.widget_setup).apply {
             setWords(context, R.id.setup, context.getString(R.string.widget_setup), 14, 700, widthDp - 32)
             setOnClickPendingIntent(android.R.id.background, PendingIntent.getActivity(context, 0, Widgets.open(context, Routes.HOME), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         }
-        val views = RemoteViews(context.packageName, kind.layout)
-        kind.keys.forEach { (view, key) -> views.setOnClickPendingIntent(view, tap(context, "key", id, "key" to key)) }
-        kind.labels.forEach { (view, label) -> views.setWords(context, view, label, 15, 600, 56, spoken = null) }
+        val shape = kind.shape(heightDp)
+        val views = RemoteViews(context.packageName, shape.layout)
+        shape.keys.forEach { (view, key) -> views.setOnClickPendingIntent(view, tap(context, "key", id, "key" to key)) }
+        shape.labels.forEach { (view, label) -> views.setWords(context, view, label, 15, 600, 56, spoken = null) }
         views.setOnClickPendingIntent(R.id.undo, tap(context, "undo", id))
         views.setWords(context, R.id.undo, context.getString(R.string.widget_undo), 14, 700, 64)
-        views.removeAllViews(R.id.tiles)
         val tiles = PadModel.tilesIn(widthDp)
-        model.picks.take(tiles).forEach { pick ->
-            val name = pick.place.ifEmpty { pick.category.name }
-            views.addView(R.id.tiles, RemoteViews(context.packageName, R.layout.widget_tile).apply {
-                setImageViewBitmap(R.id.picture, pictureOf(pick))
-                setWords(context, R.id.name, name, 11, 500, (widthDp - 24) / tiles - 6, spoken = null)
-                setContentDescription(R.id.tile, "Save to $name")
-                setOnClickPendingIntent(R.id.tile, tap(context, "save", id, "category" to pick.category.id.toString(), "place" to pick.place))
-            })
+        shape.tileRows.forEachIndexed { row, tilesRow ->
+            views.removeAllViews(tilesRow)
+            val picks = model.picks.drop(row * tiles).take(tiles)
+            picks.forEach { pick ->
+                val name = pick.place.ifEmpty { pick.category.name }
+                views.addView(tilesRow, RemoteViews(context.packageName, R.layout.widget_tile).apply {
+                    setImageViewBitmap(R.id.picture, pictureOf(pick))
+                    setWords(context, R.id.name, name, 11, 500, (widthDp - 24) / tiles - 6, spoken = null)
+                    setContentDescription(R.id.tile, "Save to $name")
+                    setOnClickPendingIntent(R.id.tile, tap(context, "save", id, "category" to pick.category.id.toString(), "place" to pick.place))
+                })
+            }
+            // Keeps a second row that isn't full in line with the first.
+            if (row > 0) repeat(tiles - picks.size) { views.addView(tilesRow, RemoteViews(context.packageName, R.layout.widget_tile).apply { setViewVisibility(R.id.tile, View.INVISIBLE) }) }
         }
         val typed = TypedAmounts.get(context, id)
-        if (typed.isEmpty() && saved != null) showSaved(context, views, saved, model.hidden, widthDp) else showAmount(context, views, typed, context.getString(kind.hint))
+        if (typed.isEmpty() && saved != null) showSaved(context, views, saved, model.hidden, widthDp) else showAmount(context, views, typed, context.getString(shape.hint))
         return views
     }
 
     /** A key: only the amount is redrawn, so it answers at once. */
-    fun press(context: Context, id: Int, key: String) = change(context, id) { kind, views -> showAmount(context, views, TypedAmounts.press(context, id, key), context.getString(kind.hint)) }
+    fun press(context: Context, id: Int, key: String) = change(context, id) { shape, views -> showAmount(context, views, TypedAmounts.press(context, id, key), context.getString(shape.hint)) }
 
-    fun askForAmount(context: Context, id: Int) = change(context, id) { kind, views ->
-        showAmount(context, views, "", context.getString(if (kind == PadKind.PAD) R.string.widget_pad_first else R.string.widget_tap_first))
+    fun askForAmount(context: Context, id: Int) = change(context, id) { shape, views ->
+        showAmount(context, views, "", context.getString(shape.first))
     }
 
     suspend fun save(context: Context, id: Int, typed: String, categoryId: Long, place: String) {
@@ -208,9 +234,9 @@ internal object EntryPads {
         Widgets.refreshAll(context)
     }
 
-    private fun change(context: Context, id: Int, edit: (PadKind, RemoteViews) -> Unit) {
-        val kind = kindOf(context, id) ?: return
-        synchronized(turn) { manager(context).partiallyUpdateAppWidget(id, RemoteViews(context.packageName, kind.layout).also { edit(kind, it) }) }
+    private fun change(context: Context, id: Int, edit: (PadShape, RemoteViews) -> Unit) {
+        val shape = kindOf(context, id)?.let { it.shape(heightOf(context, id, it)) } ?: return
+        synchronized(turn) { manager(context).partiallyUpdateAppWidget(id, RemoteViews(context.packageName, shape.layout).also { edit(shape, it) }) }
     }
 
     private fun showAmount(context: Context, views: RemoteViews, typed: String, status: String) {
