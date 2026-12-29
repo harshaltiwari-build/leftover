@@ -39,13 +39,17 @@ import kotlin.math.roundToInt
 
 private val DEEPEST = 84.dp
 private val TALL = 92.dp
-private const val AWAKE = 0.55f
+private const val AWAKE = 0.45f
 
 /** Where the character waits after you let go, and for how long. */
 private const val STAYS_AT = 0.8f
-private const val STAYS_MS = 420L
+private const val STAYS_MS = 900L
 
-/** How far a page has been pulled down past its top. The pull gets heavier the further it goes, and springs back when let go. */
+/** Up with a small bounce, and down slowly. */
+private val UP = spring<Float>(dampingRatio = 0.62f, stiffness = 180f)
+private val DOWN = spring<Float>(dampingRatio = 1f, stiffness = 110f)
+
+/** How far a page has been pulled down past its top. It follows the finger at first, gets heavier the further it goes, and sinks back when let go. */
 class Peek(private val deepest: Float, private val scope: CoroutineScope, private val onBuzz: (Buzz) -> Unit = {}) : NestedScrollConnection {
     var pulled by mutableFloatStateOf(0f)
         private set
@@ -67,7 +71,7 @@ class Peek(private val deepest: Float, private val scope: CoroutineScope, privat
         if (available.y <= 0f || source != NestedScrollSource.UserInput) return Offset.Zero
         closing?.cancel()
         val before = awake
-        pulled = (pulled + available.y * 0.55f * (1f - share)).coerceAtMost(deepest)
+        pulled = (pulled + available.y * (1f - share)).coerceAtMost(deepest)
         if (awake && !before) onBuzz(Buzz.CLICK)
         return Offset(0f, available.y)
     }
@@ -81,8 +85,8 @@ class Peek(private val deepest: Float, private val scope: CoroutineScope, privat
         closing = scope.launch {
             val at = Animatable(pulled)
             // Someone who came all the way up stays long enough to be seen, even after a quick flick.
-            if (seen) { at.animateTo(deepest * STAYS_AT, spring(dampingRatio = 0.7f, stiffness = 420f)) { pulled = value.coerceIn(0f, deepest) }; delay(STAYS_MS) }
-            at.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 320f)) { pulled = value.coerceAtLeast(0f) }
+            if (seen) { at.animateTo(deepest * STAYS_AT, UP) { pulled = value.coerceIn(0f, deepest) }; delay(STAYS_MS) }
+            at.animateTo(0f, DOWN) { pulled = value.coerceAtLeast(0f) }
         }
         return available
     }
