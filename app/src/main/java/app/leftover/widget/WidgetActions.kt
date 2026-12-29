@@ -42,10 +42,5 @@ class LogPresetAction : ActionCallback {
 
 /** Deletes the entry that was just logged from the widget. */
 class UndoLoggedAction : ActionCallback {
-    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
-        val app = context.applicationContext as LeftoverApp
-        LastLogged.fresh(context)?.let { app.repository.deleteTransaction(it.id) }
-        LastLogged.clear(context)
-        Widgets.refreshAll(context)
-    }
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) = EntryPads.undo(context)
 }

@@ -13,6 +13,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.leftover.LeftoverApp
 import app.leftover.R
 import app.leftover.data.OnboardingAnswers
+import app.leftover.data.db.BillEntity
 import app.leftover.data.db.TransactionEntity
 import app.leftover.data.db.TxSource
 import app.leftover.data.db.TxType
@@ -53,12 +54,13 @@ class RedrawsParts : ShadowAppWidgetManager() {
 
     /** As Android does: by the size the widget is drawn at, whatever the home screen said it would be. */
     private fun picked(views: RemoteViews): RemoteViews =
-        ReflectionHelpers.callInstanceMethod(views, "getRemoteViewsToApply", ClassParameter.from(Context::class.java, ApplicationProvider.getApplicationContext()), ClassParameter.from(SizeF::class.java, SizeF(300f, drawnHeight)))
+        ReflectionHelpers.callInstanceMethod(views, "getRemoteViewsToApply", ClassParameter.from(Context::class.java, ApplicationProvider.getApplicationContext()), ClassParameter.from(SizeF::class.java, SizeF(drawnWidth, drawnHeight)))
 
     private fun sizes(views: RemoteViews?): List<*>? = views?.let { ReflectionHelpers.getField(it, "mSizedRemoteViews") }
 
     companion object {
         var drawnHeight = 380f
+        var drawnWidth = 300f
     }
 }
 
@@ -75,11 +77,13 @@ class EntryPadTest {
         app.repository.completeOnboarding(OnboardingAnswers(null, null, "Salary", rupees(48_000), 5, rupees(22_000), emptyList()))
         LastLogged.clear(context)
         RedrawsParts.drawnHeight = 380f
+        RedrawsParts.drawnWidth = 300f
+        Flipped.close(context)
     }
 
     @After fun nothingOpened() = assertNull("A tap on the widget opened something", shadowOf(app).nextStartedActivity)
 
-    private fun place(kind: PadKind, drawn: Int = kind.usualHeight): Int { RedrawsParts.drawnHeight = drawn.toFloat(); return widgets.createWidget(kind.receiver, kind.shape(drawn).layout).also { draw() } }
+    private fun place(kind: PadKind, drawn: Int = kind.usualHeight): Int { RedrawsParts.drawnHeight = drawn.toFloat(); return widgets.createWidget(kind.receivers.first(), kind.shape(drawn).layout).also { draw() } }
     private fun draw() = runBlocking { EntryPads.draw(context); ShadowLooper.idleMainLooper() }
     private fun view(id: Int): View = widgets.getViewFor(id)
     private fun tap(id: Int, vararg views: Int) = views.forEach { view(id).findViewById<View>(it).performClick(); ShadowLooper.idleMainLooper(); until("the key") { TypedAmounts.get(context, id).let { it.isEmpty() || amount(id) == "₹" + KeypadInput.display(it) } } }
@@ -144,6 +148,66 @@ class EntryPadTest {
         val tap = place(PadKind.TAP, drawn = 288)
         tap(tap, R.id.add_50)
         until("the taller layout") { ShownShapes.get(context, tap) == PadShape.STEPS_TALL }
+    }
+
+    @Test fun `the add bar goes from amounts to places in one row, and saves`() {
+        RedrawsParts.drawnWidth = 193f
+        val id = place(PadKind.BAR, drawn = 137)
+        fun shows(view: Int) = view(id).findViewById<View>(view).visibility == View.VISIBLE
+        assertTrue(shows(R.id.steps) && !shows(R.id.tiles) && !shows(R.id.next))
+        tap(id, R.id.add_100, R.id.add_50)
+        until("Next") { shows(R.id.next) }
+        draw() // The app changed something meanwhile: every layout again, with the amount kept.
+        view(id).findViewById<View>(R.id.next).performClick()
+        until("the places") { shows(R.id.tiles) && !shows(R.id.steps) }
+        assertEquals("₹150", amount(id))
+        tapTile(id, firstTile(id))
+        until("the save") { entries().singleOrNull()?.amount == rupees(150) && savedShows(id) }
+        assertTrue(shows(R.id.steps) && !shows(R.id.tiles))
+    }
+
+    @Test fun `income is added on Left to spend itself, which then shows what it usually does`() {
+        RedrawsParts.drawnWidth = 402f; RedrawsParts.drawnHeight = 289f
+        val id = 700
+        shadowOf(AppWidgetManager.getInstance(context)).addBoundWidget(id, android.appwidget.AppWidgetProviderInfo().apply { provider = android.content.ComponentName(context, LeftoverWidgetReceiver::class.java) })
+        draw()
+        assertNull("Nothing is drawn over it until it's asked", ShownShapes.get(context, id))
+        PadTapReceiver().onReceive(context, Flipped.intent(context, id, income = true))
+        assertTrue(Flipped.isOpen(context, id))
+        val snapshot = runBlocking { app.repository.currentSnapshot() }
+        val gift = PadModel.from(snapshot, income = true).picks.first()
+        PadTapReceiver().onReceive(context, EntryPads.intent(context, "key", id, "key" to "+500", "shape" to PadShape.STEPS_TALL.name))
+        PadTapReceiver().onReceive(context, EntryPads.intent(context, "save", id, "category" to "${gift.category.id}", "place" to "", "shape" to PadShape.STEPS_TALL.name))
+        until("the save") { entries().size == 1 && !Flipped.isOpen(context, id) }
+        assertEquals(TxType.INCOME, entries().single().type)
+        runBlocking { EntryPads.undo(context) }
+        assertTrue(entries().isEmpty())
+    }
+
+    @Test fun `closing a pad saves nothing and leaves no amount behind`() {
+        Flipped.open(context, 701, income = false)
+        fun clear() = PadTapReceiver().onReceive(context, EntryPads.intent(context, "key", 701, "key" to PadKeys.CLEAR, "shape" to PadShape.MINI.name))
+        EntryPads.press(context, 701, PadShape.MINI, "+50")
+        clear()
+        assertTrue("The first press clears the amount", Flipped.isOpen(context, 701) && TypedAmounts.get(context, 701).isEmpty())
+        clear()
+        until("the pad to close") { !Flipped.isOpen(context, 701) }
+        assertTrue(entries().isEmpty())
+    }
+
+    @Test fun `a tick pays a bill once, and Undo makes it due again`() = runBlocking {
+        app.repository.saveBill(BillEntity(name = "Rent", amount = rupees(9_000), dueDay = 4, icon = "home"))
+        val before = app.repository.currentSnapshot()
+        val line = BillsWidgetModel.from(before).lines.single()
+        val had = before.transactions.size
+        listOf(1, 2).map { Thread { runBlocking { BillTaps.pay(context, line.id, line.due.toEpochDay()) } }.apply { start() } }.forEach { it.join() }
+        val after = app.repository.currentSnapshot()
+        assertEquals(had + 1, after.transactions.size)
+        assertTrue(after.ledger.billNextDue(after.bills.single { it.id == line.id }) > line.due)
+        EntryPads.undo(context)
+        val undone = app.repository.currentSnapshot()
+        assertEquals(had, undone.transactions.size)
+        assertEquals(line.due, undone.ledger.billNextDue(undone.bills.single { it.id == line.id }))
     }
 
     @Test fun `keys pressed before the first one is drawn are all kept, in order`() {

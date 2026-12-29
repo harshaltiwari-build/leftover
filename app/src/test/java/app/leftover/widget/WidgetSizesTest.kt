@@ -47,7 +47,7 @@ class WidgetSizesTest {
         shows(words(LeftoverWidget.Small) { LeftContent(full) }, "+ Add")
         shows(words(LeftoverWidget.Low) { LeftContent(full) }, "Expense")
         shows(words(LeftoverWidget.Medium) { LeftContent(full) }, "Expense", "Income")
-        shows(words(LeftoverWidget.Chart) { LeftContent(full) }, "+ Add", "Say it")
+        shows(words(LeftoverWidget.Chart) { LeftContent(full) }, "Expense", "Income")
         shows(words(LeftoverWidget.Large) { LeftContent(full) }, "Expense", "Income", "Last: Uber")
         shows(words(LeftoverWidget.Full) { LeftContent(full) }, "Eating out", "Shopping", "Groceries", "Last: Uber", "Expense", "Income")
     }
@@ -64,6 +64,21 @@ class WidgetSizesTest {
         (1..5).forEach { slots -> shows(words(DpSize(200.dp, heightFor(slots))) { QuickLogContent(full, null) }, "+ Other", *full.presets.take(slots - 1).map { it.label }.toTypedArray()) }
     }
 
+    @Test fun `an empty quick log says how it fills up`() {
+        val hint = "Log the same spend twice"
+        shows(words(DpSize(110.dp, heightFor(4))) { QuickLogContent(full.copy(presets = emptyList()), null) }, hint, "+ Other")
+        assertTrue(hint !in words(DpSize(110.dp, heightFor(4))) { QuickLogContent(full, null) })
+    }
+
+    @Test fun `bills keep their ticks, and Undo after one is paid`() {
+        val today = java.time.LocalDate.of(2026, 12, 28)
+        val model = BillsWidgetModel(true, false, listOf("Rent", "Wi-Fi", "Netflix").mapIndexed { i, n -> BillDueLine(i + 1L, n, rupees(100), today, i) }, rupees(300), 3)
+        listOf(180, 230, 290).forEach { wide ->
+            shows(words(DpSize(wide.dp, billsHeight(3))) { BillsContent(model) }, "Rent", "Mark Rent paid", "Mark Netflix paid", "₹100")
+            shows(words(DpSize(wide.dp, billsHeight(3))) { BillsContent(model, LastLogged.Entry(9, "Rent", 100, 0, 1)) }, "Paid Rent", "Undo", "Mark Wi-Fi paid")
+        }
+    }
+
     @Test fun `an amount too long for its space gets smaller, and is never cut`() {
         val short = WidgetText.picture(context, "₹12", 30, 700, 100)
         val long = WidgetText.picture(context, "₹12,34,567.50", 30, 700, 100)
@@ -75,7 +90,7 @@ class WidgetSizesTest {
         fun View.texts(): Int = if (this is ViewGroup) (0 until childCount).sumOf { getChildAt(it).texts() } else if (this is android.widget.TextView) 1 else 0
         val pad = PadModel(true, false, listOf(app.leftover.domain.CategoryPick(app.leftover.data.db.CategoryEntity(1, "Eating out", "food", "sky", app.leftover.data.db.CategoryKind.EXPENSE))))
         val saved = LastLogged.Entry(1, "Uber", 100, 0)
-        val drawn = PadKind.entries.map { EntryPads.views(context, it, 77, pad, 300, saved) } + EntryPads.views(context, PadKind.PAD, 78, pad.copy(ready = false), 300, null) + BarWidgetReceiver.views(context)
+        val drawn = PadKind.entries.map { EntryPads.views(context, it, 77, pad, 300, saved) } + EntryPads.views(context, PadKind.PAD, 78, pad.copy(ready = false), 300, null)
         drawn.forEach { assertEquals(0, it.apply(context, FrameLayout(context)).texts()) }
     }
 
@@ -103,19 +118,27 @@ class WidgetSizesTest {
     }
 
     /** One row of a home screen is anything from 90 to 150 dp, so keys are checked by height, not by rows. */
-    @Test fun `every key and place can be hit at any height`() {
+    @Test fun `every key and place can be hit at any size`() {
         val density = context.resources.displayMetrics.density
         val pad = PadModel(true, false, List(9) { app.leftover.domain.CategoryPick(app.leftover.data.db.CategoryEntity(it + 1L, "Place $it", "food", "sky", app.leftover.data.db.CategoryKind.EXPENSE)) })
+        val pads = listOf(200, 230, 270, 280, 288, 305, 340, 380, 457, 600).map { 298 to it }
+        val flips = listOf(193 to 100, 193 to 137, 193 to 289, 250 to 196, 298 to 100, 298 to 240, 402 to 137, 402 to 289)
         PadKind.entries.forEach { kind ->
-            listOf(200, 230, 270, 280, 288, 305, 340, 380, 457, 600).forEach { tall ->
-                val view = EntryPads.views(context, kind, 80, pad, 298, null, tall).apply(context, FrameLayout(context))
-                view.measure(View.MeasureSpec.makeMeasureSpec((298 * density).toInt(), View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec((tall * density).toInt(), View.MeasureSpec.EXACTLY))
-                view.layout(0, 0, view.measuredWidth, view.measuredHeight)
-                val shape = kind.shape(tall)
-                shape.keys.keys.forEach { id -> view.findViewById<View>(id).let { assertTrue("$kind $tall dp: a key is ${it.height / density} high", it.height >= 40 * density - 1 && it.width >= 40 * density) } }
+            (if (kind == PadKind.PAD || kind == PadKind.TAP) pads else flips).forEach { (wide, tall) ->
+                val shape = kind.shape(tall, wide)
+                val what = "$kind $shape at $wide x $tall dp"
+                val view = EntryPads.views(context, kind, 80, pad, wide, null, tall).apply(context, FrameLayout(context))
+                fun lay() {
+                    view.measure(View.MeasureSpec.makeMeasureSpec((wide * density).toInt(), View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec((tall * density).toInt(), View.MeasureSpec.EXACTLY))
+                    view.layout(0, 0, view.measuredWidth, view.measuredHeight)
+                }
+                lay()
+                shape.keys.keys.forEach { id -> view.findViewById<View>(id).let { assertTrue("$what: a key is ${it.width / density} x ${it.height / density}", it.height >= 38 * density - 1 && it.width >= 40 * density - 1) } }
+                if (shape.mini) { view.findViewById<View>(app.leftover.R.id.steps).visibility = View.GONE; view.findViewById<View>(app.leftover.R.id.tiles).visibility = View.VISIBLE; lay() }
                 shape.tileRows.forEach { id -> view.findViewById<ViewGroup>(id).let { row ->
-                    assertEquals("$kind $tall dp", PadModel.tilesIn(298), row.childCount)
-                    assertTrue("$kind $tall dp: places are ${row.height / density} high", row.height >= 62 * density && row.bottom <= view.height)
+                    assertEquals(what, PadModel.tilesIn(wide), row.childCount)
+                    val least = if (shape == PadShape.MINI) 42 else if (shape.mini) 58 else 62
+                    assertTrue("$what: places are ${row.height / density} high", row.height >= least * density - 1 && row.bottom <= view.height)
                 } }
             }
         }

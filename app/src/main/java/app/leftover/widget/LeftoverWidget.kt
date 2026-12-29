@@ -1,7 +1,9 @@
 package app.leftover.widget
 
+import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.graphics.Bitmap
+import android.os.Bundle
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -18,6 +20,9 @@ import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.LinearProgressIndicator
 import androidx.glance.appwidget.SizeMode
+import androidx.glance.appwidget.GlanceAppWidgetManager
+import androidx.glance.appwidget.action.actionRunCallback
+import androidx.glance.appwidget.action.actionSendBroadcast
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
@@ -47,8 +52,10 @@ class LeftoverWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Responsive(setOf(Tiny, Slim, Small, Low, LowWide, Medium, MediumWide, Chart, Large, Long, Larger, Full))
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val model = Widgets.model(context)
-        provideContent { LeftContent(model) }
+        val widget = GlanceAppWidgetManager(context).getAppWidgetId(id)
+        suspend fun load() = Widgets.model(context) to LastLogged.fresh(context)
+        val first = load()
+        provideContent { UpToDate(first, ::load) { (model, saved) -> LeftContent(model, widget, saved) } }
     }
 
     companion object {
@@ -69,24 +76,40 @@ class LeftoverWidget : GlanceAppWidget() {
 
 class LeftoverWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = LeftoverWidget()
+
+    // Both draw what it usually shows over a pad that's open.
+    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        Flipped.close(context, appWidgetIds.toList())
+        super.onUpdate(context, appWidgetManager, appWidgetIds)
+    }
+
+    override fun onAppWidgetOptionsChanged(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int, newOptions: Bundle) {
+        Flipped.close(context, listOf(appWidgetId))
+        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+    }
 }
 
 @Composable
-internal fun LeftContent(model: WidgetModel) {
+internal fun LeftContent(model: WidgetModel, widget: Int = 0, saved: LastLogged.Entry? = null) {
     val context = LocalContext.current
     val size = LocalSize.current
-    val openHome = actionStartActivity(Widgets.open(context, Routes.HOME))
     val root = GlanceModifier.fillMaxSize().background(ImageProvider(R.drawable.widget_bg)).padding(14.dp)
 
     if (!model.ready) {
-        Box(root.clickable(openHome), contentAlignment = Alignment.Center) {
+        Box(root.clickable(actionStartActivity(Widgets.open(context, Routes.HOME))), contentAlignment = Alignment.Center) {
             Words("Open Leftover to set up", 14, WidgetColors.ink, bold = true)
         }
         return
     }
 
-    val addExpense = actionStartActivity(Widgets.add(context, "Expense", model.locked))
-    val addIncome = actionStartActivity(Widgets.add(context, "Income", model.locked))
+    val addExpense = actionSendBroadcast(Flipped.intent(context, widget, income = false))
+    val addIncome = actionSendBroadcast(Flipped.intent(context, widget, income = true))
+
+    // Undo takes the place of Income for the ten minutes it lasts.
+    @Composable
+    fun Second(modifier: GlanceModifier = GlanceModifier.fillMaxWidth()) =
+        if (saved == null) Pill("+ Income", R.drawable.widget_btn_quiet, WidgetColors.ink, addIncome, modifier, maxWidthDp = 96)
+        else Pill(if (model.hidden) "Undo" else "Undo ${Money.format(saved.amount)}", R.drawable.widget_btn_quiet, WidgetColors.ink, actionRunCallback<UndoLoggedAction>(), modifier, maxWidthDp = 96)
     val wide = size.width >= 220.dp
     // Too low for two buttons, or a fourth line.
     val low = size.height < 126.dp
@@ -99,7 +122,7 @@ internal fun LeftContent(model: WidgetModel) {
         // One row of the home screen: the number, and a way to add beside it.
         val room = size.width.value.toInt() - 28 - if (wide) 102 else 0
         Row(GlanceModifier.fillMaxSize().background(ImageProvider(R.drawable.widget_bg)).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(GlanceModifier.defaultWeight().clickable(openHome)) {
+            Column(GlanceModifier.defaultWeight()) {
                 Words("Left to spend", 12, WidgetColors.muted, bold = true, maxWidthDp = room)
                 Words(Money.display(model.left, model.hidden), 28, WidgetColors.ink, bold = true, maxWidthDp = room)
             }
@@ -111,20 +134,20 @@ internal fun LeftContent(model: WidgetModel) {
     Column(root, verticalAlignment = if (wide && !tall && !chart) Alignment.CenterVertically else Alignment.Top) {
         if (wide) {
             Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(GlanceModifier.defaultWeight().clickable(openHome)) { Summary(model, short = low || (chart && !tall), beside = !tall && !chart) }
+                Column(GlanceModifier.defaultWeight()) { Summary(model, short = low || (chart && !tall), beside = !tall && !chart) }
                 Spacer(GlanceModifier.width(10.dp))
                 if (!tall && !chart) {
                     Column(GlanceModifier.width(112.dp)) {
                         Pill("− Expense", R.drawable.widget_btn_primary, WidgetColors.onPrimary, addExpense)
                         if (!low) {
                             Spacer(GlanceModifier.height(8.dp))
-                            Pill("+ Income", R.drawable.widget_btn_quiet, WidgetColors.ink, addIncome)
+                            Second()
                         }
                     }
                 }
             }
         } else {
-            Column(GlanceModifier.defaultWeight().clickable(openHome)) { Summary(model) }
+            Column(GlanceModifier.defaultWeight()) { Summary(model) }
             Pill("+ Add", R.drawable.widget_btn_primary, WidgetColors.onPrimary, addExpense)
         }
 
@@ -135,9 +158,9 @@ internal fun LeftContent(model: WidgetModel) {
         if (chart && !tall) {
             Spacer(GlanceModifier.defaultWeight())
             Row(GlanceModifier.fillMaxWidth()) {
-                Pill("+ Add", R.drawable.widget_btn_primary, WidgetColors.onPrimary, addExpense, GlanceModifier.defaultWeight())
+                Pill("− Expense", R.drawable.widget_btn_primary, WidgetColors.onPrimary, addExpense, GlanceModifier.defaultWeight())
                 Spacer(GlanceModifier.width(8.dp))
-                Pill("Say it", R.drawable.widget_btn_quiet, WidgetColors.ink, actionStartActivity(Widgets.say(context, model.locked)), GlanceModifier.defaultWeight())
+                Second(GlanceModifier.defaultWeight())
             }
         }
         if (tall) {
@@ -171,7 +194,7 @@ internal fun LeftContent(model: WidgetModel) {
             Row(GlanceModifier.fillMaxWidth()) {
                 Pill("− Expense", R.drawable.widget_btn_primary, WidgetColors.onPrimary, addExpense, GlanceModifier.defaultWeight())
                 Spacer(GlanceModifier.width(8.dp))
-                Pill("+ Income", R.drawable.widget_btn_quiet, WidgetColors.ink, addIncome, GlanceModifier.defaultWeight())
+                Second(GlanceModifier.defaultWeight())
             }
         }
     }
@@ -184,7 +207,7 @@ private fun Summary(model: WidgetModel, short: Boolean = false, beside: Boolean 
     Words("Left to spend", 12, WidgetColors.muted, bold = true)
     Words(Money.display(model.left, model.hidden), 30, WidgetColors.ink, bold = true, maxWidthDp = room)
     Words(
-        model.safe.removeSuffix(if (room < 130) " today" else "").ifEmpty { if (model.hidden) "Hidden · tap to open" else "${model.daysToPayday} ${if (model.daysToPayday == 1) "day" else "days"} to payday" },
+        model.safe.removeSuffix(if (room < 130) " today" else "").ifEmpty { if (model.hidden) "Hidden" else "${model.daysToPayday} ${if (model.daysToPayday == 1) "day" else "days"} to payday" },
         12, WidgetColors.muted, maxWidthDp = room,
     )
     if (!short && !model.hidden && model.todaySpent > 0) {

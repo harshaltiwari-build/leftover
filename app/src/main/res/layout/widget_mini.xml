@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_bg" android:orientation="vertical" android:padding="6dp">
+    <!-- One row of a home screen: the amount and "Next" above, and below them the amounts to add, then the places. -->
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="10" android:layout_marginBottom="4dp" android:gravity="center_vertical" android:orientation="horizontal">
+        <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:accessibilityLiveRegion="polite">
+            <LinearLayout android:id="@+id/typing" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center_vertical" android:orientation="horizontal" android:paddingStart="8dp">
+                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                    <ImageView android:id="@+id/amount" android:layout_width="match_parent" android:layout_height="26dp" android:contentDescription="@string/widget_no_amount" android:scaleType="fitStart" android:tint="@color/widget_ink" />
+                    <ImageView android:id="@+id/status" android:layout_width="match_parent" android:layout_height="16dp" android:scaleType="matrix" android:tint="@color/widget_muted" />
+                </LinearLayout>
+                <ImageView android:id="@+id/next" android:layout_width="60dp" android:layout_height="match_parent" android:layout_marginStart="4dp" android:background="@drawable/widget_next" android:scaleType="center" android:tint="@color/widget_dark" android:visibility="gone" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/saved" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_saved" android:gravity="center_vertical" android:orientation="horizontal" android:paddingStart="10dp" android:visibility="gone">
+                <ImageView android:id="@+id/saved_text" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:scaleType="matrix" android:tint="@color/widget_dark" />
+                <ImageView android:id="@+id/undo" android:layout_width="56dp" android:layout_height="match_parent" android:background="@drawable/widget_undo" android:scaleType="center" android:tint="@color/widget_lime" />
+            </LinearLayout>
+        </FrameLayout>
+        <ImageView android:id="@+id/key_clear" android:layout_width="40dp" android:layout_height="match_parent" android:layout_marginStart="4dp" android:background="@drawable/widget_key" android:contentDescription="@string/widget_clear" android:scaleType="center" android:src="@drawable/widget_delete" android:tint="@color/widget_ink" />
+    </LinearLayout>
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="11">
+        <LinearLayout android:id="@+id/steps" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal">
+            <ImageView android:scaleType="center" android:id="@+id/add_10" android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginEnd="4dp" android:layout_weight="1" android:background="@drawable/widget_key" android:contentDescription="Add ₹10" android:tint="@color/widget_ink" />
+            <ImageView android:scaleType="center" android:id="@+id/add_50" android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginEnd="4dp" android:layout_weight="1" android:background="@drawable/widget_key" android:contentDescription="Add ₹50" android:tint="@color/widget_ink" />
+            <ImageView android:scaleType="center" android:id="@+id/add_100" android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginEnd="4dp" android:layout_weight="1" android:background="@drawable/widget_key" android:contentDescription="Add ₹100" android:tint="@color/widget_ink" />
+            <ImageView android:scaleType="center" android:id="@+id/add_500" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/widget_key" android:contentDescription="Add ₹500" android:tint="@color/widget_ink" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/tiles" android:layout_width="match_parent" android:layout_height="match_parent" android:baselineAligned="false" android:orientation="horizontal" android:visibility="gone" />
+    </FrameLayout>
+</LinearLayout>

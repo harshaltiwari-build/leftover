@@ -120,8 +120,8 @@ class WidgetOnPhoneTest {
     )
 
     @Test fun theOtherWidgetsDraw() {
-        val bar = place(BarWidgetReceiver::class.java, 300, 56)
-        until("the bar") { bar.findViewById<View>(R.id.bar_voice)?.hasOnClickListeners() == true }
+        val bar = place(BarWidgetReceiver::class.java, 300, 100)
+        until("the bar") { bar.findViewById<View>(R.id.add_50)?.hasOnClickListeners() == true }
         shot(bar, "bar")
         listOf(LeftoverWidgetReceiver::class.java to "left", QuickLogWidgetReceiver::class.java to "quick").forEach { (receiver, name) ->
             val view = place(receiver, 300, 200)

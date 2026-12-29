@@ -334,9 +334,9 @@ class LeftoverRepository(private val db: LeftoverDatabase, private val settingsR
 
     suspend fun saveBill(bill: BillEntity) = db.bills().upsert(bill)
 
-    suspend fun markBillPaid(bill: BillEntity, dueDate: LocalDate, fromAccountId: Long) {
+    suspend fun markBillPaid(bill: BillEntity, dueDate: LocalDate, fromAccountId: Long): Long {
         db.bills().upsert(bill.copy(paidThroughEpochDay = dueDate.toEpochDay()))
-        addTransaction(
+        return addTransaction(
             TransactionEntity(type = TxType.EXPENSE, amount = bill.amount, accountId = fromAccountId, categoryId = bill.categoryId, merchant = bill.name, occurredAt = System.currentTimeMillis()),
         )
     }

@@ -2,17 +2,17 @@
 <resources>
     <string name="app_name">Leftover</string>
     <string name="widget_left_label">Left to spend</string>
-    <string name="widget_left_description">What you can spend before payday, with one-tap add buttons.</string>
+    <string name="widget_left_description">What you can spend before payday, and buttons to add to it without opening the app.</string>
     <string name="widget_quick_label">Quick log</string>
     <string name="widget_bills_label">Bills due</string>
-    <string name="widget_bills_description">Your next bills and when each is due, so none slips past.</string>
-    <string name="widget_quick_description">One-tap buttons for the spends you repeat, like chai or a cab.</string>
+    <string name="widget_bills_description">Your next bills and when each is due, with a tick to mark one paid.</string>
+    <string name="widget_quick_description">One-tap buttons for the spends you repeat, and Other for the rest. The app never opens.</string>
     <string name="widget_pad_label">Number pad</string>
     <string name="widget_pad_description">Type an amount, tap where it went, and it\'s saved. The app never opens.</string>
     <string name="widget_tap_label">Tap and save</string>
     <string name="widget_tap_description">Tap ₹10, ₹50, ₹100 or ₹500 to add up, then tap where it went.</string>
     <string name="widget_bar_label">Add bar</string>
-    <string name="widget_bar_description">Add an expense or say it, in a small sheet over your home screen.</string>
+    <string name="widget_bar_description">One row to add an expense. Tap an amount, then Next, then where it went.</string>
     <string name="widget_pad_hint">Type an amount, then tap where it went</string>
     <string name="widget_tap_hint">Tap an amount, then where it went</string>
     <string name="widget_pad_first">Type an amount first</string>
@@ -24,7 +24,12 @@
     <string name="widget_point">Decimal point</string>
     <string name="widget_delete">Delete</string>
     <string name="widget_clear">Clear the amount</string>
-    <string name="widget_add_expense">Add</string>
-    <string name="widget_say_it">Say it</string>
+    <string name="widget_close">Close</string>
+    <string name="widget_next">Next</string>
+    <string name="widget_mini_hint">Tap an amount</string>
+    <string name="widget_mini_next">Tap Next</string>
+    <string name="widget_mini_where">Where did it go?</string>
+    <string name="widget_income_hint">Tap an amount, then what it was</string>
+    <string name="widget_income_where">Now tap what it was</string>
     <string name="widget_setup">Open Leftover to set up</string>
 </resources>
