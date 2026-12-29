@@ -258,7 +258,11 @@ fun QuickAddScreen(
     val typing = WindowInsets.isImeVisible
     // Big keys where the phone is tall enough to leave the amount its room.
     val tall = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
-    val keyHeight = if (tall >= 800) 66.dp else if (tall >= 700) 58.dp else 52.dp
+    val keyHeight = if (tall >= 880) 70.dp else if (tall >= 800) 66.dp else if (tall >= 700) 58.dp else if (tall >= 640) 52.dp else 42.dp
+    // Little room, or text made so large that there might as well be: a smaller amount keeps the account and date in view.
+    val short = androidx.compose.ui.platform.LocalConfiguration.current.run { tall < 640 || tall / fontScale < 520 }
+    // The three kinds are written large unless a narrow screen or large text would break "Transfer" in two.
+    val roomy = androidx.compose.ui.platform.LocalConfiguration.current.run { screenWidthDp / fontScale >= 340 }
     // Leaving with something typed asks first; an empty page just closes.
     var asking by rememberSaveable { mutableStateOf(false) }
     val leave = { if (typed.isNotEmpty() || note.isNotBlank()) asking = true else onClose() }
@@ -274,14 +278,14 @@ fun QuickAddScreen(
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         BackButton(leave, "Close", close = true)
         // As much room after it as the close button takes before it, so it sits in the middle.
-        Segmented(kinds, kind, { kind = it; categoryId = null; picking = null; if (scanned == null) merchant = "" }, Modifier.weight(1f).padding(end = 54.dp), round = true)
+        Segmented(kinds, kind, { kind = it; categoryId = null; picking = null; if (scanned == null) merchant = "" }, Modifier.weight(1f).padding(end = if (roomy) 54.dp else 0.dp), round = true, style = if (roomy) Type.addTab else Type.captionBold)
     }
     // The amount sits in the middle of the room there is, and scrolls when there isn't enough.
     BoxWithConstraints(Modifier.weight(1f)) {
     val room = maxHeight
-    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = room).padding(vertical = 12.dp), verticalArrangement = Arrangement.Center) {
-        AmountDisplay(digits, sum = if (AmountCalculator.isSum(typed)) AmountCalculator.display(typed) else "", sign = if (kind == "Income") "+" else "", signColor = c.positive)
-        Spacer(Modifier.height(10.dp))
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = room).padding(vertical = if (short) 2.dp else 12.dp), verticalArrangement = Arrangement.Center) {
+        AmountDisplay(digits, sum = if (AmountCalculator.isSum(typed)) AmountCalculator.display(typed) else "", sign = if (kind == "Income") "+" else "", signColor = c.positive, big = if (short) Type.display36 else Type.addAmount)
+        Spacer(Modifier.height(if (short) 0.dp else 10.dp))
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
             PickPill(if (kind == "Transfer") "From" else null, fromAccount?.name ?: "No account", picking == "from", says = if (kind == "Income") "Received in" else "Paid from") { picking = if (picking == "from") null else "from" }
             if (kind == "Transfer") PickPill("To", toAccount?.name ?: "Pick one", picking == "to") { picking = if (picking == "to") null else "to" }
@@ -342,8 +346,8 @@ fun QuickAddScreen(
         SheetHandle(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 10.dp))
         if (needsCategory) {
             Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                tiles.forEach { t -> PickTile(t.place.ifEmpty { t.category.name }, t == picked, { pick(t) }, Modifier.weight(1f), size = 50.dp) { PickPicture(t, it) } }
-                PickTile("All", false, { choosing = true }, Modifier.weight(1f), size = 50.dp, role = Role.Button) { size ->
+                tiles.forEach { t -> PickTile(t.place.ifEmpty { t.category.name }, t == picked, { pick(t) }, Modifier.weight(1f), size = 50.dp, quiet = t != picked) { PickPicture(t, it) } }
+                PickTile("All", false, { choosing = true }, Modifier.weight(1f), size = 50.dp, quiet = true, role = Role.Button) { size ->
                     Box(Modifier.size(size).clip(RoundedCornerShape(size * 0.3f)).background(c.track).semantics { contentDescription = "All categories" }, contentAlignment = Alignment.Center) {
                         Icon(LeftoverIcons.Grid, null, tint = c.ink, modifier = Modifier.size(22.dp))
                     }
@@ -354,7 +358,7 @@ fun QuickAddScreen(
         AnimatedVisibility(!typing || (details && newTag != null)) {
             AnimatedContent(details, transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(110)) }, label = "keypad") { more ->
                 if (more) detailsPanel()
-                else Keypad({ typed = AmountCalculator.press(typed, it) }, Modifier.padding(bottom = 12.dp), keyHeight = keyHeight, calculator = true, canSum = typed.isNotEmpty())
+                else Keypad({ typed = AmountCalculator.press(typed, it) }, Modifier.padding(bottom = 12.dp), keyHeight = keyHeight, calculator = true, canSum = typed.isNotEmpty(), style = Type.addKey)
             }
         }
         val keyboard = LocalSoftwareKeyboardController.current
@@ -382,6 +386,7 @@ fun QuickAddScreen(
                 else -> "Save transfer ${Money.format(amount, showPaise = true)}"
             },
             enabled = ready || (amount > 0 && needsCategory && selectedCategory == null),
+            style = Type.addSave,
             onClick = {
                 if (!ready) { choosing = true; return@LButton }
                 val zone = ZoneId.systemDefault()
@@ -446,8 +451,8 @@ private fun PickPill(label: String?, value: String, open: Boolean, says: String 
             .let { if (label == null) it.semantics { contentDescription = "$says $value" } else it }.padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        if (label != null) Text(label, style = Type.caption, color = c.muted, maxLines = 1)
-        Text(value, style = Type.captionBold, color = c.ink, maxLines = 1)
+        if (label != null) Text(label, style = Type.addPick, color = c.muted, maxLines = 1)
+        Text(value, style = Type.addPick, color = c.ink, maxLines = 1)
         Icon(LeftoverIcons.ChevronDown, null, tint = c.muted, modifier = Modifier.size(14.dp).graphicsLayer { rotationZ = turn.value })
     }
 }
@@ -555,12 +560,12 @@ private fun Warning(text: String) {
 @Composable
 private fun NoteField(value: String, modifier: Modifier = Modifier, hint: String = "Add a note, like lunch with Riya", onChange: (String) -> Unit) {
     val c = Leftover.colors
-    Box(modifier.fillMaxWidth().height(50.dp).clip(Radius.pill).background(c.ink.copy(alpha = 0.07f)).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
+    Box(modifier.fillMaxWidth().heightIn(min = 48.dp).clip(Radius.pill).background(c.ink.copy(alpha = 0.07f)).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
         // The picture follows the words: type "chai" and the cup appears.
         Box(Modifier.align(Alignment.CenterStart)) { app.leftover.ui.components.WordIcon(value, 22.dp) }
-        if (value.isEmpty()) Text(hint, style = Type.body, color = c.muted, maxLines = 1)
+        if (value.isEmpty()) Text(hint, style = Type.addNote, color = c.muted, maxLines = 1)
         BasicTextField(
-            value, onChange, textStyle = Type.body.copy(color = c.ink, textAlign = TextAlign.Center), cursorBrush = SolidColor(c.ink), singleLine = true,
+            value, onChange, textStyle = Type.addNote.copy(color = c.ink, textAlign = TextAlign.Center), cursorBrush = SolidColor(c.ink), singleLine = true,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 30.dp),
         )
     }

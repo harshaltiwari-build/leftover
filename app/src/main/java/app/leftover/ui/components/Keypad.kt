@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.leftover.domain.AmountCalculator
@@ -59,22 +60,22 @@ private val rowsWithPaise = rows.dropLast(1) + listOf(listOf(KeypadInput.POINT, 
 
 /** Number pad shared by Quick add, onboarding and the widget sheet. Calls [onKey] with a digit, "00", "del", or with [calculator] a point for paise and ÷ × − +, which stay faint until there's a number to work on ([canSum]). */
 @Composable
-fun Keypad(onKey: (String) -> Unit, modifier: Modifier = Modifier, keyHeight: Dp = 52.dp, calculator: Boolean = false, canSum: Boolean = true) {
+fun Keypad(onKey: (String) -> Unit, modifier: Modifier = Modifier, keyHeight: Dp = 52.dp, calculator: Boolean = false, canSum: Boolean = true, style: TextStyle = Type.keypad) {
     val c = Leftover.colors
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(Modifier.weight(1f)) {
-            (if (calculator) rowsWithPaise else rows).forEach { row -> Row(Modifier.fillMaxWidth()) { row.forEach { key -> Key(key, keyHeight, onKey, Modifier.weight(1f)) } } }
+            (if (calculator) rowsWithPaise else rows).forEach { row -> Row(Modifier.fillMaxWidth()) { row.forEach { key -> Key(key, keyHeight, onKey, Modifier.weight(1f), style = style) } } }
         }
         // The sum signs share one soft column at the side.
-        if (calculator) Column(Modifier.width(56.dp).clip(Radius.lg).background(c.ink.copy(alpha = 0.06f))) {
-            AmountCalculator.operators.forEach { key -> Key(key, keyHeight, onKey, Modifier.fillMaxWidth(), enabled = canSum) }
+        if (calculator) Column(Modifier.width(58.dp).clip(Radius.lg).background(c.ink.copy(alpha = 0.06f))) {
+            AmountCalculator.operators.forEach { key -> Key(key, keyHeight, onKey, Modifier.fillMaxWidth(), enabled = canSum, style = style) }
         }
     }
 }
 
 /** A flat key: only a soft patch while it's under the finger, which fades as you lift. */
 @Composable
-private fun Key(key: String, height: Dp, onKey: (String) -> Unit, modifier: Modifier, enabled: Boolean = true) {
+private fun Key(key: String, height: Dp, onKey: (String) -> Unit, modifier: Modifier, enabled: Boolean = true, style: TextStyle = Type.keypad) {
     val c = Leftover.colors
     val press = remember { MutableInteractionSource() }
     val pressed by press.collectIsPressedAsState()
@@ -87,18 +88,18 @@ private fun Key(key: String, height: Dp, onKey: (String) -> Unit, modifier: Modi
         contentAlignment = Alignment.Center,
     ) {
         if (key == KeypadInput.DELETE) Icon(LeftoverIcons.Delete, null, tint = c.ink, modifier = Modifier.size(25.dp))
-        else Text(key, style = Type.keypad, color = ink.value)
+        else Text(key, style = style, color = ink.value)
     }
 }
 
 /** The big rupee amount shown above the keypad. A [sum] is shown as it's typed, with its answer underneath. */
 @Composable
-fun AmountDisplay(digits: String, modifier: Modifier = Modifier, sign: String = "", signColor: Color = Leftover.colors.muted, sum: String = "") {
+fun AmountDisplay(digits: String, modifier: Modifier = Modifier, sign: String = "", signColor: Color = Leftover.colors.muted, sum: String = "", big: TextStyle = Type.display64) {
     val c = Leftover.colors
     val shown = sum.ifEmpty { KeypadInput.display(digits) }
     val empty = digits.isEmpty() && sum.isEmpty()
     // Long numbers and sums step down in size, and past that only the end shows.
-    val style = if (shown.length <= 7) Type.display64 else if (shown.length <= 11) Type.display48 else Type.h1
+    val style = if (shown.length <= 7) big else if (shown.length <= 11) Type.display48 else Type.h1
     val tail = if (shown.length > 18) "…" + shown.takeLast(17) else shown
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {

@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.leftover.ui.theme.Leftover
 import app.leftover.ui.theme.ticking
 import app.leftover.ui.theme.LeftoverIcons
@@ -56,9 +57,11 @@ fun PickTile(
     ) {
         Box(Modifier.border(2.dp, if (selected) c.ink else Color.Transparent, RoundedCornerShape((size + 8.dp) * 0.3f)).padding(4.dp), contentAlignment = Alignment.Center) { tile(size) }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                name, style = if (selected) Type.smallBold else Type.small, color = if (quiet) c.muted else c.ink, textAlign = TextAlign.Center,
-                maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+            // One word stays in one piece, a little smaller if it has to be; two words may take two lines.
+            androidx.compose.foundation.text.BasicText(
+                name, style = (if (selected) Type.smallBold else Type.small).copy(color = if (quiet) c.muted else c.ink, textAlign = TextAlign.Center),
+                autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = Type.small.fontSize, stepSize = 0.5.sp),
+                maxLines = if (' ' in name) 2 else 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
             )
             if (opened != null) Icon(LeftoverIcons.ChevronDown, null, tint = c.muted, modifier = Modifier.padding(start = 2.dp).size(12.dp).graphicsLayer { if (opened) rotationZ = 180f })
         }

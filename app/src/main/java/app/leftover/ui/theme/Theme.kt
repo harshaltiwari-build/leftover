@@ -179,6 +179,14 @@ object Type {
     val tab = style(12, 600, line = 1.35)
     val label = style(12, 700, 0.08, 1.3)
     val keypad = style(26, 500)
+
+    /** The add page's own sizes: a calmer amount, and bigger keys and choices to hit with a thumb. */
+    val addAmount = style(57, 500, -0.03, 1.0)
+    val addKey = style(28, 500)
+    val addTab = style(16, 500, line = 1.3)
+    val addPick = style(15, 500, line = 1.4)
+    val addNote = style(16, 500, line = 1.4)
+    val addSave = style(17, 600, line = 1.3)
 }
 
 /** The accent swaps the highlight only: the big number, main buttons, rings and selected tabs. Meaning colours never change. */

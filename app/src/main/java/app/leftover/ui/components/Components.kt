@@ -108,6 +108,7 @@ fun LButton(
     enabled: Boolean = true,
     icon: ImageVector? = null,
     height: Dp = 56.dp,
+    style: TextStyle = Type.bodyStrong,
 ) {
     val c = Leftover.colors
     val container = when {
@@ -135,7 +136,7 @@ fun LButton(
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text, style = Type.bodyStrong, color = content, textAlign = TextAlign.Center)
+        Text(text, style = style, color = content, textAlign = TextAlign.Center)
         if (icon != null) {
             Spacer(Modifier.width(8.dp))
             Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(18.dp))
@@ -238,7 +239,7 @@ private fun Modifier.selectable(selected: Boolean, role: Role, onClick: () -> Un
     this.clickable(role = role, onClick = onClick).semantics { this.selected = selected }
 
 @Composable
-fun Segmented(options: List<String>, selected: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier, round: Boolean = false) {
+fun Segmented(options: List<String>, selected: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier, round: Boolean = false, style: TextStyle = if (options.size > 3) Type.tab else Type.captionBold) {
     val outer = if (round) Radius.pill else Radius.md
     val inner = if (round) Radius.pill else Radius.sm
     val c = Leftover.colors
@@ -266,7 +267,7 @@ fun Segmented(options: List<String>, selected: String, onSelect: (String) -> Uni
                     .padding(horizontal = if (options.size > 3) 1.dp else 2.dp, vertical = 6.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(option, style = if (options.size > 3) Type.tab else Type.captionBold, color = if (on && c.isDark) c.onLime else c.ink, maxLines = 2, textAlign = TextAlign.Center)
+                Text(option, style = style, color = if (on && c.isDark) c.onLime else c.ink, maxLines = 2, textAlign = TextAlign.Center)
             }
         }
     }
