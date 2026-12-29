@@ -54,6 +54,7 @@ fun LeftBreakdownScreen(snapshot: Snapshot, onBack: () -> Unit, onSetIncluded: (
     val shownPerDay = if (extra > 0) maxOf(shownLeft, 0L) / left.daysUntilPayday.coerceAtLeast(1) else left.perDay
 
     app.leftover.ui.components.InkPage(
+        onBack = onBack,
         pinned = { c -> PinnedNumber("How this is calculated", shownLeft, hidden, if (shownLeft < 0) c.emberText else c.heroNumber) }, bottom = 40.dp, spacing = 20.dp,
         head = { c ->
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {

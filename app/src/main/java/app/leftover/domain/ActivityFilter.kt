@@ -3,22 +3,28 @@ package app.leftover.domain
 import app.leftover.data.db.TransactionEntity
 import app.leftover.data.db.TxFeeling
 import app.leftover.data.db.TxType
+import java.time.LocalDate
 
 enum class ActivityGroup(val label: String) {
     ALL("All"),
-    EXPENSES("Expenses"),
-    INCOME("Income"),
+    EXPENSES("Spent"),
+    INCOME("Money in"),
     MONEY_BACK("Money back"),
-    TRANSFERS("Transfers"),
+    TRANSFERS("Moved"),
     REGRETS("Regrets"),
     RECEIPTS("Has receipt");
+
+    companion object {
+        /** The four that split everything up, for the switch at the top of the filters. */
+        val main = listOf(ALL, EXPENSES, INCOME, TRANSFERS)
+    }
 
     fun matches(tx: TransactionEntity): Boolean {
         val type = tx.type
         return when (this) {
             ALL -> true
             EXPENSES -> type == TxType.EXPENSE
-            INCOME -> type == TxType.INCOME
+            INCOME -> type == TxType.INCOME || type == TxType.REFUND || type == TxType.REPAYMENT
             MONEY_BACK -> type == TxType.REFUND || type == TxType.REPAYMENT
             TRANSFERS -> type == TxType.TRANSFER || type == TxType.SETTLE_OUT || type == TxType.GOAL_SAVE || type == TxType.GOAL_WITHDRAW
             REGRETS -> tx.feeling == TxFeeling.REGRET
@@ -27,7 +33,7 @@ enum class ActivityGroup(val label: String) {
     }
 }
 
-enum class FilterPeriod(val label: String) { ANY("Any time"), THIS_CYCLE("This cycle"), LAST_CYCLE("Last cycle") }
+enum class FilterPeriod(val label: String) { THIS_CYCLE("This cycle"), LAST_CYCLE("Last cycle"), THREE_CYCLES("Last 3 cycles"), THIS_YEAR("This year"), ANY("Any time") }
 
 /** Activity's "More filters". Empty means no narrowing. Amounts are whole rupees and inclusive. */
 data class MoreFilters(
@@ -52,19 +58,20 @@ data class MoreFilters(
         accountId = accountId?.takeIf { id -> ledger.accounts.any { it.id == id } },
     )
 
+    /** The first and last day these ask for, or null when any day will do. */
+    fun days(cycle: PayCycle, today: LocalDate): ClosedRange<LocalDate>? = when {
+        fromDay != null && toDay != null -> LocalDate.ofEpochDay(fromDay)..LocalDate.ofEpochDay(toDay)
+        period == FilterPeriod.THIS_CYCLE -> cycle.start..cycle.end
+        period == FilterPeriod.LAST_CYCLE -> cycle.previous().let { it.start..it.end }
+        period == FilterPeriod.THREE_CYCLES -> cycle.previous().previous().start..cycle.end
+        period == FilterPeriod.THIS_YEAR -> LocalDate.of(today.year, 1, 1)..LocalDate.of(today.year, 12, 31)
+        else -> null
+    }
+
     fun matches(tx: TransactionEntity, ledger: Ledger): Boolean {
         if (categoryIds.isNotEmpty() && tx.categoryId !in categoryIds) return false
         if (accountId != null && tx.accountId != accountId && tx.toAccountId != accountId) return false
-        if (fromDay != null && toDay != null && tx.occurredAt.toLocalDate().toEpochDay() !in fromDay..toDay) return false
-        val cycle = if (fromDay != null) null else when (period) {
-            FilterPeriod.ANY -> null
-            FilterPeriod.THIS_CYCLE -> ledger.cycle
-            FilterPeriod.LAST_CYCLE -> ledger.cycle.previous()
-        }
-        if (cycle != null) {
-            val day = tx.occurredAt.toLocalDate()
-            if (day.isBefore(cycle.start) || day.isAfter(cycle.end)) return false
-        }
+        days(ledger.cycle, ledger.today)?.let { if (tx.occurredAt.toLocalDate() !in it) return false }
         if (minRupees != null && tx.amount < minRupees * 100) return false
         if (maxRupees != null && tx.amount > maxRupees * 100) return false
         return true

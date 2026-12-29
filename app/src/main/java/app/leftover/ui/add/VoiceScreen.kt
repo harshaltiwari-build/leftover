@@ -121,7 +121,7 @@ import java.time.ZoneId
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun VoiceScreen(snapshot: Snapshot, listen: Boolean = false, onClose: () -> Unit, onUndo: (List<Long>) -> Unit, onSave: (List<TransactionEntity>, (List<Long>) -> Unit) -> Unit) {
+fun VoiceScreen(snapshot: Snapshot, onClose: () -> Unit, onUndo: (List<Long>) -> Unit, onSave: (List<TransactionEntity>, (List<Long>) -> Unit) -> Unit) {
     val c = Leftover.colors
     val context = LocalContext.current
     var heard by rememberSaveable { mutableStateOf<String?>(null) }
@@ -163,9 +163,6 @@ fun VoiceScreen(snapshot: Snapshot, listen: Boolean = false, onClose: () -> Unit
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) speech.start()
         else permission.launch(Manifest.permission.RECORD_AUDIO)
     }
-    // Asked for by voice: listen at once, but only the first time, not again when the phone is turned.
-    var begun by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(Unit) { if (listen && !begun) { begun = true; startListening() } }
 
     app.leftover.ui.components.InkTops.Here()
     Box(Modifier.fillMaxSize()) {
@@ -175,7 +172,7 @@ fun VoiceScreen(snapshot: Snapshot, listen: Boolean = false, onClose: () -> Unit
         val c = Leftover.colors
         Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp), contentAlignment = Alignment.CenterStart) {
         BackButton(::leave, "Close", close = true)
-        Text(if (heard != null) "Check before saving" else if (speech.listening) (if (speech.ready) "Listening" else "One moment") else "Say it", style = Type.caption, color = c.muted, modifier = Modifier.align(Alignment.Center))
+        Text(if (heard != null) (if ((drafts?.size ?: 0) > 1) "Check the entries" else "Check the entry") else if (speech.listening) (if (speech.ready) "Listening" else "One moment") else "Say it", style = Type.caption, color = c.muted, modifier = Modifier.align(Alignment.Center))
         if (heard != null) IconTile(LeftoverIcons.Repeat, { speech.destroy(); startOver() }, "Start over", Modifier.align(Alignment.CenterEnd))
         else if (saved.isNotEmpty() && !speech.listening) Text(
             "Done", style = Type.captionBold, color = c.ink, modifier = Modifier.align(Alignment.CenterEnd).heightIn(min = 44.dp).clip(Radius.pill).clickable(role = Role.Button, onClick = onClose).padding(horizontal = 14.dp, vertical = 12.dp),
@@ -200,20 +197,21 @@ fun VoiceScreen(snapshot: Snapshot, listen: Boolean = false, onClose: () -> Unit
                     VoiceWave({ speech.level })
                 }
             } else {
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Spacer(Modifier.height(20.dp))
-                    app.leftover.ui.components.EmptyBuddy(app.leftover.domain.Mood.HAPPY, 96.dp)
-                    Spacer(Modifier.height(12.dp))
+                // In the middle when there's room, and it scrolls when there isn't.
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+                    app.leftover.ui.components.EmptyBuddy(app.leftover.domain.Mood.HAPPY, 128.dp, Modifier.rise(0), headphones = true)
+                    Spacer(Modifier.height(10.dp))
                     Text("What did you spend?", style = Type.h1, color = c.ink, textAlign = TextAlign.Center)
                     Spacer(Modifier.height(8.dp))
-                    Text("Speak in English, Hindi or Hinglish. Say one entry or several, and check them before saving.", style = Type.body, color = c.muted, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 20.dp))
+                    Text("Speak in English, Hindi or Hinglish. You can check every entry before saving.", style = Type.body, color = c.muted, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 20.dp))
                     speech.message?.let { note ->
                         Spacer(Modifier.height(14.dp))
                         Text(note, style = Type.caption, color = c.emberText, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().clip(Radius.md).background(c.emberBg).padding(12.dp))
                     }
                     Spacer(Modifier.height(28.dp))
                     Text("Try an example", style = Type.caption, color = c.muted, modifier = Modifier.fillMaxWidth())
-                    val examples = listOf("Spent 180 on coffee today" to "coffee", "Dinner 840, auto 120" to "food", "Uber 236 yesterday" to "transport", "Got 6,500 from client" to "cash")
+                    val examples = listOf("Kal auto 120 cash" to "transport", "Chai 30, samosa 40, auto 60" to "coffee", "Got salary 52000" to "cash")
                     examples.forEachIndexed { i, (example, icon) ->
                         if (i > 0) Box(Modifier.fillMaxWidth().padding(start = 34.dp).height(1.dp).background(c.ink.copy(alpha = 0.10f)))
                         Row(
@@ -230,7 +228,7 @@ fun VoiceScreen(snapshot: Snapshot, listen: Boolean = false, onClose: () -> Unit
                         Icon(LeftoverIcons.Lock, null, tint = c.muted, modifier = Modifier.size(13.dp))
                         Text("Leftover never keeps your audio.", style = Type.small, color = c.muted)
                     }
-                    Spacer(Modifier.height(16.dp))
+                }
                 }
             }
         }
@@ -263,10 +261,13 @@ fun VoiceScreen(snapshot: Snapshot, listen: Boolean = false, onClose: () -> Unit
     } else drafts?.let { found ->
         SpokenReview(
             snapshot, heard!!, found, { drafts = ArrayList(it); note = null }, onSave = { txs, said ->
-                val words = heard.orEmpty()
-                onSave(txs) { ids -> saved = ArrayList(listOf(SavedSay(ids, said.title, said.subtitle)) + saved) }
-                lastHeard = words; startOver()
-            }, above = { if (saved.isNotEmpty()) SavedList(saved, undo) }, modifier = Modifier.weight(1f),
+                // A second tap before the page has cleared would add them again.
+                if (drafts != null) {
+                    val words = heard.orEmpty()
+                    onSave(txs) { ids -> saved = ArrayList(listOf(SavedSay(ids, said.title, said.subtitle)) + saved) }
+                    lastHeard = words; startOver()
+                }
+            }, onDiscard = { speech.destroy(); startOver() }, above = { if (saved.isNotEmpty()) SavedList(saved, undo) }, modifier = Modifier.weight(1f),
             listening = speech.listening, hearing = speech.partial, note = note ?: speech.message?.let { if (it == SpeechController.NOT_HEARD) "Didn't catch that. Try ${if (found.size > 1) "“entry two, 150”" else "“make it 150”"} or “cash”." else it }, onSpeak = { note = null; startListening() }, onStop = speech::stop,
         )
     }

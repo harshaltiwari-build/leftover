@@ -1,5 +1,6 @@
 package app.leftover.ui.home
 
+import app.leftover.ui.components.bleed
 import app.leftover.ui.components.tipSpot
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -141,7 +142,7 @@ fun HomeScreen(
     androidx.activity.compose.BackHandler(enabled = picked != null) { dragged = null }
 
     app.leftover.ui.components.InkPage(
-        pinned = { PinnedAmount(hero, left, hidden, pickedDay) }, scroll = scroll, peek = true,
+        pinned = { PinnedAmount(hero, left, hidden, pickedDay) }, scroll = scroll, peek = true, end = "That's all for today",
         // The rest comes up a little after the headline.
         sheet = Modifier.graphicsLayer { translationY = (1f - arrive.value) * 56.dp.toPx() },
         head = {
@@ -245,7 +246,7 @@ private fun Header(snapshot: Snapshot, onToggleHide: () -> Unit, onOpenProfile: 
         IconTile(if (hidden) LeftoverIcons.EyeOff else LeftoverIcons.Eye, onToggleHide, if (hidden) "Show balances" else "Hide balances")
         val dueSoon = snapshot.bills.count { snapshot.ledger.billNextDue(it) <= snapshot.today.plusDays(2) }
         Box {
-            IconTile(LeftoverIcons.Bell, onOpenReminders, if (dueSoon > 0) "Reminders, $dueSoon bills due soon" else "Reminders")
+            IconTile(LeftoverIcons.Bell, onOpenReminders, if (dueSoon > 0) "Reminders, ${app.leftover.ui.UiFormat.count(dueSoon, "bill")} due soon" else "Reminders")
             if (dueSoon > 0) Box(Modifier.align(Alignment.TopEnd).padding(top = 9.dp, end = 10.dp).size(9.dp).clip(Radius.pill).background(c.ember))
         }
     }
@@ -602,7 +603,7 @@ private fun DayEntries(snapshot: Snapshot, date: java.time.LocalDate, hidden: Bo
         if (entries.isEmpty()) Text("Nothing saved on this day", style = Type.body, color = c.muted, modifier = Modifier.padding(vertical = 8.dp))
         entries.forEachIndexed { index, tx ->
             if (index > 0) Divider(Modifier.padding(start = 52.dp))
-            TransactionRow(tx, snapshot.ledger, hidden, inset = 0.dp, day = false) { onOpen(tx.id) }
+            Box(Modifier.bleed()) { TransactionRow(tx, snapshot.ledger, hidden, inset = 20.dp, day = false) { onOpen(tx.id) } }
         }
     }
 }
@@ -629,7 +630,7 @@ private fun Recent(snapshot: Snapshot, hidden: Boolean, onSeeAll: () -> Unit, on
             }
             recent.forEachIndexed { index, tx ->
                 if (index > 0) Divider(Modifier.padding(start = 52.dp))
-                TransactionRow(tx, ledger, hidden, inset = 0.dp) { onOpen(tx.id) }
+                Box(Modifier.bleed()) { TransactionRow(tx, ledger, hidden, inset = 20.dp) { onOpen(tx.id) } }
             }
         }
     }

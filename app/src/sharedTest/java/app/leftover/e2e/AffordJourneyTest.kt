@@ -1,5 +1,7 @@
 package app.leftover.e2e
 
+import androidx.compose.ui.test.hasText
+import org.junit.Assert.assertTrue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -39,7 +41,8 @@ class AffordJourneyTest : JourneyBase() {
         compose.onNodeWithText(expected.body).assertExists()
         expected.rows.forEach { row ->
             compose.onNodeWithText(row.name).performScrollTo().assertExists()
-            compose.onNodeWithText(row.to, substring = true).assertExists()
+            // Close to payday two rows can come to the same amount.
+            assertTrue(row.to, compose.onAllNodes(hasText(row.to, substring = true)).fetchSemanticsNodes().isNotEmpty())
         }
 
         // Attack: the slider stops at ₹8,000; bigger buys must still be checkable by typing the price.

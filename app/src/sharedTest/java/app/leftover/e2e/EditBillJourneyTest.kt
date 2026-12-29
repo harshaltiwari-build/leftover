@@ -1,5 +1,7 @@
 package app.leftover.e2e
 
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
@@ -27,8 +29,9 @@ class EditBillJourneyTest : JourneyBase() {
         withViewModel { it.requestRoute(Routes.BILLS) }
         waitForText("Netflix")
         navigate { compose.onNodeWithText("Netflix").performScrollTo().performClick() }
-        waitForText("Change this bill")
-        compose.onNode(hasSetTextAction() and hasText("499")).performTextReplacement("649")
+        waitForText("Save changes")
+        repeat(3) { compose.onNodeWithContentDescription("Delete digit").performClick() }
+        listOf("6", "4", "9").forEach { compose.onNodeWithContentDescription(it).performClick() }
         navigate { compose.onNodeWithText("Save changes").performClick() }
         until { bills().single().amount == rupees(649) }
         val changed = bills().single()
@@ -36,11 +39,35 @@ class EditBillJourneyTest : JourneyBase() {
 
         waitForText("Netflix")
         navigate { compose.onNodeWithText("Netflix").performScrollTo().performClick() }
-        waitForText("Change this bill")
-        compose.onNodeWithText("Remove bill").performScrollTo().performClick()
-        waitForText("Remove Netflix?")
+        waitForText("Save changes")
+        compose.onNodeWithContentDescription("More options").performClick()
+        val hold = compose.onNodeWithContentDescription("Hold to remove this bill").performScrollTo()
+        hold.performTouchInput { down(center); advanceEventTime(200); up() }
+        compose.waitForIdle()
         assertEquals(1, bills().size)
-        navigate { compose.onNodeWithText("Remove").performScrollTo().performClick() }
+        navigate { hold.performTouchInput { down(center) }; compose.mainClock.advanceTimeBy(1_500); }
         until { bills().isEmpty() }
+    }
+}
+
+/** Marking a bill paid adds it to your entries; Undo takes that back, and the bill is due again. */
+@RunWith(AndroidJUnit4::class)
+class PayABillJourneyTest : JourneyBase() {
+    private fun now() = runBlocking { app.repository.snapshot.first() }
+
+    @Test fun payingCanBeUndone() {
+        val today = java.time.LocalDate.now()
+        runBlocking { app.repository.saveBill(BillEntity(name = "Netflix", amount = rupees(499), dueDay = today.dayOfMonth, icon = "play", categoryId = now().categories.first { it.name == "Eating out" }.id)) }
+        val bill = now().bills.single()
+        launchHome()
+        withViewModel { it.requestRoute(Routes.BILLS) }
+        waitForText("Mark as paid")
+        compose.onNodeWithText("Mark as paid").performScrollTo().performClick()
+        until { now().transactions.size == 1 }
+        assertEquals(rupees(499) to bill.categoryId, now().transactions.single().let { it.amount to it.categoryId })
+        assertEquals(today.toEpochDay(), now().bills.single().paidThroughEpochDay)
+        waitForText("Paid ₹499")
+        compose.onNodeWithText("Undo").performClick()
+        until { now().transactions.isEmpty() && now().bills.single() == bill }
     }
 }

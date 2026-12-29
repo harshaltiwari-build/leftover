@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -50,6 +51,9 @@ val LocalBuddy = staticCompositionLocalOf { BuddyChoice() }
 
 private val INK = Color(0xFF20251B)
 private val TONGUE = Color(0xFFEF7F5F)
+private val BAND = Color(0xFF6B57C4)
+private val SHINE = Color(0xFFD3C8FB)
+private val CUSHION = Color(0xFFA796EE)
 
 /** One turn of everything a character does on its own: breathing, blinking, waving. */
 private const val TURN_MS = 4_800
@@ -62,6 +66,9 @@ private class BuddyShapes(val body: BuddyBody) {
     val feet = body.feet.drawn()
     val front = body.body.drawn()
     val cheeks = body.cheeks.drawn()
+
+    /** The highest point of its body. */
+    val top = front.minOf { it.path.getBounds().top - (it.line?.width ?: 0f) / 2 }
 }
 
 /**
@@ -69,18 +76,18 @@ private class BuddyShapes(val body: BuddyBody) {
  * so does the phone's own "Remove animations".
  */
 @Composable
-fun BuddyView(buddy: Buddy, size: Dp, modifier: Modifier = Modifier, mood: Mood = Mood.HAPPY, still: Boolean = false, shadow: Boolean = true) {
+fun BuddyView(buddy: Buddy, size: Dp, modifier: Modifier = Modifier, mood: Mood = Mood.HAPPY, still: Boolean = false, shadow: Boolean = true, headphones: Boolean = false) {
     val shapes = remember(buddy) { BuddyShapes(BuddyArt.of(buddy)) }
     val turn = if (still || rememberReduceMotion()) null
     else rememberInfiniteTransition("buddy").animateFloat(0f, 1f, infiniteRepeatable(tween(TURN_MS, easing = LinearEasing), RepeatMode.Restart), "turn")
-    Canvas(modifier.size(size).clearAndSetSemantics {}) { drawBuddy(shapes, mood, turn?.value, shadow) }
+    Canvas(modifier.size(size).clearAndSetSemantics {}) { drawBuddy(shapes, mood, turn?.value, shadow, headphones) }
 }
 
 private fun DrawScope.draw(pieces: List<Drawn>) = pieces.forEach { p -> if (p.line == null) drawPath(p.path, p.color, p.alpha) else drawPath(p.path, p.color, p.alpha, p.line) }
 
 private fun wave(turn: Float, times: Int) = sin(turn * times * 2f * PI.toFloat())
 
-private fun DrawScope.drawBuddy(shapes: BuddyShapes, mood: Mood, turn: Float?, shadow: Boolean) = scale(size.width / 100f, Offset.Zero) {
+private fun DrawScope.drawBuddy(shapes: BuddyShapes, mood: Mood, turn: Float?, shadow: Boolean, headphones: Boolean) = scale(size.width / 100f, Offset.Zero) {
     val b = shapes.body
     val t = turn ?: 0f
     val moving = turn != null
@@ -94,10 +101,11 @@ private fun DrawScope.drawBuddy(shapes: BuddyShapes, mood: Mood, turn: Float?, s
     translate(top = -hop) {
         draw(shapes.feet)
         scale(1f - breath * 0.6f, 1f + breath, Offset(50f, 92f)) {
-            arms(b, mood, t, moving)
+            arms(b, if (headphones) Mood.CALM else mood, t, moving)
             draw(shapes.front)
             draw(shapes.cheeks)
             face(b, mood, t, moving)
+            if (headphones) headphones(b, shapes.top)
         }
         if (mood == Mood.ASLEEP) snore(t, moving)
     }
@@ -151,6 +159,21 @@ private fun DrawScope.face(b: BuddyBody, mood: Mood, t: Float, moving: Boolean) 
     }
 }
 
+/** A band over the head and a cushion on each ear, for whoever is listening. */
+private fun DrawScope.headphones(b: BuddyBody, top: Float) {
+    val y = b.eyeY + 1f
+    // A tall character wears the band across its forehead.
+    val over = maxOf(top - 2f, b.eyeY - 30f)
+    val left = b.leftArm + 1f; val right = b.rightArm - 1f
+    val band = Path().apply { moveTo(left, y); cubicTo(left, over - (y - over) * 0.33f, right, over - (y - over) * 0.33f, right, y) }
+    drawPath(band, BAND, style = Stroke(6f, cap = StrokeCap.Round))
+    drawPath(band, SHINE, style = Stroke(2f, cap = StrokeCap.Round))
+    for ((x, side) in listOf(left to -1f, right to 1f)) {
+        drawRoundRect(BAND, Offset(x - 5.5f + side, y - 10f), Size(11f, 21f), CornerRadius(5f))
+        drawRoundRect(CUSHION, Offset(x - 3.5f + side * 3f, y - 8f), Size(7f, 17f), CornerRadius(3.5f))
+    }
+}
+
 /** Two small z's drifting up. */
 private fun DrawScope.snore(t: Float, moving: Boolean) {
     for (i in 0..1) {
@@ -163,8 +186,8 @@ private fun DrawScope.snore(t: Float, moving: Boolean) {
 
 /** The chosen character on a page with nothing on it yet, or nothing at all when it's switched off. */
 @Composable
-fun EmptyBuddy(mood: Mood = Mood.CALM, size: Dp = 92.dp, modifier: Modifier = Modifier) {
-    LocalBuddy.current.keeping?.let { BuddyView(it, size, modifier, mood) }
+fun EmptyBuddy(mood: Mood = Mood.CALM, size: Dp = 92.dp, modifier: Modifier = Modifier, headphones: Boolean = false) {
+    LocalBuddy.current.keeping?.let { BuddyView(it, size, modifier, mood, shadow = !headphones, headphones = headphones) }
 }
 
 /** Whoever suits [scene], or nothing at all when characters are switched off. */

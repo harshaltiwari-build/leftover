@@ -81,6 +81,7 @@ fun AccountsScreen(snapshot: Snapshot, onBack: () -> Unit, onAdd: () -> Unit, on
 
     val page = c
     app.leftover.ui.components.InkPage(
+        onBack = onBack,
         pinned = { c -> val total = views[view].second; PinnedNumber("Accounts", total, hidden, if (total < 0) c.emberText else c.heroNumber) }, bottom = 40.dp, spacing = 20.dp,
         head = { c ->
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {

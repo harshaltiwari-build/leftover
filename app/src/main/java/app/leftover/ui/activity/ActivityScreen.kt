@@ -1,5 +1,7 @@
 package app.leftover.ui.activity
 
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.graphics.graphicsLayer
 import app.leftover.ui.components.SheetTitle
@@ -128,6 +130,7 @@ fun ActivityScreen(
     val spentLabel = if (cyclesBack == 0) "Spent this cycle" else "Spent ${UiFormat.cycle(cycle)}"
     val spentAll = remember(ledger, cycle) { ledger.totalSpent(cycle) }
     app.leftover.ui.components.InkListPage(
+        end = "That's every entry here",
         pinned = { c -> Text(spentLabel, style = Type.small, color = c.muted, modifier = Modifier.travels(Travels.LABEL)); Amount(spentAll, hidden, Type.h2, Modifier.travels(Travels.NUMBER), color = c.heroNumber) },
         head = { c ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -218,19 +221,19 @@ fun ActivityScreen(
                                 list.any { it.type == app.leftover.data.db.TxType.REFUND } -> "${Money.format(-spend)} back"
                                 else -> "No spending"
                             },
-                            style = Type.caption, color = c.muted,
+                            style = if (spend > 0) Type.captionBold else Type.caption, color = if (spend > 0) c.emberText else c.muted,
                         )
                     }
                 }
                 itemsIndexed(list, key = { _, tx -> tx.id }) { index, tx ->
                     val locked = tx.id in linked
-                    Column(Modifier.animateItem(tween(220), tween(Motion.ENTER_MS, easing = Motion.settle), tween(140)).then(side).padding(bottom = if (index == list.lastIndex) 14.dp else 0.dp)) {
+                    Column(Modifier.animateItem(tween(220), tween(Motion.ENTER_MS, easing = Motion.settle), tween(140)).padding(bottom = if (index == list.lastIndex) 14.dp else 0.dp)) {
                         val canMove = tx.type == app.leftover.data.db.TxType.EXPENSE || tx.type == app.leftover.data.db.TxType.INCOME
-                        SwipeRow(canDelete = !locked, onDelete = { onDelete(tx) }, onSwipeRight = if (canMove) ({ moving = tx.id }) else null, shape = Radius.md) {
+                        SwipeRow(canDelete = !locked, onDelete = { onDelete(tx) }, onSwipeRight = if (canMove) ({ moving = tx.id }) else null, shape = androidx.compose.ui.graphics.RectangleShape) {
                             // The rows sit straight on the sheet, with a line between them that starts after the logo.
                             Column(Modifier.fillMaxWidth().background(c.ground)) {
-                                if (index > 0) Divider(Modifier.padding(start = 52.dp))
-                                TransactionRow(tx, ledger, hidden, inset = 0.dp, day = false) { onOpenTransaction(tx.id) }
+                                if (index > 0) Divider(Modifier.padding(start = 72.dp, end = 20.dp))
+                                TransactionRow(tx, ledger, hidden, inset = 20.dp, day = false) { onOpenTransaction(tx.id) }
                             }
                         }
                     }
@@ -242,7 +245,7 @@ fun ActivityScreen(
                 }
             }
     }
-    FiltersSheet(showMore, snapshot, more, count = { ActivityFilter.apply(if (it.setsDays) snapshot.transactions else within, group, query, ledger, it).size }, onApply = { more = it; if (it.setsDays) cyclesBack = 0 }, onClose = { showMore = false })
+    FiltersSheet(showMore, snapshot, more, group, within = cycle.takeIf { cyclesBack > 0 }, count = { filters, kind -> ActivityFilter.apply(if (filters.setsDays) snapshot.transactions else within, kind, query, ledger, filters).size }, onApply = { filters, kind -> more = filters; group = kind; if (filters.setsDays) cyclesBack = 0 }, onClose = { showMore = false })
     CycleSheet(pickingCycle, snapshot, cyclesBack, onPick = { cyclesBack = it; more = more.copy(period = FilterPeriod.ANY, fromDay = null, toDay = null); pickingCycle = false }, onDismiss = { pickingCycle = false })
     snapshot.transactions.firstOrNull { it.id == moving }?.let { tx ->
         MoveCategoryDialog(snapshot, tx, onPick = { onRecategorize(tx, it); moving = null }, onDismiss = { moving = null })
@@ -330,47 +333,65 @@ private fun MoveCategoryDialog(snapshot: Snapshot, tx: app.leftover.data.db.Tran
     }
 }
 
-/** Category, account, when and amount. The button counts what you'd see; nothing changes until it's tapped. */
+/** What kind, when, which categories and account, and how much. The button counts what you'd see; nothing changes until it's tapped. [within] is the earlier cycle on screen, if there is one. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun FiltersSheet(open: Boolean, snapshot: Snapshot, current: MoreFilters, count: (MoreFilters) -> Int, onApply: (MoreFilters) -> Unit, onClose: () -> Unit) {
+private fun FiltersSheet(
+    open: Boolean, snapshot: Snapshot, current: MoreFilters, group: ActivityGroup, within: app.leftover.domain.PayCycle?,
+    count: (MoreFilters, ActivityGroup) -> Int, onApply: (MoreFilters, ActivityGroup) -> Unit, onClose: () -> Unit,
+) {
     val c = Leftover.colors
     var draft by remember(current, open) { mutableStateOf(current) }
+    var kind by remember(group, open) { mutableStateOf(group) }
     var min by remember(current, open) { mutableStateOf(current.minRupees?.toString().orEmpty()) }
     var max by remember(current, open) { mutableStateOf(current.maxRupees?.toString().orEmpty()) }
     var pickingDays by remember { mutableStateOf(false) }
+    var pickingCategories by remember { mutableStateOf(false) }
     val now = draft.copy(minRupees = min.toLongOrNull(), maxRupees = max.toLongOrNull())
-    val found = remember(now, open) { if (open) count(now) else 0 }
+    val found = remember(now, kind, open) { if (open) count(now, kind) else 0 }
+    val show = if (found == 0) "No entries match" else "Show ${UiFormat.count(found, "entry", "entries")}"
     WindowSheet(open, onClose, footer = {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (now.count > 0) app.leftover.ui.components.LButton("Clear", { onApply(MoreFilters()); onClose() }, modifier = Modifier.weight(1f), kind = app.leftover.ui.components.ButtonKind.Outline, height = 52.dp)
-            app.leftover.ui.components.LButton(if (found == 0) "No entries match" else "Show ${UiFormat.count(found, "entry", "entries")}", { onApply(now); onClose() }, modifier = Modifier.weight(2f), enabled = found > 0, height = 52.dp)
+            if (now.count > 0 || kind != ActivityGroup.ALL) app.leftover.ui.components.LButton("Clear", { onApply(MoreFilters(), ActivityGroup.ALL); onClose() }, modifier = Modifier.weight(1f), kind = app.leftover.ui.components.ButtonKind.Outline)
+            app.leftover.ui.components.LButton(show, { onApply(now, kind); onClose() }, modifier = Modifier.weight(2f), enabled = found > 0)
         }
     }) {
         SheetTitle("Filters", onClose)
-        Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("When", style = Type.captionBold, color = c.muted)
-            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterPeriod.entries.forEach { p -> Chip(p.label, draft.fromDay == null && draft.period == p, { draft = draft.copy(period = p, fromDay = null, toDay = null) }) }
-                val from = draft.fromDay; val to = draft.toDay
-                Chip(
-                    if (from != null && to != null) "${UiFormat.dayMonth(java.time.LocalDate.ofEpochDay(from))} – ${UiFormat.dayMonth(java.time.LocalDate.ofEpochDay(to))}" else "Pick dates",
-                    from != null, { pickingDays = true }, icon = LeftoverIcons.Calendar, role = Role.Button,
-                )
+        app.leftover.ui.components.Segmented(ActivityGroup.main.map { it.label }, kind.label, { label -> kind = ActivityGroup.main.first { it.label == label } }, Modifier.padding(top = 14.dp), round = true, style = Type.captionBold)
+        Column(Modifier.padding(top = 22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            val days = draft.days(snapshot.cycle, snapshot.today) ?: within?.let { it.start..it.end }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("When", style = Type.body, color = c.muted, modifier = Modifier.weight(1f))
+                AnimatedContent(days, transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(90)) }, label = "days") { Text(if (it == null) "Every entry" else "${UiFormat.dayMonth(it.start)} – ${UiFormat.dayMonthYear(it.endInclusive)}", style = Type.body, color = c.ink) }
             }
-            Text("Category", style = Type.captionBold, color = c.muted)
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                snapshot.categories.filter { !it.hidden }.forEach { cat ->
-                    val on = cat.id in draft.categoryIds
-                    Chip(cat.name, on, { draft = draft.copy(categoryIds = if (on) draft.categoryIds - cat.id else draft.categoryIds + cat.id) }, icon = LeftoverIcons.forKey(cat.icon), role = Role.Checkbox)
+                FilterPeriod.entries.forEach { p ->
+                    val label = if (p == FilterPeriod.ANY && within != null) "The one on screen" else p.label
+                    Chip(label, draft.fromDay == null && draft.period == p, { draft = draft.copy(period = p, fromDay = null, toDay = null) })
+                }
+                Chip("Pick dates", draft.fromDay != null, { pickingDays = true }, icon = LeftoverIcons.Calendar, role = Role.Button)
+            }
+            Text("Categories", style = Type.body, color = c.muted, modifier = Modifier.padding(top = 10.dp))
+            val chosen = snapshot.categories.filter { it.id in draft.categoryIds }
+            Row(
+                Modifier.fillMaxWidth().clip(Radius.lg).background(c.ink.copy(alpha = 0.06f)).clickable(role = Role.Button, onClickLabel = "Choose categories") { pickingCategories = true }.heightIn(min = 62.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                val first = chosen.firstOrNull()
+                if (first != null) app.leftover.ui.add.PickPicture(app.leftover.domain.CategoryPick(first), 42.dp)
+                else Box(Modifier.size(42.dp).clip(Radius.md).background(c.surface), contentAlignment = Alignment.Center) { Icon(LeftoverIcons.Grid, null, tint = c.ink, modifier = Modifier.size(20.dp)) }
+                Text(when (chosen.size) { 0 -> "Any category"; 1, 2 -> chosen.joinToString(", ") { it.name }; else -> "${chosen[0].name} and ${chosen.size - 1} more" }, style = Type.bodyStrong, color = c.ink, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Icon(LeftoverIcons.Chevron, null, tint = c.muted, modifier = Modifier.size(18.dp))
+            }
+            Text("Accounts", style = Type.body, color = c.muted, modifier = Modifier.padding(top = 10.dp))
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Tap the one that's on to let it go again.
+                snapshot.accounts.forEach { a ->
+                    val on = draft.accountId == a.id
+                    Chip(a.name, on, { draft = draft.copy(accountId = if (on) null else a.id) }, icon = LeftoverIcons.forKey(when (a.type) { app.leftover.data.db.AccountType.CASH -> "cash"; app.leftover.data.db.AccountType.CARD -> "card"; else -> "bank" }), role = Role.Checkbox)
                 }
             }
-            Text("Account", style = Type.captionBold, color = c.muted)
-            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Chip("Any", draft.accountId == null, { draft = draft.copy(accountId = null) })
-                snapshot.accounts.forEach { a -> Chip(a.name, draft.accountId == a.id, { draft = draft.copy(accountId = a.id) }) }
-            }
-            Text("Amount", style = Type.captionBold, color = c.muted)
+            Text("Amount", style = Type.body, color = c.muted, modifier = Modifier.padding(top = 10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 app.leftover.ui.components.LabeledField("From", min, "0", { min = it.filter(Char::isDigit).take(7) }, androidx.compose.ui.text.input.KeyboardType.Number, modifier = Modifier.weight(1f), prefix = "₹")
                 app.leftover.ui.components.LabeledField("To", max, "Any", { max = it.filter(Char::isDigit).take(7) }, androidx.compose.ui.text.input.KeyboardType.Number, modifier = Modifier.weight(1f), prefix = "₹")
@@ -381,6 +402,17 @@ private fun FiltersSheet(open: Boolean, snapshot: Snapshot, current: MoreFilters
         pickingDays, "Pick the days", draft.fromDay?.let(java.time.LocalDate::ofEpochDay), draft.toDay?.let(java.time.LocalDate::ofEpochDay), snapshot.today, latest = snapshot.today, confirm = { "Use ${UiFormat.count(it, "day")}" },
         onPicked = { a, b -> draft = draft.copy(period = FilterPeriod.ANY, fromDay = a.toEpochDay(), toDay = b.toEpochDay()) }, onDismiss = { pickingDays = false },
     )
+    WindowSheet(pickingCategories, { pickingCategories = false }, footer = { app.leftover.ui.components.LButton("Done", { pickingCategories = false }) }) {
+        SheetTitle("Categories", { pickingCategories = false })
+        Text("Pick as many as you like.", style = Type.caption, color = c.muted, modifier = Modifier.padding(top = 2.dp, bottom = 16.dp))
+        val columns = if (androidx.compose.ui.platform.LocalConfiguration.current.run { screenWidthDp / fontScale } < 330) 3 else 4
+        // Only the ones that can match: what you spend on, what comes in, or both.
+        val offered = snapshot.categories.filter { (!it.hidden || it.id in draft.categoryIds) && (kind != ActivityGroup.EXPENSES || it.kind == app.leftover.data.db.CategoryKind.EXPENSE) }
+        app.leftover.ui.components.TileGrid(offered, columns) { cat ->
+            val on = cat.id in draft.categoryIds
+            app.leftover.ui.components.PickTile(cat.name, on, { draft = draft.copy(categoryIds = if (on) draft.categoryIds - cat.id else draft.categoryIds + cat.id) }, Modifier.weight(1f), role = Role.Checkbox) { app.leftover.ui.add.PickPicture(app.leftover.domain.CategoryPick(cat), it) }
+        }
+    }
 }
 
 /** Jump to an earlier pay cycle, by the month it starts in, with what you spent in each. */

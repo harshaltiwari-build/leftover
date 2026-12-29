@@ -283,6 +283,12 @@ interface MoreDao {
     @Query("SELECT tagId FROM transaction_tags WHERE transactionId = :transactionId") suspend fun tagIdsOf(transactionId: Long): List<Long>
     @Insert suspend fun insertTxTags(links: List<TransactionTagEntity>)
 
+    @Query("SELECT * FROM entry_changes WHERE transactionId = :transactionId ORDER BY at DESC, id") fun observeChanges(transactionId: Long): Flow<List<EntryChangeEntity>>
+    @Query("SELECT * FROM entry_changes WHERE transactionId = :transactionId") suspend fun changesOf(transactionId: Long): List<EntryChangeEntity>
+    @Query("SELECT * FROM entry_changes") suspend fun allChanges(): List<EntryChangeEntity>
+    @Insert suspend fun insertChanges(changes: List<EntryChangeEntity>)
+    @Query("DELETE FROM entry_changes WHERE transactionId = :transactionId AND at = (SELECT MAX(at) FROM entry_changes WHERE transactionId = :transactionId)") suspend fun dropLastChange(transactionId: Long)
+
     @Query("SELECT * FROM templates ORDER BY id DESC") fun observeTemplates(): Flow<List<TemplateEntity>>
     @Query("SELECT * FROM templates") suspend fun allTemplates(): List<TemplateEntity>
     @Insert suspend fun insertTemplate(template: TemplateEntity): Long

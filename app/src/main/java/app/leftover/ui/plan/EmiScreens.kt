@@ -187,6 +187,7 @@ fun EmiDetailScreen(snapshot: Snapshot, id: Long, onBack: () -> Unit, onMarkPaid
     val due = summary.nextDue
 
     app.leftover.ui.components.InkPage(
+        onBack = onBack,
         pinned = { PinnedNumber(emi.name, summary.remainingToPay, hidden) }, bottom = 40.dp, spacing = 20.dp,
         head = { c ->
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {

@@ -63,7 +63,7 @@ fun SplitScreen(
         val owedBy = book.balances.values.count { it > 0 }
         val owedTo = book.balances.values.count { it < 0 }
     app.leftover.ui.components.InkPage(
-        peek = true,
+        peek = true, end = "That's everyone",
         pinned = { c ->
             if (fresh) Text("People", style = Type.title, color = c.ink, modifier = Modifier.travels(Travels.LABEL))
             else { Text(if (up) "You're owed" else "You owe", style = Type.small, color = c.muted, modifier = Modifier.travels(Travels.LABEL)); Amount(if (up) owed else owing, hidden, Type.h2, Modifier.travels(Travels.NUMBER), color = c.heroNumber) }

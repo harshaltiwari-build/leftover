@@ -84,6 +84,7 @@ fun CashScreen(
     val now = System.currentTimeMillis()
 
     app.leftover.ui.components.InkPage(
+        onBack = onBack,
         pinned = { PinnedNumber(wallet.name, expected, hidden) }, bottom = 40.dp, spacing = 16.dp,
         head = { c ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

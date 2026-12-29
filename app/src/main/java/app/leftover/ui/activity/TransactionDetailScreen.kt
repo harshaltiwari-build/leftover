@@ -1,5 +1,12 @@
 package app.leftover.ui.activity
 
+import app.leftover.ui.theme.rise
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.material3.Icon
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.SizeTransform
 import androidx.compose.ui.text.style.TextOverflow
 import app.leftover.ui.theme.Motion
 import androidx.compose.animation.shrinkVertically
@@ -63,6 +70,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import app.leftover.data.db.CategoryKind
+import app.leftover.data.db.EntryChangeEntity
 import app.leftover.data.db.TransactionEntity
 import app.leftover.data.db.TxType
 import app.leftover.domain.Money
@@ -73,6 +81,7 @@ import app.leftover.ui.components.BackButton
 import app.leftover.ui.components.Card
 import app.leftover.ui.components.Chip
 import app.leftover.ui.components.Divider
+import app.leftover.ui.components.HoldButton
 import app.leftover.ui.components.LButton
 import app.leftover.ui.components.ButtonKind
 import app.leftover.ui.components.Segmented
@@ -100,7 +109,7 @@ fun TransactionDetailScreen(
     snapshot: Snapshot, id: Long, onBack: () -> Unit, onUpdate: (TransactionEntity) -> Unit, onDelete: (Long) -> Unit, onSetTags: (Long, Set<Long>) -> Unit,
     onAttachReceipt: (TransactionEntity, String?) -> Unit, onOpenOther: (Long) -> Unit = {},
     onDivide: (Long, List<app.leftover.domain.CategoryPart>) -> Unit = { _, _ -> }, onJoin: (Long) -> Unit = {},
-    onAgain: (TransactionEntity) -> Unit = {},
+    onAgain: (TransactionEntity) -> Unit = {}, changes: List<EntryChangeEntity> = emptyList(), onEdit: (Long) -> Unit = {},
 ) {
     val c = Leftover.colors
     val ledger = snapshot.ledger
@@ -112,6 +121,7 @@ fun TransactionDetailScreen(
     val tx = live ?: last[0].takeIf { deleted }
     var confirmDelete by remember { mutableStateOf(false) }
     var editing by rememberSaveable(id) { mutableStateOf(false) }
+    var history by rememberSaveable(id) { mutableStateOf(false) }
     val hidden = snapshot.settings.hideBalances
 
     if (tx == null) {
@@ -130,14 +140,24 @@ fun TransactionDetailScreen(
     val settlement = snapshot.shared.settlements.firstOrNull { it.transactionId == tx.id }
     val linkedPerson = settlement?.let { snapshot.shared.person(it.personId)?.name }
 
-    Column(Modifier.fillMaxWidth()) {
+    // One amount in one place: these open on the add page to be corrected. The rest have parts that must stay in step.
+    val plain = (tx.type == TxType.EXPENSE || tx.type == TxType.INCOME || tx.type == TxType.TRANSFER) && splitExpense == null && settlement == null && tx.partOf == null && tx.splitOthers == 0L
+    val delete = { if (!deleted) { deleted = true; onDelete(tx.id); onBack() } }
+
+    AnimatedContent(
+        history, label = "history",
+        transitionSpec = { fadeIn(tween(220, delayMillis = 60)) togetherWith fadeOut(tween(90)) using SizeTransform { _, _ -> tween(Motion.ENTER_MS, easing = Motion.settle) } },
+    ) { past ->
+    if (past) HistoryPage(tx, changes, hidden, onBack = { history = false }, onClose = onBack)
+    else Column(Modifier.fillMaxWidth()) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 10.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(bottom = 6.dp)) {
                     EntryTile(UiFormat.title(tx, ledger), UiFormat.iconKey(tx, ledger), UiFormat.colorKey(tx, ledger), size = 56.dp, note = tx.note)
-                    Text(UiFormat.title(tx, ledger), style = Type.h2, color = c.ink, modifier = Modifier.weight(1f))
+                    Text(UiFormat.title(tx, ledger), style = Type.h1, color = c.ink, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     BackButton(onBack, "Close", close = true)
                 }
+                snapshot.categories.firstOrNull { it.id == tx.categoryId }?.name?.takeIf { it != UiFormat.title(tx, ledger) }?.let { Text(it, style = Type.body, color = c.muted) }
                 Amount(UiFormat.signed(tx), hidden, Type.display48, color = c.ink, signed = tx.type != TxType.TRANSFER)
                 if (tx.source == app.leftover.data.db.TxSource.SCAN) {
                     Text("From a screenshot", style = Type.smallBold, color = c.lavenderInk, modifier = Modifier.clip(Radius.pill).background(c.lavender).padding(horizontal = 10.dp, vertical = 5.dp))
@@ -145,7 +165,6 @@ fun TransactionDetailScreen(
             }
 
             Column(Modifier.fillMaxWidth()) {
-                snapshot.categories.firstOrNull { it.id == tx.categoryId }?.let { DetailRow("Category", it.name); Divider() }
                 DetailRow(
                     when (tx.type) { TxType.INCOME, TxType.REFUND, TxType.REPAYMENT -> "Received in"; TxType.EXPENSE, TxType.SETTLE_OUT -> "Paid from"; else -> "Account" },
                     if (toAccount != null) "${account?.name} → ${toAccount.name}" else account?.name ?: "—",
@@ -156,6 +175,14 @@ fun TransactionDetailScreen(
                     if (tx.note.isNotBlank()) { Divider(); DetailRow("Note", tx.note) }
                     val named = snapshot.tags.filter { it.id in app.leftover.domain.TagTotals.tagsOf(tx.id, snapshot.txTags) }
                     if (named.isNotEmpty()) { Divider(); DetailRow("Trip", named.joinToString(", ") { it.name }) }
+                }
+                Divider()
+                val changed = changes.firstOrNull()
+                DetailRow("History", if (changed == null) "Added ${UiFormat.dayMonth(day(tx.createdAt))}" else "Changed ${UiFormat.dayMonth(day(changed.at))}", onClick = { history = true })
+                if (plain) {
+                    Divider()
+                    val turn = animateFloatAsState(if (editing) 180f else 0f, tween(Motion.ENTER_MS, easing = Motion.settle), label = "more")
+                    DetailRow("More", if (tx.type == TxType.TRANSFER) "Type" else if (tx.type == TxType.INCOME) "Trip, receipt" else "Trip, receipt, divide", onClick = { editing = !editing }, down = { turn.value })
                 }
             }
 
@@ -173,7 +200,7 @@ fun TransactionDetailScreen(
                         Text(explain(tx.type), style = Type.caption, color = c.muted)
                     }
 
-                    if ((tx.type == TxType.EXPENSE || tx.type == TxType.REFUND || tx.type == TxType.INCOME) && splitExpense == null) {
+                    if ((tx.type == TxType.EXPENSE || tx.type == TxType.REFUND || tx.type == TxType.INCOME) && splitExpense == null && !plain) {
                         Card(padding = PaddingValues(16.dp)) {
                             Text("Category", style = Type.bodyExtra, color = c.ink)
                             Spacer(Modifier.height(10.dp))
@@ -183,8 +210,8 @@ fun TransactionDetailScreen(
                         }
                     }
 
-                    Card(padding = PaddingValues(horizontal = 16.dp, vertical = 2.dp)) {
-                        Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (!plain || tx.type == TxType.EXPENSE) Card(padding = PaddingValues(horizontal = 16.dp, vertical = 2.dp)) {
+                        if (!plain) Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text("Note", style = Type.caption, color = c.muted, modifier = Modifier.width(90.dp))
                             Box(Modifier.weight(1f)) {
                                 if (note.isEmpty()) Text("Add a note", style = Type.bodyStrong, color = c.subtle)
@@ -194,7 +221,7 @@ fun TransactionDetailScreen(
                             }
                         }
                         if (tx.type == TxType.EXPENSE) {
-                            Divider()
+                            if (!plain) Divider()
                             ToggleRow("Leave out of budgets", null, tx.excludeFromBudgets, { onUpdate(tx.copy(excludeFromBudgets = it)) })
                         }
                     }
@@ -321,23 +348,84 @@ fun TransactionDetailScreen(
                     Spacer(Modifier.height(12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         LButton("Keep", { confirmDelete = false }, modifier = Modifier.weight(1f), kind = ButtonKind.Outline, height = 52.dp)
-                        LButton("Delete", { deleted = true; onDelete(tx.id); onBack() }, modifier = Modifier.weight(1f), height = 52.dp)
+                        LButton("Delete", { delete() }, modifier = Modifier.weight(1f), height = 52.dp)
                     }
-                } else Row(Modifier.padding(horizontal = 20.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Box(
-                        Modifier.weight(1f).height(52.dp).clip(Radius.pill).background(c.ink.copy(alpha = 0.07f)).clickable(role = Role.Button) { confirmDelete = true },
-                        contentAlignment = Alignment.Center,
-                    ) { Text("Delete", style = Type.bodyStrong, color = c.emberText) }
-                    // The same spend or income once more, dated now. Split bills and divided entries have more to them than a copy.
-                    val plain = (tx.type == TxType.EXPENSE || tx.type == TxType.INCOME) && splitExpense == null && settlement == null && tx.partOf == null && tx.splitOthers == 0L
-                    if (plain) LButton("Again", { onAgain(tx) }, modifier = Modifier.weight(1f), kind = ButtonKind.Outline, height = 52.dp)
-                    LButton(if (editing) "Done" else "Edit", {
-                        // Done keeps a note that was typed but not saved yet.
-                        if (editing && note != tx.note) onUpdate(tx.copy(note = note.trim()))
-                        editing = !editing
-                    }, modifier = Modifier.weight(1.3f), height = 52.dp)
+                } else Column(Modifier.padding(horizontal = 20.dp).padding(top = 14.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        // The same spend or income once more, dated now. Split bills and divided entries have more to them than a copy.
+                        if (plain && tx.type != TxType.TRANSFER) Row(
+                            Modifier.weight(1f).height(52.dp).clip(Radius.pill).background(c.ink.copy(alpha = 0.07f)).clickable(role = Role.Button) { onAgain(tx) },
+                            horizontalArrangement = Arrangement.spacedBy(9.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(app.leftover.ui.theme.LeftoverIcons.Repeat, null, tint = c.ink, modifier = Modifier.size(18.dp))
+                            Text("Again", style = Type.bodyStrong, color = c.ink)
+                        }
+                        LButton(if (editing && !plain) "Done" else "Edit", {
+                            if (plain) onEdit(tx.id)
+                            else {
+                                // Done keeps a note that was typed but not saved yet.
+                                if (editing && note != tx.note) onUpdate(tx.copy(note = note.trim()))
+                                editing = !editing
+                            }
+                        }, modifier = Modifier.weight(1f), height = 52.dp)
+                    }
+                    HoldButton("Hold to delete", onHeld = delete, onAsk = { confirmDelete = true })
+                    if (splitExpense != null || settlement != null) Text("The split or payment it belongs to goes too.", style = Type.small, color = c.muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 }
             }
+        }
+    }
+    }
+}
+
+private fun day(at: Long) = java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+
+/** Everything that has happened to an entry, newest first, down to how it got here. */
+@Composable
+private fun HistoryPage(tx: TransactionEntity, changes: List<EntryChangeEntity>, hidden: Boolean, onBack: () -> Unit, onClose: () -> Unit) {
+    val c = Leftover.colors
+    androidx.activity.compose.BackHandler(onBack = onBack)
+    Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp).padding(top = 10.dp, bottom = 22.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            BackButton(onBack)
+            Text("Entry history", style = Type.h2, color = c.ink, modifier = Modifier.weight(1f))
+            BackButton(onClose, "Close", close = true)
+        }
+        Spacer(Modifier.height(18.dp))
+        val steps = changes.groupBy { it.at }.entries.sortedByDescending { it.key }
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            steps.forEachIndexed { i, (at, parts) ->
+                Step(moment(at), i, last = false) {
+                    parts.forEach { p ->
+                        val secret = hidden && p.what == app.leftover.domain.EntryHistory.AMOUNT
+                        Text(p.what, style = Type.small, color = c.muted)
+                        Text(if (secret) "Changed" else "${p.was} → ${p.now}", style = Type.bodyStrong, color = c.ink)
+                    }
+                }
+            }
+            Step(moment(tx.createdAt), steps.size, last = true) {
+                Text("Added ${app.leftover.domain.EntryHistory.origin(tx.source)}", style = Type.bodyStrong, color = c.ink)
+                if (steps.isEmpty()) Text("Nothing has changed since.", style = Type.caption, color = c.muted)
+            }
+        }
+    }
+}
+
+private fun moment(at: Long) = "${UiFormat.dayMonthYear(day(at))}, ${UiFormat.clock(at)}"
+
+/** One dot on the line, with what happened then beside it. Each comes up just after the one above. */
+@Composable
+private fun Step(at: String, index: Int, last: Boolean, what: @Composable () -> Unit) {
+    val c = Leftover.colors
+    Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min).rise(index), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Box(Modifier.width(14.dp).fillMaxHeight().drawBehind {
+            val x = size.width / 2; val y = 9.dp.toPx()
+            if (!last) drawLine(c.border, androidx.compose.ui.geometry.Offset(x, y + 9.dp.toPx()), androidx.compose.ui.geometry.Offset(x, size.height + 1.dp.toPx()), 2.dp.toPx())
+            drawCircle(if (index == 0) c.limeDeep else c.border, 5.dp.toPx(), androidx.compose.ui.geometry.Offset(x, y))
+        })
+        Column(Modifier.weight(1f).padding(bottom = if (last) 0.dp else 18.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(at, style = Type.caption, color = c.muted)
+            what()
         }
     }
 }
@@ -410,11 +498,20 @@ private fun ReceiptCard(tx: TransactionEntity, onAttach: (String?) -> Unit) {
 }
 
 @Composable
-private fun DetailRow(label: String, value: String) {
+private fun DetailRow(label: String, value: String, onClick: (() -> Unit)? = null, down: (() -> Float)? = null) {
     val c = Leftover.colors
-    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, style = Type.caption, color = c.muted, modifier = Modifier.weight(1f))
-        Text(value, style = Type.bodyStrong, color = c.ink, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End, modifier = Modifier.weight(2f, fill = false))
+    Row(
+        Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clip(Radius.sm).clickable(role = Role.Button, onClick = onClick) else Modifier).heightIn(min = 52.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = Type.body, color = c.muted, modifier = Modifier.weight(1f))
+        Row(Modifier.weight(2.2f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(value, style = Type.bodyStrong, color = c.ink, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            if (onClick != null) Icon(
+                if (down != null) app.leftover.ui.theme.LeftoverIcons.ChevronDown else app.leftover.ui.theme.LeftoverIcons.Chevron, null, tint = c.muted,
+                modifier = Modifier.size(16.dp).graphicsLayer { rotationZ = down?.invoke() ?: 0f },
+            )
+        }
     }
 }
 

@@ -17,6 +17,7 @@ import app.leftover.data.db.GoalEntity
 import app.leftover.data.db.GroupEntity
 import app.leftover.data.db.ImportEntity
 import app.leftover.data.db.GroupKind
+import app.leftover.data.db.EntryChangeEntity
 import app.leftover.data.db.GroupMemberEntity
 import app.leftover.data.db.PersonEntity
 import app.leftover.data.db.SettleDirection
@@ -64,11 +65,17 @@ class BackupTest {
         perks = listOf(CardPerkEntity(2, 99_900, 20_000_000, 19_000, 1200, 20_000, cashbackBps = 150)),
         challenges = listOf(ChallengeEntity(1, "No eating out", 1, 20_000, 20_007)),
         recurring = listOf(RecurringSplitEntity(1, "Rent", 3_000_000, 0, "1,2", true, 1, 1, 1, 1, 20_000, false)),
+        changes = listOf(EntryChangeEntity(1, 1, 5_500, "Amount", "₹150", "₹180"), EntryChangeEntity(2, 1, 5_500, "Note", "None", "with \"quotes\"")),
     )
 
     @Test fun everythingSurvivesAWriteAndRead() {
         val back = BackupCodec.decode(BackupCodec.encode(sample, 123))
         assertEquals(sample.copy(exportedAt = 123), back)
+    }
+
+    @Test fun aBackupFromBeforeHistoryStillOpens() {
+        val old = org.json.JSONObject(BackupCodec.encode(sample, 123)).apply { remove("changes") }.toString()
+        assertEquals(sample.copy(exportedAt = 123, changes = emptyList()), BackupCodec.decode(old))
     }
 
     @Test fun missingOptionalFieldsStayNull() {

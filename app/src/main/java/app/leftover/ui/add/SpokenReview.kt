@@ -163,14 +163,13 @@ fun HeardSoFar(entries: List<SpokenDraft>, snapshot: Snapshot) {
 @Composable
 fun SpokenReview(
     snapshot: Snapshot, heard: String, drafts: List<SpokenDraft>, onChange: (List<SpokenDraft>) -> Unit, onSave: (List<TransactionEntity>, Toast) -> Unit, modifier: Modifier = Modifier,
-    listening: Boolean = false, hearing: String = "", note: String? = null, onSpeak: () -> Unit = {}, onStop: () -> Unit = {}, above: @Composable () -> Unit = {},
+    listening: Boolean = false, hearing: String = "", note: String? = null, onSpeak: () -> Unit = {}, onStop: () -> Unit = {}, onDiscard: () -> Unit = {}, above: @Composable () -> Unit = {},
 ) {
     val c = Leftover.colors
     val accounts = snapshot.accounts.filter { it.type.canSpend && !it.archived }
     val usual = accounts.firstOrNull()
     fun accountOf(draft: SpokenDraft) = accounts.firstOrNull { it.id == draft.accountId } ?: usual
-    // A single entry that's missing something opens by itself, so the gap is right there to fill.
-    var open by rememberSaveable(drafts.size) { mutableStateOf(if (drafts.size == 1 && !drafts[0].ready) 0 else null) }
+    var open by rememberSaveable(drafts.size) { mutableStateOf<Int?>(null) }
     val kept = drafts.filter { it.keep }
     val spent = kept.filter { !it.income }.sumOf { it.amount }
     val income = kept.filter { it.income }.sumOf { it.amount }
@@ -192,13 +191,16 @@ fun SpokenReview(
             note?.let {
                 Text(it, style = Type.captionBold, color = c.lavenderInk, modifier = Modifier.fillMaxWidth().clip(Radius.md).background(c.lavender).padding(horizontal = 14.dp, vertical = 12.dp).semantics { liveRegion = LiveRegionMode.Polite })
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
-                Column {
-                    Text(if (drafts.size == 1) "Found 1 entry" else "Found ${drafts.size} entries", style = Type.caption, color = c.muted)
-                    Text((if (spent == 0L && income > 0) "+" else "") + Money.format(if (spent > 0) spent else income), style = Type.h1, color = c.ink)
-                    if (spent > 0 && income > 0) Text("and ${Money.format(income)} came in", style = Type.caption, color = c.muted)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(if (drafts.size == 1) "Found 1 entry" else "Found ${drafts.size} entries", style = Type.h2, color = c.ink)
+                    // One entry says its price in its own row.
+                    if (drafts.size > 1 && spent + income > 0) Text(listOfNotNull("${Money.format(spent)} spent".takeIf { spent > 0 }, "${Money.format(income)} came in".takeIf { income > 0 }).joinToString(" · "), style = Type.caption, color = c.muted)
                 }
-                Text(if (toFix == 0) "All set" else "$toFix to check", style = Type.smallBold, color = if (toFix == 0) c.positive else c.emberText)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (toFix > 0) DashedRing(16.dp) else Icon(LeftoverIcons.Check, null, tint = c.positive, modifier = Modifier.size(16.dp))
+                    Text(if (toFix == 0) "All set" else "$toFix to check", style = Type.caption, color = if (toFix == 0) c.positive else c.muted)
+                }
             }
             Column {
                 drafts.forEachIndexed { index, draft ->
@@ -211,14 +213,25 @@ fun SpokenReview(
                             Modifier.weight(1f).heightIn(min = 68.dp).clip(Radius.sm).clickable(role = Role.Button, onClickLabel = if (open == index) "Close" else "Change") { open = if (open == index) null else index }.alpha(if (draft.keep) 1f else 0.45f),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            EntryTile(draft.title, category?.icon ?: "other", category?.color ?: "grey")
+                            Box(Modifier.size(48.dp).then(if (draft.ready && !draft.guessed) Modifier else Modifier.dashed(c.muted, 15.dp)), contentAlignment = Alignment.Center) { EntryTile(draft.title, category?.icon ?: "other", category?.color ?: "grey") }
                             Column(Modifier.weight(1f).padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(name, style = Type.bodyStrong, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(listOfNotNull(dayText(draft.daysAgo), accountOf(draft)?.name).joinToString(" · "), style = Type.small, color = c.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 CategoryTag(category?.name, draft.guessed)
                             }
-                            Text(if (draft.amount > 0) (if (draft.income) "+" else "") + Money.format(draft.amount) else "₹ ?", style = Type.bodyExtra, color = if (draft.amount <= 0) c.emberText else if (draft.income) c.positive else c.ink)
-                            Icon(LeftoverIcons.ChevronDown, null, tint = c.subtle, modifier = Modifier.size(16.dp))
+                            Text(if (draft.amount > 0) (if (draft.income) "+" else "") + Money.format(draft.amount) else "₹ ?", style = Type.bodyExtra, color = if (draft.amount <= 0) c.muted else if (draft.income) c.positive else c.ink)
+                            if (draft.amount <= 0) DashedRing(20.dp) else Icon(LeftoverIcons.ChevronDown, null, tint = c.subtle, modifier = Modifier.size(16.dp))
+                        }
+                    }
+                    // Says what's missing, with the two things to do about it.
+                    if (open != index && draft.keep && draft.amount <= 0) Column(Modifier.fillMaxWidth().padding(start = 60.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Icon(LeftoverIcons.Info, null, tint = c.emberText, modifier = Modifier.size(16.dp))
+                            Text("No amount heard", style = Type.caption, color = c.emberText)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            LButton("Discard", { if (drafts.size == 1) onDiscard() else onChange(drafts.filterIndexed { i, _ -> i != index }) }, Modifier.weight(1f), kind = app.leftover.ui.components.ButtonKind.Outline, height = 46.dp)
+                            LButton("Add amount", { open = index }, Modifier.weight(1.4f), height = 46.dp)
                         }
                     }
                     if (open == index) Column(Modifier.fillMaxWidth().padding(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -273,14 +286,15 @@ fun SpokenReview(
             }
             return@Column
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Divider()
+        Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier.size(56.dp).clip(CircleShape).background(c.track).clickable(role = Role.Button, onClick = onSpeak).semantics { contentDescription = "Fix it by voice" }, contentAlignment = Alignment.Center,
             ) { Icon(LeftoverIcons.Mic, null, tint = c.ink, modifier = Modifier.size(22.dp)) }
             val only = drafts.singleOrNull()
             LButton(
                 text = when {
-                    only != null && only.amount <= 0 -> "Add an amount"
+                    kept.isNotEmpty() && kept.none { it.ready } && kept.all { it.amount <= 0 } -> "Nothing ready to save yet"
                     only != null && only.categoryId == null -> "Pick a category"
                     only != null -> if (only.income) "Save income ${Money.format(only.amount)}" else "Save ${Money.format(only.amount)}"
                     kept.isEmpty() -> "Nothing ticked"
@@ -308,10 +322,18 @@ fun SpokenReview(
     }
 }
 
+/** A ring of dashes: something here still needs you. */
+@Composable
+private fun DashedRing(size: androidx.compose.ui.unit.Dp) = Box(Modifier.size(size).dashed(Leftover.colors.muted, size / 2))
+
+private fun Modifier.dashed(color: Color, corner: androidx.compose.ui.unit.Dp) = drawBehind {
+    drawRoundRect(color, style = Stroke(1.4.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))), cornerRadius = CornerRadius(corner.toPx()))
+}
+
 /** What was heard, with every number in [accent] and underlined. */
 internal fun pricesIn(heard: String, accent: Color) = androidx.compose.ui.text.buildAnnotatedString {
     append(heard)
-    Regex("₹?\\d[\\d,]*(\\.\\d+)?").findAll(heard).forEach { addStyle(androidx.compose.ui.text.SpanStyle(color = accent, textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline), it.range.first, it.range.last + 1) }
+    Regex("₹?\\d+(,\\d+)*(\\.\\d+)?").findAll(heard).forEach { addStyle(androidx.compose.ui.text.SpanStyle(color = accent, textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline), it.range.first, it.range.last + 1) }
 }
 
 /** The category Leftover picked. A question mark and a dashed edge mean it's a guess worth a look. */

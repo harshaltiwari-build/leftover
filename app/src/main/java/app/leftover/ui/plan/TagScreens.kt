@@ -76,6 +76,7 @@ fun TagsScreen(snapshot: Snapshot, onBack: () -> Unit, onOpen: (Long) -> Unit, o
     val taken = snapshot.tags.any { it.name.equals(name.trim(), true) }
 
     app.leftover.ui.components.InkPage(
+        onBack = onBack,
         pinned = { c -> Text("Trips", style = Type.title, color = c.ink, modifier = Modifier.travels(Travels.LABEL)) }, bottom = 40.dp, spacing = 16.dp,
         head = { c ->
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
@@ -174,6 +175,7 @@ fun TagDetailScreen(snapshot: Snapshot, id: Long, onBack: () -> Unit, onUpdate: 
     val newBudget = budget.toLongOrNull()?.takeIf { it > 0 }?.let(::rupees)
 
     app.leftover.ui.components.InkPage(
+        onBack = onBack,
         pinned = { PinnedNumber(tag.name, spent, hidden) }, bottom = 40.dp, spacing = 20.dp,
         head = { c ->
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {

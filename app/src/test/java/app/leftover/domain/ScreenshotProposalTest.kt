@@ -69,7 +69,7 @@ class ScreenshotProposalTest {
     @Test fun `missing pieces are filled in and flagged, not guessed silently`() {
         val p = propose(shot(merchant = "  ", date = null, time = null))!!
         assertEquals("", p.tx.merchant)
-        assertEquals(today.atTime(12, 0).atZone(zone).toInstant().toEpochMilli() / 86_400_000, p.tx.occurredAt / 86_400_000)
+        assertEquals(today, java.time.Instant.ofEpochMilli(p.tx.occurredAt).atZone(zone).toLocalDate())
         assertTrue(ScreenshotProposal.Warning.NO_PAYEE in p.warnings)
         assertTrue(ScreenshotProposal.Warning.DATE_ASSUMED in p.warnings)
     }

@@ -1,5 +1,8 @@
 package app.leftover.e2e
 
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.*
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.flow.first
@@ -24,8 +27,11 @@ class RecurringCatalogJourneyTest : JourneyBase() {
         compose.onNode(hasSetTextAction() and hasContentDescription("Netflix, rent, gym…")).performTextInput("milk")
         compose.waitUntilDoesNotExist(hasText("Spotify"), 5_000)
         navigate { compose.onNodeWithText("Milk").performClick() }
-        waitForText("Add a bill")
-        compose.onNode(hasSetTextAction() and hasContentDescription("Amount")).performTextInput("1800")
+        waitForText("Every month on ")
+        listOf("1", "8", "0", "0").forEach { compose.onNodeWithContentDescription(it).performClick() }
+        compose.onNode(hasContentDescription("Due on ", substring = true)).performClick()
+        waitForText("Short months use their last day.")
+        compose.onNodeWithContentDescription("5th").performClick()
         navigate { compose.onNodeWithText("Add Milk").performClick() }
         waitForText("Milk")
         val bill = runBlocking { app.repository.snapshot.first { it.bills.isNotEmpty() }.bills.single() }
