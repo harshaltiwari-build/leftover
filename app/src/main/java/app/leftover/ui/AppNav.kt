@@ -361,7 +361,7 @@ fun AppNav(viewModel: AppViewModel) {
                         onOpenBreakdown = { nav.navigate(Routes.LEFT) }, onToggleRollover = { viewModel.updateCategory(it.copy(rollover = !it.rollover)) },
                         onOpenSplit = { nav.switchTab(Routes.SPLIT) },
                         onSetBudget = viewModel::setSpendingBudget, onSetView = viewModel::setBudgetView,
-                        onOpenGoal = { nav.navigate(Routes.goal(it)) }, onOpenBill = { nav.navigate(Routes.bill(it)) },
+                        onOpenGoal = { nav.navigate(Routes.goal(it)) }, onOpenBill = { nav.navigate(Routes.bill(it)) }, onOpenEmi = { nav.navigate(Routes.emi(it)) },
                     )
                 }
                 composable(Routes.EDIT_LIMITS) { EditLimitsScreen(data, onClose = { nav.popBackStack() }, onSave = viewModel::updateCategories) }

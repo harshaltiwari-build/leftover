@@ -23,6 +23,13 @@ class EmiScheduleTest {
         assertEquals(LocalDate.of(2027, 5, 27), s.lastDue)
     }
 
+    @Test fun everyTotalCountsOnlyPlansStillRunning() {
+        val plans = listOf(emi, emi.copy(id = 2, dueDay = 10), emi.copy(id = 3, paidMonths = 12), emi.copy(id = 4, archived = true))
+        assertEquals(rupees(4000), EmiSchedule.monthly(plans))
+        assertEquals(listOf(1L to LocalDate.of(2026, 10, 27)), EmiSchedule.dueBy(plans, today, LocalDate.of(2026, 11, 5)).map { it.first.id to it.second })
+        assertEquals(listOf(1L, 2L), EmiSchedule.dueBy(plans, today, LocalDate.of(2026, 11, 10)).map { it.first.id })
+    }
+
     @Test fun aFinishedPlanHasNothingDue() {
         val s = EmiSchedule.summary(emi.copy(paidMonths = 12), today)
         assertEquals(0, s.remainingMonths)

@@ -40,6 +40,8 @@ class CycleChartsTest {
         val bills = listOf(bill(1, 8, paid = LocalDate.of(2026, 10, 8)), bill(2, 10, paid = LocalDate.of(2026, 9, 10)), bill(3, 15))
         assertEquals(1 to 3, BillCalendar.paidOf(bills, emptyList(), cycle, today))
         assertEquals(0 to 0, BillCalendar.paidOf(emptyList(), emptyList(), cycle, today))
+        // Added after its day went by: neither paid nor owed this cycle.
+        assertEquals(1 to 3, BillCalendar.paidOf(bills + bill(4, 9), emptyList(), cycle, today))
     }
 
     @Test fun aFinishedEmiLeavesTheCalendar() {

@@ -1,5 +1,6 @@
 package app.leftover.ui.settings
 
+import app.leftover.domain.EmiSchedule
 import app.leftover.ui.UiFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -114,7 +115,7 @@ fun ProfileScreen(snapshot: Snapshot, actions: ProfileActions) {
     val stats = remember(snapshot.ledger, snapshot.goals) { statsOf(snapshot) }
     val name = s.name.ifBlank { "You" }
     val backedUp = if (s.lastBackupAt == 0L) null else Duration.between(Instant.ofEpochMilli(s.lastBackupAt), Instant.now()).toDays()
-    val bills = snapshot.bills.filter { !it.archived }.sumOf { it.amount } + snapshot.emis.filter { !it.archived && it.remainingMonths > 0 }.sumOf { it.monthlyAmount }
+    val bills = snapshot.bills.filter { !it.archived }.sumOf { it.amount } + EmiSchedule.monthly(snapshot.emis)
     val budget = s.spendingBudget.takeIf { it > 0 } ?: snapshot.categories.sumOf { it.budgetLimit ?: 0L }
     val saving = snapshot.goals.filter { !it.archived }.sumOf { it.perCycle }
 

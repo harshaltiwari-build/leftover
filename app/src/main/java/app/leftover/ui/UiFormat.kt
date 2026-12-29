@@ -31,6 +31,9 @@ object UiFormat {
         else -> date.format(dayMonth)
     }
 
+    /** "In 3 days · 10 Jan", or only "10 Jan" when it's further off. */
+    fun dayAndDate(date: LocalDate, today: LocalDate): String = listOf(shortDay(date, today), dayMonth(date)).distinct().joinToString(" · ")
+
     fun pastDay(date: LocalDate, today: LocalDate): String = when (ChronoUnit.DAYS.between(date, today)) {
         0L -> "Today"
         1L -> "Yesterday"

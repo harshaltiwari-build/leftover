@@ -1,5 +1,6 @@
 package app.leftover.ui.plan
 
+import app.leftover.domain.EmiSchedule
 import app.leftover.ui.components.Travels
 import app.leftover.ui.components.travels
 import app.leftover.ui.components.travelsAsTitle
@@ -195,7 +196,7 @@ private fun BudgetHeadline(budget: MonthlyBudget, daysLeft: Int, hidden: Boolean
 private fun SpokenFor(snapshot: Snapshot, hidden: Boolean, onOpen: () -> Unit) {
     val c = Leftover.colors
     val bills = snapshot.bills.filter { !it.archived }.sumOf { it.amount }
-    val emis = snapshot.emis.filter { !it.archived && it.remainingMonths > 0 }.sumOf { it.monthlyAmount }
+    val emis = EmiSchedule.monthly(snapshot.emis)
     val goals = snapshot.goals.filter { !it.archived }.sumOf { it.perCycle }
     val committed = bills + emis + goals
     if (committed <= 0) return
@@ -225,7 +226,7 @@ private fun SpokenFor(snapshot: Snapshot, hidden: Boolean, onOpen: () -> Unit) {
 }
 
 @Composable
-fun BudgetsScreen(snapshot: Snapshot, onSelectTab: (String) -> Unit, onEditLimits: () -> Unit, onCategories: () -> Unit, onOpenMandates: () -> Unit, onOpenBreakdown: () -> Unit, onToggleRollover: (CategoryEntity) -> Unit, onOpenSplit: () -> Unit = {}, onSetBudget: (Long) -> Unit = {}, onSetView: (app.leftover.domain.BudgetView) -> Unit = {}, onOpenBill: (Long) -> Unit, onOpenGoal: (Long) -> Unit = {}) {
+fun BudgetsScreen(snapshot: Snapshot, onSelectTab: (String) -> Unit, onOpenEmi: (Long) -> Unit, onEditLimits: () -> Unit, onCategories: () -> Unit, onOpenMandates: () -> Unit, onOpenBreakdown: () -> Unit, onToggleRollover: (CategoryEntity) -> Unit, onOpenSplit: () -> Unit = {}, onSetBudget: (Long) -> Unit = {}, onSetView: (app.leftover.domain.BudgetView) -> Unit = {}, onOpenBill: (Long) -> Unit, onOpenGoal: (Long) -> Unit = {}) {
     val c = Leftover.colors
     val ledger = snapshot.ledger
     val hidden = snapshot.settings.hideBalances
@@ -252,20 +253,26 @@ fun BudgetsScreen(snapshot: Snapshot, onSelectTab: (String) -> Unit, onEditLimit
 
         // What's coming first, then what each category has left.
         PlanSection("Bills and EMIs", "All bills", { onSelectTab(Routes.BILLS) }) {
-            val upcoming = snapshot.bills.filter { !it.archived }.map { it to ledger.billNextDue(it) }.sortedBy { it.second }.take(3)
+            val upcoming = (
+                snapshot.bills.filter { !it.archived }.map { DueLine(it.name, it.icon, null, it.amount, ledger.billNextDue(it), "Change this bill") { onOpenBill(it.id) } } +
+                    EmiSchedule.running(snapshot.emis).mapNotNull { e ->
+                        EmiSchedule.summary(e, snapshot.today).nextDue?.let { DueLine(e.name, "bank", "EMI, ${e.paidMonths} of ${e.totalMonths} paid", e.monthlyAmount, it, "Open this EMI") { onOpenEmi(e.id) } }
+                    }
+                ).sortedBy { it.due }.take(3)
             if (upcoming.isEmpty()) Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy((-14).dp)) { listOf("Netflix", "Spotify", "Airtel").forEach { app.leftover.ui.components.BrandTile(app.leftover.domain.Brands.find(it)!!, Modifier.border(2.dp, c.surface, RoundedCornerShape(11.dp)), 40.dp) } }
                 Text("No bills yet. Add rent, Wi-Fi or a phone plan so they're set aside each cycle.", style = Type.caption, color = c.muted, modifier = Modifier.weight(1f))
             }
-            upcoming.forEachIndexed { i, (bill, due) ->
+            upcoming.forEachIndexed { i, line ->
+                val due = line.due
                 if (i > 0) Divider()
-                Row(Modifier.fillMaxWidth().clickable(onClickLabel = "Change this bill", role = Role.Button) { onOpenBill(bill.id) }.heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    BillPicture(bill.name, bill.icon, 36.dp)
+                Row(Modifier.fillMaxWidth().clickable(onClickLabel = line.action, role = Role.Button, onClick = line.open).heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    BillPicture(line.name, line.icon, 36.dp)
                     Column(Modifier.weight(1f)) {
-                        Text(bill.name, style = Type.bodyStrong, color = c.ink)
-                        Text(app.leftover.domain.TodayNeeds.whenDue(due, snapshot.today).let { if (it.startsWith("In ")) "${UiRange.format(due)} · ${it.lowercase()}" else it }, style = Type.small, color = if (due <= snapshot.today.plusDays(1)) c.emberText else c.muted)
+                        Text(line.name, style = Type.bodyStrong, color = c.ink)
+                        Text(app.leftover.domain.TodayNeeds.whenDue(due, snapshot.today).let { if (it.startsWith("In ")) "${UiRange.format(due)} · ${it.lowercase()}" else it }.let { if (line.kind != null) "$it · ${line.kind}" else it }, style = Type.small, color = if (due <= snapshot.today.plusDays(1)) c.emberText else c.muted)
                     }
-                    Text(Money.display(bill.amount, hidden), style = Type.bodyExtra, color = c.ink)
+                    Text(Money.display(line.amount, hidden), style = Type.bodyExtra, color = c.ink)
                 }
             }
             // Found in bank texts, so there's nothing to show until those are read.
@@ -378,7 +385,7 @@ fun EditLimitsScreen(snapshot: Snapshot, onClose: () -> Unit, onSave: (List<Cate
     val total = limits.values.sum()
     val smoothed = if (snapshot.settings.irregularIncome) ledger.incomePlan else null
     val income = smoothed?.floor ?: if (snapshot.settings.usualIncome > 0) snapshot.settings.usualIncome else ledger.income()
-    val fixed = snapshot.bills.sumOf { it.amount } + snapshot.goals.sumOf { it.perCycle }
+    val fixed = snapshot.bills.sumOf { it.amount } + EmiSchedule.monthly(snapshot.emis) + snapshot.goals.sumOf { it.perCycle }
     val room = income - fixed
     val over = total > room && income > 0
 
@@ -439,6 +446,9 @@ private fun Stepper(symbol: String, description: String, onClick: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) { Text(symbol, style = Type.title, color = c.ink) }
 }
+
+/** A bill or EMI as Plan lists it. */
+private class DueLine(val name: String, val icon: String, val kind: String?, val amount: Long, val due: java.time.LocalDate, val action: String, val open: () -> Unit)
 
 /** A titled part of the Plan page with a link to the full list. */
 @Composable
