@@ -45,9 +45,9 @@ private const val AWAKE = 0.4f
 private const val STAYS_AT = 0.8f
 private const val STAYS_MS = 900L
 
-/** Up with a small bounce, and down slowly. */
-private val UP = spring<Float>(dampingRatio = 0.62f, stiffness = 180f)
-private val DOWN = spring<Float>(dampingRatio = 1f, stiffness = 110f)
+/** Up with a small bounce, and down slowly. Each ends within a pixel, or the wait would be longer than it says. */
+private val UP = spring(dampingRatio = 0.62f, stiffness = 180f, visibilityThreshold = 1f)
+private val DOWN = spring(dampingRatio = 1f, stiffness = 110f, visibilityThreshold = 1f)
 
 /** How far a page has been pulled down past its top. It follows the finger at first, gets heavier the further it goes, and sinks back when let go. */
 class Peek(private val deepest: Float, private val scope: CoroutineScope, private val onBuzz: (Buzz) -> Unit = {}) : NestedScrollConnection {
