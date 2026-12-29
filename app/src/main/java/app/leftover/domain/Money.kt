@@ -33,6 +33,13 @@ object Money {
     /** The formatted amount, or the hidden placeholder when "Hide balances" is on. */
     fun display(amount: Paise, hidden: Boolean, signed: Boolean = false): String = if (hidden) HIDDEN else format(amount, signed = signed)
 
+    /** A short form for small places: ₹950, ₹4.5K, ₹1.2L, ₹3Cr. Cut, not rounded up, so it never says more than was spent. */
+    fun compact(amount: Paise): String {
+        val r = kotlin.math.abs(amount) / 100
+        fun cut(unit: Long, name: String): String { val tenths = r * 10 / unit; return "${tenths / 10}" + (if (tenths % 10 == 0L || tenths >= 1000) "" else ".${tenths % 10}") + name }
+        return (if (amount < 0) "−₹" else "₹") + when { r >= 10_000_000 -> cut(10_000_000, "Cr"); r >= 100_000 -> cut(100_000, "L"); r >= 1_000 -> cut(1_000, "K"); else -> "$r" }
+    }
+
     fun groupIndian(value: Long): String {
         val digits = value.toString()
         if (digits.length <= 3) return digits

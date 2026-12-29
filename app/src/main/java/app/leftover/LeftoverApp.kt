@@ -27,20 +27,17 @@ open class LeftoverApp : Application() {
     val repository by lazy { LeftoverRepository(database, settings) }
     val ingestor by lazy { SmsIngestor(repository, SmsNotifier(this)) }
 
-    /** Where updates are looked for. Replaceable so tests never touch the network. */
-    var updateSource: app.leftover.data.UpdateSource = app.leftover.data.HttpUpdateSource()
-
-    /** Checks a downloaded update is Leftover, newer and signed by the same key. Returns a problem, or null when fine. */
-    var updateVerify: (java.io.File, app.leftover.domain.ReleaseInfo) -> String? = { file, info -> app.leftover.data.UpdateVerifier.check(this, file, info) }
-
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     @OptIn(FlowPreview::class)
     override fun onCreate() {
         super.onCreate()
+        // With this on, Compose crashes if the app closes while a finger is still dragging a page that folds or stretches (see HeldPageJourneyTest).
+        @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+        androidx.compose.ui.ComposeUiFlags.isClearNestedScrollCoroutineScopeFixEnabled = false
         // Reminders run on a daily schedule while any of them is switched on.
         appScope.launch {
-            settings.settings.map { ReminderPrefs(it.billReminders, it.paydayReminder, it.budgetAlerts, it.weeklyCheckIn, it.backupReminder) }.distinctUntilChanged()
+            settings.settings.map { ReminderPrefs(it.billReminders, it.paydayReminder, it.budgetAlerts, it.backupReminder) }.distinctUntilChanged()
                 .collect { ReminderScheduler.sync(this@LeftoverApp, it) }
         }
         appScope.launch {
@@ -49,7 +46,7 @@ open class LeftoverApp : Application() {
         Shortcuts.publish(this)
         // Keep the home-screen widgets in step with the data: redraw whenever what they show changes.
         appScope.launch {
-            repository.snapshot.map { WidgetModel.from(it) }.distinctUntilChanged().debounce(400).collect { Widgets.refreshAll(this@LeftoverApp) }
+            repository.snapshot.map { WidgetModel.from(it) to app.leftover.widget.BillsWidgetModel.from(it) }.distinctUntilChanged().debounce(400).collect { Widgets.refreshAll(this@LeftoverApp) }
         }
     }
 }

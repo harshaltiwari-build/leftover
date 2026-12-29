@@ -1,26 +1,24 @@
 package app.leftover.ui.insights
 
+import app.leftover.ui.theme.rememberGrowOnSight
+import app.leftover.ui.theme.Motion
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.TransformOrigin
 import android.content.Intent
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,10 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -48,16 +43,15 @@ import app.leftover.domain.Money
 import app.leftover.domain.RangePreset
 import app.leftover.domain.RangeReport
 import app.leftover.domain.ReportCsv
-import app.leftover.ui.components.BackButton
+import app.leftover.ui.UiFormat
 import app.leftover.ui.components.ButtonKind
-import app.leftover.ui.components.Card
-import app.leftover.ui.components.Chip
-import app.leftover.ui.components.DateRangeDialog
+import app.leftover.ui.components.DateRangeSheet
 import app.leftover.ui.components.Divider
 import app.leftover.ui.components.LButton
 import app.leftover.ui.components.Segmented
 import app.leftover.ui.components.ToggleRow
-import app.leftover.ui.theme.CategoryPalette
+import app.leftover.ui.components.Travels
+import app.leftover.ui.components.travels
 import app.leftover.ui.theme.Leftover
 import app.leftover.ui.theme.Radius
 import app.leftover.ui.theme.Type
@@ -68,11 +62,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Reports over any period: presets from "Today" to "This year", or any dates you pick. Every chart can be read as a
- * table instead, and the whole report exports as a PDF or CSV through the share sheet.
+ * Everything about where your money went, on one page. This cycle also shows its pace, budgets and trend; any other period
+ * works too, from "Today" to "This year" or dates you pick. Every chart can be read as a table instead, and the whole report
+ * exports as a PDF, Excel file or CSV through the share sheet.
  */
 @Composable
-fun ReportsScreen(snapshot: Snapshot, onBack: () -> Unit) {
+fun ReportsScreen(snapshot: Snapshot, onBack: () -> Unit, onOpenRecap: () -> Unit = {}, onOpenGoals: () -> Unit = {}) {
     val c = Leftover.colors
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -94,57 +89,70 @@ fun ReportsScreen(snapshot: Snapshot, onBack: () -> Unit) {
         context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = mime; putExtra(Intent.EXTRA_STREAM, uri); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }, title))
     }
 
-    Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            BackButton(onBack)
-            Text("Reports", style = Type.h1, color = c.ink)
+    app.leftover.ui.components.InkPage(
+        peek = true, refresh = span,
+        pinned = { c -> Text("Spent, ${span.label()}", style = Type.small, color = c.muted, modifier = Modifier.travels(Travels.LABEL)); Text(Money.display(report.spent, hidden), style = Type.h2, color = c.heroNumber, modifier = Modifier.travels(Travels.NUMBER)) },
+        head = { c ->
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            app.leftover.ui.components.BackButton(onBack)
+            Text("Reports", style = Type.h2, color = c.ink, modifier = Modifier.weight(1f))
+            // A recap of a cycle with nothing in it would be five empty cards.
+            if (snapshot.ledger.totalSpent(snapshot.cycle.previous()) > 0) Text(
+                "${snapshot.cycle.previous().start.month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH)} recap", style = Type.captionBold, color = c.ink,
+                modifier = Modifier.clip(Radius.pill).background(c.surface).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onOpenRecap).padding(horizontal = 14.dp, vertical = 12.dp),
+            )
         }
-        LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(RangePreset.entries) { p ->
-                Chip(if (p == RangePreset.CUSTOM && preset == p) "Custom ✎" else p.label, preset == p, {
-                    if (p == RangePreset.CUSTOM) picking = true else preset = p
-                })
-            }
+        Text("Spent, ${span.label()}", style = Type.body, color = c.muted, modifier = Modifier.padding(top = 14.dp).travels(Travels.LABEL))
+        app.leftover.ui.components.RollingAmount(report.spent, hidden, Type.display48, color = c.heroNumber)
+        Text("${span.days} ${if (span.days == 1) "day" else "days"} · ${report.entries.size} ${if (report.entries.size == 1) "spend" else "spends"}" + comparison(report, hidden), style = Type.caption, color = c.muted, modifier = Modifier.padding(top = 4.dp))
+        val before = remember { LineBefore() }
+        Column(Modifier.animateContentSize(tween(Motion.ENTER_MS, easing = Motion.settle))) {
+            if (preset == RangePreset.THIS_CYCLE) SpendingPaceChart(snapshot, hidden, before = before)
+            if (preset.byMonth) MonthLine(remember(snapshot.ledger, span) { RangeReport.months(snapshot.ledger, span) }, hidden, before)
         }
-        Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp).padding(top = 16.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(span.label(), style = Type.title, color = c.ink)
-                Text("${span.days} ${if (span.days == 1) "day" else "days"} · ${report.entries.size} ${if (report.entries.size == 1) "spend" else "spends"}" + comparison(report, hidden), style = Type.caption, color = c.muted)
-            }
-
+        PeriodRow(preset) { p -> if (p == RangePreset.CUSTOM) picking = true else preset = p }
+        },
+    ) {
             SummaryGrid(report, hidden)
 
-            Segmented(listOf("Charts", "Tables"), if (asTable) "Tables" else "Charts", { asTable = it == "Tables" })
+            val now = preset == RangePreset.THIS_CYCLE
+            if (report.categories.isEmpty()) app.leftover.ui.components.Section {
+                app.leftover.ui.components.EmptyBuddy(app.leftover.domain.Mood.ASLEEP)
+                Text("Nothing spent on these dates", style = Type.title, color = c.ink)
+                Text("Try other dates above, or pick your own with the calendar.", style = Type.caption, color = c.muted, modifier = Modifier.padding(top = 4.dp))
+            } else WhereItWent(snapshot, report, hidden, now)
 
-            Card(shape = Radius.xl, padding = PaddingValues(18.dp)) {
+            if (now) LastSevenDays(remember(snapshot.ledger) { RangeReport.build(snapshot.ledger, RangePreset.LAST_7.span(snapshot.today, snapshot.cycle)) }, hidden)
+
+            BiggestSpends(report, snapshot, hidden)
+
+            if (report.accounts.isNotEmpty()) ByAccount(report, hidden)
+
+            GoalsLine(snapshot, hidden, onOpenGoals)
+
+            if (now) CycleProgress(snapshot, hidden)
+
+            app.leftover.ui.components.Section {
                 Text("Money in and out", style = Type.title, color = c.ink)
                 Spacer(Modifier.height(12.dp))
+                Segmented(listOf("Charts", "Tables"), if (asTable) "Tables" else "Charts", { asTable = it == "Tables" })
+                Spacer(Modifier.height(16.dp))
                 if (asTable) InOutTable(report, hidden) else InOutChart(report, hidden)
+                if (asTable && report.categories.isNotEmpty()) { Spacer(Modifier.height(18.dp)); CategoryTable(report, hidden) }
             }
 
-            Card(shape = Radius.xl, padding = PaddingValues(18.dp)) {
-                Text("Where it went", style = Type.title, color = c.ink)
-                Spacer(Modifier.height(12.dp))
-                when {
-                    report.categories.isEmpty() -> Text("No spending in this period.", style = Type.caption, color = c.muted)
-                    asTable -> CategoryTable(report, hidden)
-                    else -> CategoryDonut(report, hidden)
-                }
-            }
-
-            FeelingCard(report, hidden)
+            // Only once you've marked a spend Needed, Worth it or Regret.
+            if (report.marked > 0) FeelingCard(report, hidden)
 
             if (report.merchants.isNotEmpty()) {
-                Card(shape = Radius.xl, padding = PaddingValues(horizontal = 18.dp, vertical = 14.dp)) {
+                app.leftover.ui.components.Section {
                     Text("Top places", style = Type.title, color = c.ink)
                     Spacer(Modifier.height(6.dp))
                     report.merchants.forEachIndexed { i, m ->
                         if (i > 0) Divider()
-                        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("${i + 1}", style = Type.captionBold, color = c.muted, modifier = Modifier.padding(end = 12.dp))
+                        val sample = report.entries.first { it.merchant.trim().equals(m.name, true) }
+                        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            app.leftover.ui.components.EntryTile(m.name, UiFormat.iconKey(sample, snapshot.ledger), UiFormat.colorKey(sample, snapshot.ledger))
                             Column(Modifier.weight(1f)) {
                                 Text(m.name, style = Type.bodyStrong, color = c.ink, maxLines = 1)
                                 Text("${m.count} ${if (m.count == 1) "time" else "times"}", style = Type.small, color = c.muted)
@@ -155,10 +163,12 @@ fun ReportsScreen(snapshot: Snapshot, onBack: () -> Unit) {
                 }
             }
 
-            Card(shape = Radius.xl, padding = PaddingValues(18.dp)) {
+            if (now) CycleExtras(snapshot, hidden)
+
+            app.leftover.ui.components.Section {
                 Text("Export this report", style = Type.title, color = c.ink)
                 Text(
-                    "A4 PDF with totals, charts as tables and every spend, or a CSV for a spreadsheet. Files are made on this phone and only go where you send them." +
+                    "A PDF to read or print, an Excel file with every entry, totals and a sheet for each account, or a plain CSV. Files are made on this phone and only go where you send them." +
                         if (hidden) " Exports show amounts even while Hide balances is on." else "",
                     style = Type.caption, color = c.muted, modifier = Modifier.padding(top = 4.dp, bottom = 4.dp),
                 )
@@ -172,7 +182,13 @@ fun ReportsScreen(snapshot: Snapshot, onBack: () -> Unit) {
                             busy = false
                             share(file, "application/pdf", "Share report")
                         }
-                    }, modifier = Modifier.weight(1f), kind = ButtonKind.Lime, height = 48.dp)
+                    }, modifier = Modifier.weight(1f), height = 48.dp)
+                    LButton("Excel", {
+                        scope.launch {
+                            val file = withContext(Dispatchers.IO) { File(context.cacheDir, "leftover-export.xlsx").apply { writeBytes(app.leftover.domain.XlsxExport.build(snapshot.ledger, span)) } }
+                            share(file, app.leftover.domain.XlsxExport.MIME, "Export to Excel")
+                        }
+                    }, modifier = Modifier.weight(1f), kind = ButtonKind.Outline, height = 48.dp)
                     LButton("CSV", {
                         scope.launch {
                             val file = withContext(Dispatchers.IO) { File(context.cacheDir, "leftover-export.csv").apply { writeText(ReportCsv.build(snapshot.ledger, span)) } }
@@ -182,16 +198,13 @@ fun ReportsScreen(snapshot: Snapshot, onBack: () -> Unit) {
                 }
             }
         }
-    }
 
-    if (picking) {
-        DateRangeDialog(
-            "Pick the days", "Show report",
-            customStart?.let(LocalDate::ofEpochDay) ?: span.start, customEnd?.let(LocalDate::ofEpochDay) ?: span.end,
-            onPicked = { start, end -> customStart = start.toEpochDay(); customEnd = end.toEpochDay(); preset = RangePreset.CUSTOM },
-            onDismiss = { picking = false },
-        )
-    }
+    DateRangeSheet(
+        picking, "Pick the days", customStart?.let(LocalDate::ofEpochDay) ?: span.start, customEnd?.let(LocalDate::ofEpochDay) ?: minOf(span.end, snapshot.today), snapshot.today, latest = snapshot.today,
+        confirm = { "Show ${UiFormat.count(it, "day")}" },
+        onPicked = { start, end -> customStart = start.toEpochDay(); customEnd = end.toEpochDay(); preset = RangePreset.CUSTOM },
+        onDismiss = { picking = false },
+    )
 }
 
 
@@ -204,30 +217,22 @@ private fun comparison(r: RangeReport, hidden: Boolean): String {
 
 @Composable
 private fun SummaryGrid(r: RangeReport, hidden: Boolean) {
-    val tiles = listOf(
-        "Spent" to Money.display(r.spent, hidden),
-        "Money in" to Money.display(r.income, hidden),
-        "Net" to Money.display(r.net, hidden),
-        "Kept" to (r.savingsRate?.let { "$it%" } ?: "—"),
-        "Per day" to Money.display(r.perDay, hidden),
-        "Of income spent" to (r.spendRate?.let { "$it%" } ?: "—"),
-    )
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        tiles.chunked(2).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                row.forEach { (label, value) -> Tile(label, value, Modifier.weight(1f)) }
-            }
+    val c = Leftover.colors
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth()) {
+            Stat("Daily average", Money.display(r.perDay, hidden), Modifier.weight(1f), Alignment.Start)
+            Stat("Money in", Money.display(r.income, hidden), Modifier.weight(1f), Alignment.CenterHorizontally)
+            Stat(if (r.net < 0) "Over" else "Kept", Money.display(kotlin.math.abs(r.net), hidden), Modifier.weight(1f), Alignment.End, if (r.net < 0) c.emberText else c.ink)
         }
+        val spent = r.spendRate; val kept = r.savingsRate
+        if (spent != null && kept != null) Text(if (kept >= 0) "You spent $spent% of what came in and kept $kept%." else "You spent $spent% of what came in.", style = Type.caption, color = c.muted)
     }
 }
 
 @Composable
-private fun Tile(label: String, value: String, modifier: Modifier) {
-    val c = Leftover.colors
-    Column(modifier.clip(Radius.md).background(c.surface).padding(horizontal = 14.dp, vertical = 12.dp)) {
-        Text(label, style = Type.smallBold, color = c.muted)
-        Text(value, style = Type.h2, color = c.ink, maxLines = 1)
-    }
+private fun Stat(label: String, value: String, modifier: Modifier, align: Alignment.Horizontal, color: Color = Leftover.colors.ink) = Column(modifier, horizontalAlignment = align, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    Text(label, style = Type.caption, color = Leftover.colors.muted)
+    Text(value, style = Type.title, color = color, maxLines = 1)
 }
 
 @Composable
@@ -235,12 +240,14 @@ private fun InOutChart(r: RangeReport, hidden: Boolean) {
     val c = Leftover.colors
     val max = r.buckets.maxOfOrNull { maxOf(it.income, it.spent) }?.coerceAtLeast(1L)?.toFloat() ?: 1f
     val description = r.buckets.joinToString("; ") { "${it.label}: in ${Money.display(it.income, hidden)}, out ${Money.display(it.spent, hidden)}" }
+    val sight = rememberGrowOnSight()
     Column(Modifier.semantics { contentDescription = "Money in and out. $description" }) {
-        Row(Modifier.fillMaxWidth().height(140.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Bottom) {
-            r.buckets.forEach { b ->
+        Row(sight.modifier.fillMaxWidth().height(140.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Bottom) {
+            r.buckets.forEachIndexed { i, b ->
+                val grows = Modifier.graphicsLayer { scaleY = Motion.barProgress(sight.progress.value, i, r.buckets.size); transformOrigin = TransformOrigin(0.5f, 1f) }
                 Row(Modifier.weight(1f).fillMaxHeight(), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.Bottom) {
-                    Box(Modifier.weight(1f).fillMaxHeight((b.income / max).coerceAtLeast(0.01f)).clip(Radius.xs).background(c.lime))
-                    Box(Modifier.weight(1f).fillMaxHeight((b.spent / max).coerceAtLeast(0.01f)).clip(Radius.xs).background(c.ink))
+                    Box(Modifier.weight(1f).fillMaxHeight((b.income / max).coerceAtLeast(0.01f)).then(grows).clip(Radius.xs).background(c.second))
+                    Box(Modifier.weight(1f).fillMaxHeight((b.spent / max).coerceAtLeast(0.01f)).then(grows).clip(Radius.xs).background(c.ink))
                 }
             }
         }
@@ -252,7 +259,7 @@ private fun InOutChart(r: RangeReport, hidden: Boolean) {
         }
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Legend(c.lime, "In ${Money.display(r.income, hidden)}")
+            Legend(c.second, "In ${Money.display(r.income, hidden)}")
             Legend(c.ink, "Out ${Money.display(r.spent, hidden)}")
         }
     }
@@ -297,42 +304,6 @@ private fun TableRow(cells: List<String>, header: Boolean = false) {
 }
 
 @Composable
-private fun CategoryDonut(r: RangeReport, hidden: Boolean) {
-    val c = Leftover.colors
-    val total = r.categories.sumOf { it.spent }.coerceAtLeast(1L).toFloat()
-    val colors = r.categories.map { CategoryPalette.of(it.category.color, c.isDark).bar }
-    val description = r.categories.joinToString("; ") { "${it.category.name} ${(it.spent * 100 / total.toLong())}%" }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-        Box(Modifier.size(132.dp).semantics { contentDescription = "Spending by category: $description" }, contentAlignment = Alignment.Center) {
-            Canvas(Modifier.size(132.dp)) {
-                val stroke = 22.dp.toPx()
-                val inset = stroke / 2
-                var start = -90f
-                r.categories.forEachIndexed { i, cat ->
-                    val sweep = cat.spent / total * 360f
-                    drawArc(colors[i], start, (sweep - 1.5f).coerceAtLeast(0.5f), useCenter = false, topLeft = Offset(inset, inset), size = Size(size.width - stroke, size.height - stroke), style = Stroke(stroke))
-                    start += sweep
-                }
-            }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(Money.display(r.spent, hidden), style = Type.bodyExtra, color = c.ink, maxLines = 1)
-                Text("spent", style = Type.small, color = c.muted)
-            }
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            r.categories.take(6).forEachIndexed { i, cat ->
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(Modifier.size(10.dp).clip(Radius.pill).background(colors[i]))
-                    Text(cat.category.name, style = Type.small, color = c.ink, maxLines = 1, modifier = Modifier.weight(1f))
-                    Text("${(cat.spent * 100 / total.toLong())}%", style = Type.smallBold, color = c.ink)
-                }
-            }
-            if (r.categories.size > 6) Text("+${r.categories.size - 6} more · see Tables", style = Type.small, color = c.muted)
-        }
-    }
-}
-
-@Composable
 private fun CategoryTable(r: RangeReport, hidden: Boolean) {
     val total = r.categories.sumOf { it.spent }.coerceAtLeast(1L)
     Column {
@@ -348,12 +319,11 @@ private fun CategoryTable(r: RangeReport, hidden: Boolean) {
 @Composable
 private fun FeelingCard(r: RangeReport, hidden: Boolean) {
     val c = Leftover.colors
-    val colors = mapOf(TxFeeling.NEEDED to c.ink, TxFeeling.WORTH_IT to c.lime, TxFeeling.REGRET to c.ember, null to c.track)
+    val colors = mapOf(TxFeeling.NEEDED to c.ink, TxFeeling.WORTH_IT to c.second, TxFeeling.REGRET to c.ember, null to c.ink.copy(alpha = 0.18f))
     val total = r.feelings.values.sum().coerceAtLeast(1L).toFloat()
-    Card(shape = Radius.xl, padding = PaddingValues(18.dp)) {
+    app.leftover.ui.components.Section {
         Text(
             when {
-                r.marked == 0L -> "Was it worth it?"
                 r.regret == 0L -> "No regrets in this period."
                 hidden -> "Some of this period's spending was a regret."
                 else -> "${Money.format(r.regret)} you'd rather not have spent."
@@ -361,10 +331,6 @@ private fun FeelingCard(r: RangeReport, hidden: Boolean) {
             style = Type.title, color = c.ink,
         )
         Spacer(Modifier.height(6.dp))
-        if (r.marked == 0L) {
-            Text("Open any spend and mark it Needed, Worth it or Regret. Your regrets add up here, so you can see where the money leaks.", style = Type.caption, color = c.muted)
-            return@Card
-        }
         Text("Based on the spends you've marked. Unmarked spends are grey.", style = Type.small, color = c.muted)
         Spacer(Modifier.height(12.dp))
         val order = listOf(TxFeeling.NEEDED, TxFeeling.WORTH_IT, TxFeeling.REGRET, null)

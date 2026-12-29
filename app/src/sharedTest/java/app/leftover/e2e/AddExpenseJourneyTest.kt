@@ -42,7 +42,7 @@ class AddExpenseJourneyTest : JourneyBase() {
         navigate { compose.onNodeWithContentDescription("Add an expense").performClick() }
         compose.waitUntilAtLeastOneExists(hasContentDescription("3"), 10_000)
         listOf("3", "5", "0").forEach { compose.onNodeWithContentDescription(it).performClick() }
-        compose.onNodeWithText("Eating out").performScrollTo().performClick()
+        compose.onNodeWithText("Eating out").performClick()
         compose.onNodeWithText("Save ₹350 · Eating out").performClick()
 
         compose.waitUntilAtLeastOneExists(hasText("₹9,650"), 10_000)

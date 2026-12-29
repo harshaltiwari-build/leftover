@@ -2,9 +2,17 @@ package app.leftover.domain
 
 import java.net.URLEncoder
 
-/** Builds a `upi://pay` link that opens the user's UPI app with the payee, amount and note already filled in. */
+/**
+ * Builds the `upi://pay` text a UPI QR carries, with the payee, amount and note filled in. It is only ever drawn as a QR,
+ * never opened as a link: NPCI doesn't allow payments between people that another app starts by link.
+ */
 object UpiLink {
     private val validId = Regex("^[a-zA-Z0-9._-]{2,256}@[a-zA-Z0-9]{2,64}$")
+
+    /** The most a UPI app accepts between people from a QR picked out of the gallery: ₹2,000. */
+    const val GALLERY_QR_LIMIT: Paise = 2_000_00
+
+    fun fitsGalleryQr(amount: Paise): Boolean = amount in 1..GALLERY_QR_LIMIT
 
     fun isValidId(id: String): Boolean = validId.matches(id.trim())
 

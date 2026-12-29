@@ -1,0 +1,55 @@
+package app.leftover.data
+
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import app.leftover.data.db.LeftoverDatabase
+import java.io.File
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/** Installing the new version over 0.10.0 as it was: every row survives, and what's new starts empty. */
+@RunWith(RobolectricTestRunner::class)
+class DatabaseUpgradeTest {
+    @Test fun `version 10 data survives the step to 11`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val name = "upgrade-test.db"
+        context.deleteDatabase(name)
+        val file = context.getDatabasePath(name).apply { parentFile?.mkdirs() }
+        val schema = JSONObject(File("schemas/app.leftover.data.db.LeftoverDatabase/10.json").readText()).getJSONObject("database")
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
+            val entities = schema.getJSONArray("entities")
+            for (i in 0 until entities.length()) {
+                val e = entities.getJSONObject(i); val table = e.getString("tableName")
+                db.execSQL(e.getString("createSql").replace("\${TABLE_NAME}", table))
+                val indices = e.optJSONArray("indices") ?: continue
+                for (j in 0 until indices.length()) db.execSQL(indices.getJSONObject(j).getString("createSql").replace("\${TABLE_NAME}", table))
+            }
+            val setup = schema.getJSONArray("setupQueries")
+            for (i in 0 until setup.length()) db.execSQL(setup.getString(i))
+            db.execSQL("INSERT INTO accounts (id,name,type,openingBalance,includeInLeft,archived,createdAt) VALUES (1,'Main account','BANK',180000,1,0,1)")
+            db.execSQL("INSERT INTO transactions (id,type,amount,accountId,merchant,note,occurredAt,splitOthers,excludeFromBudgets,source,createdAt) VALUES (1,'EXPENSE',180000,1,'','',5,0,0,'MANUAL',5)")
+            db.execSQL("INSERT INTO settlements (id,personId,amount,direction,method,occurredAt,note) VALUES (1,1,60000,'THEY_PAID','UPI',7,'thanks')")
+            db.execSQL("INSERT INTO card_perks (accountId,points,creditLimit) VALUES (2,0,5000000)")
+            db.version = 10
+        }
+        val db = Room.databaseBuilder(context, LeftoverDatabase::class.java, name).allowMainThreadQueries().build()
+        try {
+            runBlocking {
+                assertEquals("Main account" to 180_000L, db.accounts().observeAll().first().single().let { it.name to it.openingBalance })
+                assertEquals(180_000L, db.transactions().observeAll().first().single().amount)
+                val settlement = db.shared().observeSettlements().first().single()
+                assertEquals("thanks", settlement.note); assertEquals(emptySet<Long>(), settlement.coveredIds)
+                val perk = db.more().observePerks().first().single()
+                assertEquals(5_000_000L, perk.creditLimit); assertNull(perk.cashbackBps)
+            }
+        } finally { db.close(); context.deleteDatabase(name) }
+    }
+}

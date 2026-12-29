@@ -101,6 +101,21 @@ class SplitTest {
         assertEquals(0L, book(f, settlements = listOf(youPaid)).balanceWith(3))
     }
 
+    @Test fun aPaymentCanBeForSomeBillsAndTheyStopBeingOffered() {
+        val dinner = expense(1, 1200, ME, mapOf(ME to 600, 1L to 600))
+        val cab = expense(2, 400, ME, mapOf(ME to 200, 1L to 200))
+        val theirs = expense(3, 300, 1, mapOf(ME to 150, 1L to 150))
+        assertEquals(setOf(1L to rupees(600), 2L to rupees(200)), book(dinner, cab, theirs).billsToCover(1).map { it.id to it.share }.toSet())
+
+        val paid = SettlementEntity(personId = 1, amount = rupees(600), direction = SettleDirection.THEY_PAID, method = SettleMethod.UPI, occurredAt = millis(), covers = "1")
+        val after = book(dinner, cab, theirs, settlements = listOf(paid))
+        assertEquals(listOf(2L), after.billsToCover(1).map { it.id })
+        assertEquals(setOf(1L), after.paidBackWith(1))
+        // Ticking only says what a payment was for. The balance is the same with or without it.
+        assertEquals(rupees(50), after.balanceWith(1))
+        assertEquals(after.balanceWith(1), book(dinner, cab, theirs, settlements = listOf(paid.copy(covers = ""))).balanceWith(1))
+    }
+
     @Test fun anExpensePaidByAThirdPersonDoesNotChangeBalancesWithOthers() {
         val b = book(expense(1, 900, 3, mapOf(ME to 300, 1L to 300, 3L to 300)))
         assertEquals(0L, b.balanceWith(1))
@@ -164,6 +179,26 @@ class SplitTest {
         assertNull(SharedBook.Empty.summary(99))
     }
 
+    // ---- Percent ----
+
+    @Test fun percentagesSplitTheBillAndLoseNothing() {
+        val r = SplitCalculator.calculate(rupees(1001), listOf(ME, 1L, 2L), SplitMode.PERCENT, percents = mapOf(ME to 50, 1L to 30, 2L to 20))
+        assertEquals(mapOf(ME to 50050L, 1L to 30030L, 2L to 20020L), r.amounts)
+        assertTrue(r.balanced)
+    }
+
+    @Test fun percentagesMustReachOneHundred() {
+        assertFalse(SplitCalculator.calculate(rupees(500), listOf(ME, 1L), SplitMode.PERCENT, percents = mapOf(ME to 50, 1L to 40)).balanced)
+        assertFalse(SplitCalculator.calculate(rupees(500), listOf(ME, 1L), SplitMode.PERCENT, percents = mapOf(ME to 60, 1L to 60)).balanced)
+    }
+
+    @Test fun peopleLeftBlankShareTheRest() {
+        assertEquals(mapOf(ME to 34, 1L to 33, 2L to 33), SplitCalculator.fillPercents(listOf(ME, 1L, 2L), emptyMap()))
+        assertEquals(mapOf(ME to 50, 1L to 25, 2L to 25), SplitCalculator.fillPercents(listOf(ME, 1L, 2L), mapOf(ME to 50)))
+        assertEquals(mapOf(ME to 100, 1L to 0), SplitCalculator.fillPercents(listOf(ME, 1L), mapOf(ME to 100)))
+        assertEquals(mapOf(ME to 70, 1L to 60), SplitCalculator.fillPercents(listOf(ME, 1L), mapOf(ME to 70, 1L to 60)))
+    }
+
     // ---- UPI ----
 
     @Test fun buildsAPaymentLinkWithEncodedParts() {
@@ -177,6 +212,12 @@ class SplitTest {
         assertNull(UpiLink.build("kabir@okaxis", "X", 0, ""))
         assertTrue(UpiLink.isValidId("9876543210@ybl"))
         assertFalse(UpiLink.isValidId("evil@bank&am=1"))
+    }
+
+    @Test fun aSavedQrWorksOnlyUpToTwoThousand() {
+        assertTrue(UpiLink.fitsGalleryQr(rupees(2_000)))
+        assertFalse(UpiLink.fitsGalleryQr(rupees(2_000) + 1))
+        assertFalse(UpiLink.fitsGalleryQr(0))
     }
 
     @Test fun keepsPaiseInTheAmount() {

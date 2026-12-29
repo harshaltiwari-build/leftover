@@ -1,11 +1,7 @@
 package app.leftover.ui
 
+import app.leftover.domain.TipPage
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.filterNotNull
-import app.leftover.BuildConfig
-import app.leftover.data.UpdateInstaller
-import app.leftover.data.UpdateManager
-import app.leftover.data.UpdateState
 
 import kotlinx.coroutines.sync.withLock
 
@@ -37,7 +33,6 @@ import app.leftover.data.db.BillEntity
 import app.leftover.data.db.EmiEntity
 import app.leftover.data.db.CategoryEntity
 import app.leftover.data.db.CardPerkEntity
-import app.leftover.data.db.ChallengeEntity
 import app.leftover.data.db.RecurringSplitEntity
 import app.leftover.data.db.GoalEntity
 import app.leftover.data.db.GroupEntity
@@ -50,11 +45,8 @@ import app.leftover.data.db.TemplateEntity
 import app.leftover.data.db.SettleDirection
 import app.leftover.data.db.SettleMethod
 import app.leftover.data.db.TransactionEntity
-import app.leftover.data.db.WishEntity
 import app.leftover.data.db.TxType
-import app.leftover.data.db.WishStatus
-import app.leftover.domain.PendingReason
-import app.leftover.domain.SmsKind
+import app.leftover.domain.SmsPolicy
 import app.leftover.domain.LinkEntry
 import app.leftover.domain.ME
 import app.leftover.domain.toLocalDate
@@ -81,6 +73,9 @@ sealed interface RestoreOutcome {
     data class Failed(val message: String) : RestoreOutcome
 }
 
+/** [tx] as a new entry made [now]: same amount, place, category and account, without what belonged to that one payment. */
+internal fun again(tx: TransactionEntity, now: Long) = TransactionEntity(type = tx.type, amount = tx.amount, categoryId = tx.categoryId, accountId = tx.accountId, merchant = tx.merchant, note = tx.note, occurredAt = now)
+
 /** A short "Saved · Undo" message shown above the bottom bar. */
 /**
  * A short confirmation with Undo. Undo deletes [undoTransactionId] (something just added) or puts [restore] back
@@ -90,6 +85,8 @@ data class Toast(
     val title: String, val subtitle: String, val undoTransactionId: Long? = null, val restore: TransactionEntity? = null, val restoreTags: Set<Long> = emptySet(),
     /** An edited entry as it was before, put back by Undo. */
     val revert: TransactionEntity? = null,
+    /** Several entries added together; Undo removes them all. */
+    val undoTransactionIds: List<Long> = emptyList(),
 )
 
 /** The single view model for the app: it exposes one [Snapshot] and funnels every write through the repository. */
@@ -116,6 +113,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { repository.ensureCategories() }
     }
 
+    // A catch-up left over from a restore runs as soon as the SMS permission is there (it may have been granted outside the app).
+    init { catchUpSms() }
+
     fun showToast(toast: Toast) {
         toastJob?.cancel()
         _toast.value = toast
@@ -136,6 +136,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         dismissToast()
         val id = current?.undoTransactionId
         if (id != null) run { repository.deleteTransaction(id) }
+        current?.undoTransactionIds?.takeIf { it.isNotEmpty() }?.let { ids -> run { repository.deleteTransactions(ids) } }
         current?.revert?.let { before -> run { repository.updateTransaction(before) } }
         val back = current?.restore
         if (back != null) run {
@@ -224,32 +225,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setAutoSaveScreenshots(value: Boolean) = run { settings.setAutoSaveScreenshots(value) }
 
-    // Updates: only ever on a tap, or the optional once-a-day check.
-    val updates = UpdateManager(
-        source = { app.updateSource }, installedVersion = BuildConfig.VERSION_NAME, dir = java.io.File(app.cacheDir, "updates"),
-        verify = { file, info -> app.updateVerify(file, info) }, scope = viewModelScope,
-    )
-    val updateState: StateFlow<UpdateState> = updates.state
-
-    fun checkForUpdates() = updates.check()
-    fun downloadUpdate() = updates.download()
-    fun setAutoCheckUpdates(value: Boolean) = run { settings.setAutoCheckUpdates(value) }
-
-    /** Hands the verified file to Android's installer (or first to the screen that allows Leftover to install apps). */
-    fun installUpdate(context: android.content.Context) {
-        val ready = updates.state.value as? UpdateState.Ready ?: return
-        if (!UpdateInstaller.start(context, ready.file)) {
-            showToast(Toast("Allow Leftover to install apps", "Switch it on, come back, and tap Install now again."))
-        }
-    }
-
-    private fun checkForUpdatesIfDue() = viewModelScope.launch {
-        val s = snapshot.filterNotNull().first()
-        updates.autoCheckIfDue(s.settings.autoCheckUpdates, s.settings.lastUpdateCheckAt) { settings.setLastUpdateCheckAt(it) }
-    }
-
-    // After `updates` exists: the optional daily check, once per app start.
-    init { checkForUpdatesIfDue() }
 
     /** One photo change at a time, so two quick picks can't leave the setting pointing at a deleted file. */
     private val photoLock = kotlinx.coroutines.sync.Mutex()
@@ -291,10 +266,21 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         showToast(Toast(title, subtitle, id))
     }
 
+    /** Logs the same spend or income again, dated now, with Undo. */
+    fun repeatTransaction(tx: TransactionEntity) =
+        saveWithToast(again(tx, System.currentTimeMillis()), "Added again", "${Money.format(tx.amount)} · ${tx.merchant.ifBlank { tx.note }.ifBlank { "Today" }}")
+
+    /** Saves entries for a page that shows its own Undo, and says which ones they became. */
+    fun keepTransactions(txs: List<TransactionEntity>, onSaved: (List<Long>) -> Unit) = run { onSaved(repository.addTransactions(txs)) }
+
+    fun removeTransactions(ids: List<Long>) = run { repository.deleteTransactions(ids) }
+
     private fun run(block: suspend () -> Unit) = viewModelScope.launch { block() }
 
-    fun completeOnboarding(answers: OnboardingAnswers, then: () -> Unit) = run {
+    fun completeOnboarding(answers: OnboardingAnswers, name: String = "", then: () -> Unit) = run {
         repository.completeOnboarding(answers)
+        if (name.isNotBlank()) settings.setName(name)
+        settings.setTipsLeft(TipPage.all)
         then()
     }
 
@@ -309,17 +295,25 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         showToast(Toast("Moved to $name", tx.merchant.ifBlank { tx.note }.ifBlank { "Entry" }, revert = tx))
     }
     fun deleteTransaction(id: Long) = run { repository.deleteTransaction(id) }
+    fun divideTransaction(id: Long, parts: List<app.leftover.domain.CategoryPart>) = run {
+        repository.divideTransaction(id, parts)
+        showToast(Toast("Divided into ${parts.size} parts", "Each part counts in its own category"))
+    }
+    fun joinParts(id: Long) = run { repository.joinParts(id) }
+    fun setBudgetView(view: app.leftover.domain.BudgetView) = run { settings.setBudgetView(view) }
 
     // Accounts and categories
     fun addAccount(account: AccountEntity) = run { repository.addAccount(account) }
     fun updateAccount(account: AccountEntity) = run { repository.updateAccount(account) }
+    suspend fun accountDigits(accountId: Long, isCard: Boolean) = repository.accountDigits(accountId, isCard)
+    fun setAccountDigits(accountId: Long, isCard: Boolean, digits: String?) = run { repository.setAccountDigits(accountId, isCard, digits) }
     fun setAccountHidden(account: AccountEntity, hidden: Boolean) = run { repository.setAccountHidden(account, hidden) }
     fun mergeCategory(from: Long, into: Long) = run { repository.mergeCategory(from, into) }
     fun addCategory(category: CategoryEntity) = run { repository.addCategory(category) }
     fun updateCategory(category: CategoryEntity) = run { repository.updateCategory(category) }
     fun updateCategories(categories: List<CategoryEntity>) = run { repository.updateCategories(categories) }
 
-    // Goals, bills, wishlist
+    // Goals, bills
     fun addGoal(goal: GoalEntity) = run { repository.addGoal(goal) }
     fun updateGoal(goal: GoalEntity) = run { repository.updateGoal(goal) }
 
@@ -337,6 +331,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun updatePerson(person: PersonEntity) = run { repository.updatePerson(person) }
     fun addGroup(group: GroupEntity, memberIds: Set<Long>) = run { repository.addGroup(group, memberIds) }
     fun updateGroup(group: GroupEntity, memberIds: Set<Long>) = run { repository.updateGroup(group, memberIds) }
+    fun deleteGroup(id: Long) = run { repository.deleteGroup(id) }
     private companion object {
         /** How long the app can be out of sight before it asks to be unlocked again. */
         const val RELOCK_AFTER_MILLIS = 30_000L
@@ -390,7 +385,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         leftAt = 0L
     }
 
-    fun restoreWish(wish: WishEntity) = run { repository.restoreWish(wish) }
     fun keepSubscription(id: Long) = run { repository.keepSubscription(id) }
     fun materialiseRecurring() = run { repository.materialiseRecurring() }
     fun stopRecurringSplit(id: Long) = run { repository.stopRecurringSplit(id) }
@@ -410,9 +404,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         showToast(toast)
     }
     fun deleteSharedExpense(id: Long) = run { repository.deleteSharedExpense(id) }
+    fun updateSharedExpense(id: Long, expense: NewSharedExpense, toast: Toast) = run {
+        repository.updateSharedExpense(id, expense)
+        showToast(toast)
+    }
     fun deleteSettlement(id: Long) = run { repository.deleteSettlement(id) }
-    fun addSettlement(personId: Long, amount: Long, direction: SettleDirection, method: SettleMethod, accountId: Long, groupId: Long? = null) = run {
-        repository.addSettlement(personId, amount, direction, method, accountId, groupId)
+    fun addSettlement(personId: Long, amount: Long, direction: SettleDirection, method: SettleMethod, accountId: Long, groupId: Long? = null, covers: Set<Long> = emptySet()) = run {
+        repository.addSettlement(personId, amount, direction, method, accountId, groupId, covers = covers)
     }
     fun setSmsTracking(on: Boolean) = run { repository.setSmsTracking(on) }
     fun setSmsAutoSave(on: Boolean) = run { repository.setSmsAutoSave(on) }
@@ -420,7 +418,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Saves every waiting payment that is clear: a known account and category, and a plain spend. */
     fun acceptSuggested() = run {
-        snapshot.value?.pendingSms.orEmpty().filter { it.kind == SmsKind.DEBIT && it.accountId != null && it.suggestedCategoryId != null && it.reason != PendingReason.POSSIBLE_TRANSFER && it.reason != PendingReason.POSSIBLE_DUPLICATE }
+        snapshot.value?.pendingSms.orEmpty().filter { SmsPolicy.isClear(it) }
             .forEach { repository.approvePending(it, TxType.EXPENSE, it.suggestedCategoryId, it.accountId!!) }
     }
     fun setCaptureNotifications(on: Boolean) = run { repository.setCaptureNotifications(on) }
@@ -429,6 +427,24 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun approvePending(pending: PendingSmsEntity, type: TxType, categoryId: Long?, accountId: Long) = run { repository.approvePending(pending, type, categoryId, accountId) }
     fun dismissPending(id: Long) = run { repository.dismissPending(id) }
     fun deleteSmsData() = run { repository.deleteSmsData() }
+
+    /**
+     * After a restore: reads the bank texts that arrived since the backup was made. Does nothing until the SMS permission
+     * is granted (Home shows a note until then). [onDone] gets null when it couldn't run.
+     */
+    fun catchUpSms(onDone: (ScanResult?) -> Unit = {}) {
+        viewModelScope.launch {
+            val since = settings.settings.first().smsCatchUpSince
+            if (since <= 0 || !SmsInboxScanner.hasPermission(app)) { onDone(null); return@launch }
+            val result = SmsInboxScanner.scan(app, app.ingestor, since)
+            if (result != null) {
+                settings.setSmsCatchUpSince(0)
+                val found = result.saved + result.queued
+                showToast(Toast("Caught up on bank texts", if (found == 0) "Nothing new since your backup" else "${result.saved} added, ${result.queued} waiting for review"))
+            }
+            onDone(result)
+        }
+    }
 
     /** Looks back through the inbox once. Returns null to [onDone] when the SMS permission is missing. */
     fun scanInbox(days: Int, onDone: (ScanResult?) -> Unit) {
@@ -467,6 +483,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 if (BackupCrypto.looksEncrypted(text)) RestoreOutcome.NeedsPassphrase(text)
                 else {
                     repository.restoreBackup(BackupCodec.decode(text))
+                    catchUpSms()
                     RestoreOutcome.Done
                 }
             } catch (e: BackupException) {
@@ -484,6 +501,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             val outcome = try {
                 val plain = withContext(Dispatchers.Default) { BackupCrypto.decrypt(text, passphrase) }
                 repository.restoreBackup(BackupCodec.decode(plain))
+                catchUpSms()
                 RestoreOutcome.Done
             } catch (e: WrongPassphraseException) {
                 RestoreOutcome.Failed(e.message.orEmpty())
@@ -532,18 +550,24 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             onResult(
                 when {
                     entry == null -> "Leftover couldn't read that entry."
-                    !current.settings.acceptLinks -> "Turn on \"Accept entries from other apps\" in Automatic tracking first."
+                    !current.settings.acceptLinks -> "Turn on \"Accept entries from other apps\" in Bank SMS first."
                     else -> { repository.queueFromApp(entry); "Added to your review queue." }
                 },
             )
         }
     }
 
-    fun importTransactions(transactions: List<TransactionEntity>, onDone: () -> Unit) {
-        viewModelScope.launch {
-            repository.importTransactions(transactions)
-            onDone()
-        }
+    val imports = repository.imports.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun importTransactions(transactions: List<TransactionEntity>, name: String, onDone: (Long) -> Unit) = run { onDone(repository.importTransactions(transactions, name)) }
+    fun undoImport(id: Long, onDone: () -> Unit) = run {
+        repository.undoImport(id)
+        onDone()
+    }
+
+    fun importHistory(rows: List<Pair<TransactionEntity, String?>>, addCategories: Boolean, keepBalances: Boolean, onDone: (Long) -> Unit) = run { onDone(repository.importHistory(rows, addCategories, keepBalances)) }
+    fun importSplitwise(name: String, groupId: Long?, members: List<String>, me: Int, people: Map<Int, Long>, plan: app.leftover.domain.SplitwisePlan, onDone: (Long) -> Unit) = run {
+        onDone(repository.importSplitwise(name, groupId, members, me, people, plan, PersonColors))
     }
 
     fun addTag(name: String, color: String, budget: Long?) = run { repository.addTag(name, color, budget) }
@@ -560,9 +584,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         repository.markEmiPaid(emi, due, account)
     }
 
-    fun addWish(wish: WishEntity) = run { repository.addWish(wish) }
-    fun resolveWish(wish: WishEntity, status: WishStatus) = run { repository.resolveWish(wish, status) }
-    fun postponeWish(wish: WishEntity, days: Int) = run { repository.postponeWish(wish, days) }
 
     fun deleteEverything(then: () -> Unit) = run {
         AutoBackup.cancel(app)
@@ -578,19 +599,21 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun setBillReminders(value: Boolean) = run { settings.setBillReminders(value) }
     fun setPaydayReminder(value: Boolean) = run { settings.setPaydayReminder(value) }
     fun setBudgetAlerts(value: Boolean) = run { settings.setBudgetAlerts(value) }
-    fun setWeeklyCheckIn(value: Boolean) = run { settings.setWeeklyCheckIn(value) }
     fun saveCardPerk(perk: CardPerkEntity) = run { repository.saveCardPerk(perk) }
-    fun addChallenge(challenge: ChallengeEntity) = run { repository.addChallenge(challenge) }
-    fun deleteChallenge(id: Long) = run { repository.deleteChallenge(id) }
     fun setIncome(type: String, usual: Long) = run { settings.setIncome(type, usual) }
     fun setIrregularIncome(value: Boolean) = run { settings.setIrregularIncome(value) }
     fun setVoiceLanguage(value: String) = run { settings.setVoiceLanguage(value) }
     fun setPaydayDay(value: Int) = run { settings.setPaydayDay(value) }
+    fun setUpiId(value: String?) = run { settings.setUpiId(value) }
     fun setName(value: String) = run { settings.setName(value) }
+    fun setCompany(value: app.leftover.domain.BuddyChoice) = run { settings.setCompany(value) }
+    /** Shows each page's first-time tips once more. */
+    fun replayTips() = run { settings.setTipsLeft(TipPage.all) }
+    fun finishTips(page: app.leftover.domain.TipPage) = run { settings.finishTips(page.name) }
     fun setPureBlack(value: Boolean) = run { settings.setPureBlack(value) }
     fun setSpendingBudget(paise: Long) = run { settings.setSpendingBudget(paise) }
+    fun setYearTarget(paise: Long, year: Int) = run { settings.setYearTarget(paise, year) }
     fun setAccent(value: app.leftover.data.Accent) = run { settings.setAccent(value) }
-    fun setFont(value: app.leftover.data.AppFont) = run { settings.setFont(value) }
     fun setDailyLog(value: Boolean) = run { settings.setDailyLog(value) }
     fun setBackupReminder(value: Boolean) = run { settings.setBackupReminder(value) }
 }

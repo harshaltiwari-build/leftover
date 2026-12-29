@@ -18,12 +18,13 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        // Change "yourorg" to the GitHub organisation that owns the repository before the first Play release.
-        applicationId = "io.github.yourorg.leftover"
+        // From 0.10.0. Versions up to 0.9.2 were io.github.yourorg.leftover, signed with a key that was lost; the new id
+        // lets this version install next to the old one so people can restore a backup before removing it.
+        applicationId = "io.github.harshaltiwari.leftover"
         minSdk = 26
         targetSdk = 37
-        versionCode = 13
-        versionName = "0.9.1"
+        versionCode = 15
+        versionName = "0.10.0"
         // Text recognition is native code. Phones are ARM; leaving out x86 keeps about 16 MB out of the APK.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -101,6 +102,8 @@ ksp {
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.tesseract4android)
+    // Draws the UPI QR on Settle up. Plain Java, Apache-2.0, no network.
+    implementation(libs.zxing.core)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
@@ -121,6 +124,7 @@ dependencies {
 
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
+    implementation(libs.sqlcipher.android)
     ksp(libs.androidx.room.compiler)
 
     testImplementation(libs.junit)

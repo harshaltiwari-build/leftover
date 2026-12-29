@@ -6,6 +6,7 @@ import android.widget.Toast
 import app.leftover.domain.CaptureLink
 import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.collectAsState
@@ -69,6 +70,7 @@ class MainActivity : FragmentActivity() {
         viewModel.onBackInApp()
         // An exported CSV only needs to exist while the share sheet is open.
         java.io.File(cacheDir, "leftover-export.csv").delete()
+        java.io.File(cacheDir, "leftover-export.xlsx").delete()
         java.io.File(cacheDir, "leftover-report.pdf").delete()
         java.io.File(cacheDir, "leftover-recap.png").delete()
         viewModel.materialiseRecurring()
@@ -85,11 +87,21 @@ class MainActivity : FragmentActivity() {
             val locked by viewModel.locked.collectAsState()
             val keepOutOfRecents = snapshot?.settings?.let { it.hideInSwitcher || it.appLock } == true
             LaunchedEffect(keepOutOfRecents) { hideFromRecents(keepOutOfRecents) }
-            LeftoverTheme(snapshot?.settings?.themeMode ?: ThemeMode.SYSTEM, snapshot?.settings?.pureBlack == true, snapshot?.settings?.accent ?: app.leftover.data.Accent.LIME, snapshot?.settings?.font ?: app.leftover.data.AppFont.MANROPE) {
+            LeftoverTheme(snapshot?.settings?.themeMode ?: ThemeMode.SYSTEM, snapshot?.settings?.pureBlack == true, snapshot?.settings?.accent ?: app.leftover.data.Accent.LIME) {
+                // The clock and icons follow the app's own light or dark choice, not only the phone's, and turn light over an ink top.
+                val dark = app.leftover.ui.theme.Leftover.colors.isDark
+                val light = dark || (app.leftover.ui.components.InkTops.showing > 0 && !locked)
+                LaunchedEffect(dark, light) {
+                    val clear = android.graphics.Color.TRANSPARENT
+                    val style = if (dark) SystemBarStyle.dark(clear) else SystemBarStyle.light(clear, clear)
+                    enableEdgeToEdge(statusBarStyle = if (light) SystemBarStyle.dark(clear) else style, navigationBarStyle = style)
+                }
+                androidx.compose.runtime.CompositionLocalProvider(app.leftover.ui.components.LocalBuddy provides (snapshot?.settings?.company ?: app.leftover.domain.BuddyChoice())) {
                 Box(Modifier.fillMaxSize()) {
                     // While locked, nothing under the lock screen is drawn for screen readers either.
                     Box(Modifier.fillMaxSize().then(if (locked) Modifier.clearAndSetSemantics {} else Modifier)) { AppNav(viewModel) }
                     if (locked) LockScreen(hasPin = snapshot?.settings?.hasPin == true, onTryPin = { pin, done -> viewModel.tryPin(pin, done) }, onUnlocked = viewModel::unlock)
+                }
                 }
             }
         }

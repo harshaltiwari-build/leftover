@@ -48,6 +48,12 @@ class HeroStateTest {
         assertEquals("See options", h.action)
     }
 
+    @Test fun `over with no bills or goals doesn't blame bill or goal money`() {
+        val spent = TransactionEntity(id = 1, type = TxType.EXPENSE, amount = rupees(600), accountId = 1, categoryId = 1, occurredAt = at(mid))
+        val h = HeroState.of(ledger(mid, listOf(bank(0)), listOf(spent)), 0, false)
+        assertEquals("You've spent more than your accounts hold. Adding money that came in covers it.", h.line)
+    }
+
     @Test fun `payday celebrates and offers last cycle's recap when there was one`() {
         val payday = LocalDate.of(2026, 12, 1)
         val last = TransactionEntity(id = 1, type = TxType.EXPENSE, amount = rupees(500), accountId = 1, categoryId = 1, occurredAt = at(payday.minusDays(5)))

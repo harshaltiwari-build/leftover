@@ -22,7 +22,7 @@ class BudgetJourneyTest : JourneyBase() {
     @Test fun settingOneMonthlyBudgetFromPlan() {
         seedExpense("Swiggy", 1_500)
         launchHome()
-        navigate { compose.onNodeWithText("Plan").performClick() }
+        navigate { tab("Plan").performClick() }
         compose.waitUntilAtLeastOneExists(hasText("How much do you want to spend this cycle?"), 10_000)
         compose.onNode(hasSetTextAction() and hasContentDescription("Spending budget")).performScrollTo().performTextInput("12000")
         compose.onNodeWithText("Set ₹12,000").performScrollTo().performClick()

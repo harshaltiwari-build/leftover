@@ -1,5 +1,6 @@
 package app.leftover.e2e
 
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
@@ -23,7 +24,8 @@ class NothingLeftJourneyTest : JourneyBase() {
         launchHome()
         compose.waitUntilAtLeastOneExists(hasText("Nothing left to spend"), 10_000)
         compose.onNodeWithText("Essentials only until payday. Add money that came in to update this.").assertExists()
-        compose.onNodeWithText("Not logged yet").assertExists()
+        compose.onNodeWithText("How?").performClick()
+        waitForText("Not logged yet")
         compose.onNodeWithText("of ₹7", substring = true).assertDoesNotExist()
     }
 }

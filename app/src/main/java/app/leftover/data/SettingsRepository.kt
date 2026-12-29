@@ -20,16 +20,11 @@ enum class ThemeMode { SYSTEM, LIGHT, DARK }
 /** The brand highlight colour, picked in Settings → Appearance. */
 enum class Accent(val label: String) { LIME("Lime"), LAVENDER("Lavender"), PEACH("Peach"), SKY("Sky") }
 
-/** The app's font. Bricolage is used for big numbers and titles only, with Manrope for reading. */
-enum class AppFont(val label: String, val note: String) {
-    MANROPE("Manrope", "Clean and friendly. The default."),
-    BRICOLAGE("Bricolage", "Bold titles and numbers, Manrope for reading."),
-    JAKARTA("Jakarta", "Softer and rounder, everywhere."),
-}
-
 data class Settings(
     val onboarded: Boolean = false,
     val name: String = "",
+    /** Your own UPI id, put in reminders to friends who owe you. */
+    val upiId: String? = null,
     val paydayDay: Int = 1,
     val incomeType: String = "Salary",
     val usualIncome: Long = 0,
@@ -42,14 +37,17 @@ data class Settings(
     val billReminders: Boolean = false,
     val paydayReminder: Boolean = false,
     val budgetAlerts: Boolean = false,
-    val weeklyCheckIn: Boolean = false,
     /** Master switch for reading bank texts. Off until the user turns it on. */
     val smsTracking: Boolean = false,
+    /** After a restore: bank texts from this time on haven't been read yet. 0 when there's nothing to catch up on. */
+    val smsCatchUpSince: Long = 0,
     /** Backup protection: the salt and the key (wrapped by Android Keystore). Null when backups are not passphrase-protected. */
     /** Plan on the leanest recent month and treat the rest as a buffer. */
     val irregularIncome: Boolean = false,
     /** Language the voice recogniser listens for: "en-IN" or "hi-IN". */
     val voiceLanguage: String = "en-IN",
+    /** How the Budgets page counts: by pay cycle, week or calendar month. */
+    val budgetView: app.leftover.domain.BudgetView = app.leftover.domain.BudgetView.PAYDAY,
     /** Lets other apps hand entries to Leftover through a link. They only ever land in the review queue. */
     val acceptLinks: Boolean = false,
     /** Reads payment-app notifications from the apps in [notificationApps]. Needs Notification access in Android settings. */
@@ -70,8 +68,6 @@ data class Settings(
     val backupEveryDays: Int = 7,
     val lastBackupAt: Long = 0,
     /** Look for a new version once a day. Off until you switch it on: Leftover goes online only when asked. */
-    val autoCheckUpdates: Boolean = false,
-    val lastUpdateCheckAt: Long = 0,
     val lastBackupError: String? = null,
     /** True black behind dark mode, for OLED screens. */
     val pureBlack: Boolean = false,
@@ -88,11 +84,17 @@ data class Settings(
     val accent: Accent = Accent.LIME,
     /** Day-to-day spending you mean to keep to each cycle, in paise. 0 means "add up my category limits". */
     val spendingBudget: Long = 0,
-    val font: AppFont = AppFont.MANROPE,
+    /** What you want in your accounts at the end of [yearTargetYear]; 0 is none. */
+    val yearTarget: Long = 0,
+    val yearTargetYear: Int = 0,
     /** File name of your profile photo in the app's private folder, or null for your initial. */
     val profilePhoto: String? = null,
     /** Add a clearly read, successful payment screenshot without showing the confirm screen first (with Undo). Off by default. */
     val autoSaveScreenshots: Boolean = false,
+    /** Which of Leftover's characters keeps you company, and where. */
+    val company: app.leftover.domain.BuddyChoice = app.leftover.domain.BuddyChoice(),
+    /** Pages that still have to explain themselves, by [app.leftover.domain.TipPage] name. Filled when setup ends, or when you ask for the tips again. */
+    val tipsLeft: Set<String> = emptySet(),
 ) {
     val hasPin: Boolean get() = pinHash != null && pinSalt != null
     val backupProtected: Boolean get() = backupSalt != null && backupWrappedKey != null
@@ -102,11 +104,13 @@ class SettingsRepository(private val context: Context) {
     companion object {
         /** ₹1 crore: anything higher is a typo, not a budget. */
         const val MAX_BUDGET = app.leftover.domain.MonthlyBudget.MAX
+        private const val NO_BUDDY = "NONE"
     }
 
     private object Keys {
         val onboarded = booleanPreferencesKey("onboarded")
         val name = stringPreferencesKey("name")
+        val upiId = stringPreferencesKey("upi_id")
         val paydayDay = intPreferencesKey("payday_day")
         val incomeType = stringPreferencesKey("income_type")
         val usualIncome = longPreferencesKey("usual_income")
@@ -117,9 +121,9 @@ class SettingsRepository(private val context: Context) {
         val billReminders = booleanPreferencesKey("bill_reminders")
         val paydayReminder = booleanPreferencesKey("payday_reminder")
         val budgetAlerts = booleanPreferencesKey("budget_alerts")
-        val weeklyCheckIn = booleanPreferencesKey("weekly_check_in")
         val reminderSent = stringSetPreferencesKey("reminder_sent")
         val smsTracking = booleanPreferencesKey("sms_tracking")
+        val smsCatchUpSince = longPreferencesKey("sms_catch_up_since")
         val acceptLinks = booleanPreferencesKey("accept_links")
         val captureNotifications = booleanPreferencesKey("capture_notifications")
         val smsAutoSave = booleanPreferencesKey("sms_auto_save")
@@ -130,16 +134,20 @@ class SettingsRepository(private val context: Context) {
         val notificationApps = stringSetPreferencesKey("notification_apps")
         val irregularIncome = booleanPreferencesKey("irregular_income")
         val voiceLanguage = stringPreferencesKey("voice_language")
+        val budgetView = stringPreferencesKey("budget_view")
         val backupSalt = stringPreferencesKey("backup_salt")
         val backupWrappedKey = stringPreferencesKey("backup_wrapped_key")
         val autoBackup = booleanPreferencesKey("auto_backup")
         val backupFolder = stringPreferencesKey("backup_folder")
         val backupEveryDays = intPreferencesKey("backup_every_days")
         val lastBackupAt = longPreferencesKey("last_backup_at")
-        val autoCheckUpdates = booleanPreferencesKey("auto_check_updates")
-        val lastUpdateCheckAt = longPreferencesKey("last_update_check_at")
         val lastBackupError = stringPreferencesKey("last_backup_error")
         val pureBlack = booleanPreferencesKey("pure_black")
+        val buddy = stringPreferencesKey("buddy")
+        val buddyPeeks = booleanPreferencesKey("buddy_peeks")
+        val buddyEmpty = booleanPreferencesKey("buddy_empty")
+        val buddyPicture = booleanPreferencesKey("buddy_picture")
+        val tipsLeft = stringSetPreferencesKey("tips_left")
         val dailyLog = booleanPreferencesKey("daily_log")
         val backupReminder = booleanPreferencesKey("backup_reminder")
         val pinHash = stringPreferencesKey("pin_hash")
@@ -148,7 +156,8 @@ class SettingsRepository(private val context: Context) {
         val pinLockedUntil = longPreferencesKey("pin_locked_until")
         val accent = stringPreferencesKey("accent")
         val spendingBudget = longPreferencesKey("spending_budget")
-        val font = stringPreferencesKey("font")
+        val yearTarget = longPreferencesKey("year_target")
+        val yearTargetYear = androidx.datastore.preferences.core.intPreferencesKey("year_target_year")
         val profilePhoto = stringPreferencesKey("profile_photo")
         val autoSaveScreenshots = booleanPreferencesKey("auto_save_screenshots")
     }
@@ -158,6 +167,7 @@ class SettingsRepository(private val context: Context) {
     private fun Preferences.toSettings() = Settings(
         onboarded = this[Keys.onboarded] ?: false,
         name = this[Keys.name] ?: "",
+        upiId = this[Keys.upiId],
         paydayDay = this[Keys.paydayDay] ?: 1,
         incomeType = this[Keys.incomeType] ?: "Salary",
         usualIncome = this[Keys.usualIncome] ?: 0,
@@ -168,8 +178,8 @@ class SettingsRepository(private val context: Context) {
         billReminders = this[Keys.billReminders] ?: false,
         paydayReminder = this[Keys.paydayReminder] ?: false,
         budgetAlerts = this[Keys.budgetAlerts] ?: false,
-        weeklyCheckIn = this[Keys.weeklyCheckIn] ?: false,
         smsTracking = this[Keys.smsTracking] ?: false,
+        smsCatchUpSince = this[Keys.smsCatchUpSince] ?: 0L,
         acceptLinks = this[Keys.acceptLinks] ?: false,
         captureNotifications = this[Keys.captureNotifications] ?: false,
         smsAutoSave = this[Keys.smsAutoSave] ?: true,
@@ -180,16 +190,24 @@ class SettingsRepository(private val context: Context) {
         notificationApps = this[Keys.notificationApps] ?: emptySet(),
         irregularIncome = this[Keys.irregularIncome] ?: false,
         voiceLanguage = this[Keys.voiceLanguage] ?: "en-IN",
+        budgetView = app.leftover.domain.BudgetPeriod.parse(this[Keys.budgetView]),
         backupSalt = this[Keys.backupSalt],
         backupWrappedKey = this[Keys.backupWrappedKey],
         autoBackup = this[Keys.autoBackup] ?: false,
         backupFolder = this[Keys.backupFolder],
         backupEveryDays = this[Keys.backupEveryDays] ?: 7,
         lastBackupAt = this[Keys.lastBackupAt] ?: 0L,
-        autoCheckUpdates = this[Keys.autoCheckUpdates] ?: false,
-        lastUpdateCheckAt = this[Keys.lastUpdateCheckAt] ?: 0L,
         lastBackupError = this[Keys.lastBackupError],
         pureBlack = this[Keys.pureBlack] ?: false,
+        company = app.leftover.domain.BuddyChoice(
+            buddy = when (val name = this[Keys.buddy]) {
+                null -> app.leftover.domain.Buddy.PENNY
+                NO_BUDDY -> null
+                else -> app.leftover.domain.Buddy.entries.firstOrNull { it.name == name } ?: app.leftover.domain.Buddy.PENNY
+            },
+            peeks = this[Keys.buddyPeeks] ?: true, onEmptyPages = this[Keys.buddyEmpty] ?: true, asPicture = this[Keys.buddyPicture] ?: false,
+        ),
+        tipsLeft = this[Keys.tipsLeft].orEmpty(),
         dailyLog = this[Keys.dailyLog] ?: false,
         backupReminder = this[Keys.backupReminder] ?: false,
         pinHash = this[Keys.pinHash],
@@ -197,8 +215,9 @@ class SettingsRepository(private val context: Context) {
         pinFailures = this[Keys.pinFailures] ?: 0,
         pinLockedUntil = this[Keys.pinLockedUntil] ?: 0L,
         spendingBudget = (this[Keys.spendingBudget] ?: 0L).coerceAtLeast(0),
+        yearTarget = (this[Keys.yearTarget] ?: 0L).coerceAtLeast(0),
+        yearTargetYear = this[Keys.yearTargetYear] ?: 0,
         accent = this[Keys.accent]?.let { runCatching { Accent.valueOf(it) }.getOrNull() } ?: Accent.LIME,
-        font = this[Keys.font]?.let { runCatching { AppFont.valueOf(it) }.getOrNull() } ?: AppFont.MANROPE,
         profilePhoto = this[Keys.profilePhoto]?.takeIf(ProfilePhotoStore::isSafeName),
         autoSaveScreenshots = this[Keys.autoSaveScreenshots] ?: false,
     )
@@ -216,6 +235,7 @@ class SettingsRepository(private val context: Context) {
     suspend fun restore(backup: BackupSettings) {
         context.dataStore.edit {
             it[Keys.name] = backup.name
+            if (backup.upiId == null) it.remove(Keys.upiId) else it[Keys.upiId] = backup.upiId
             it[Keys.paydayDay] = backup.paydayDay
             it[Keys.incomeType] = backup.incomeType
             it[Keys.usualIncome] = backup.usualIncome
@@ -223,6 +243,8 @@ class SettingsRepository(private val context: Context) {
             it[Keys.themeMode] = backup.themeMode.name
             it[Keys.billReminders] = backup.billReminders
             it[Keys.irregularIncome] = backup.irregularIncome
+            it[Keys.yearTarget] = backup.yearTarget
+            it[Keys.yearTargetYear] = backup.yearTargetYear
             it[Keys.voiceLanguage] = backup.voiceLanguage
             it[Keys.onboarded] = true
         }
@@ -230,8 +252,6 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun clear() = context.dataStore.edit { it.clear() }
 
-    suspend fun setAutoCheckUpdates(value: Boolean) = context.dataStore.edit { it[Keys.autoCheckUpdates] = value }
-    suspend fun setLastUpdateCheckAt(at: Long) = context.dataStore.edit { it[Keys.lastUpdateCheckAt] = at }
     suspend fun setAutoSaveScreenshots(value: Boolean) = context.dataStore.edit { it[Keys.autoSaveScreenshots] = value }
 
     /** Only names the photo store made are kept; anything else clears the photo. */
@@ -245,7 +265,6 @@ class SettingsRepository(private val context: Context) {
     suspend fun setBillReminders(value: Boolean) = context.dataStore.edit { it[Keys.billReminders] = value }
     suspend fun setPaydayReminder(value: Boolean) = context.dataStore.edit { it[Keys.paydayReminder] = value }
     suspend fun setBudgetAlerts(value: Boolean) = context.dataStore.edit { it[Keys.budgetAlerts] = value }
-    suspend fun setWeeklyCheckIn(value: Boolean) = context.dataStore.edit { it[Keys.weeklyCheckIn] = value }
     suspend fun reminderSent(): Set<String> = context.dataStore.data.first()[Keys.reminderSent] ?: emptySet()
     suspend fun setReminderSent(keys: Set<String>) = context.dataStore.edit { it[Keys.reminderSent] = keys }
     suspend fun setBackupKey(salt: String?, wrappedKey: String?) = context.dataStore.edit {
@@ -262,6 +281,7 @@ class SettingsRepository(private val context: Context) {
     }
     suspend fun setIrregularIncome(value: Boolean) = context.dataStore.edit { it[Keys.irregularIncome] = value }
     suspend fun setVoiceLanguage(value: String) = context.dataStore.edit { it[Keys.voiceLanguage] = value }
+    suspend fun setBudgetView(value: app.leftover.domain.BudgetView) = context.dataStore.edit { it[Keys.budgetView] = value.name }
     suspend fun setIncome(incomeType: String, usualIncome: Long) = context.dataStore.edit { it[Keys.incomeType] = incomeType; it[Keys.usualIncome] = usualIncome }
     suspend fun setAcceptLinks(value: Boolean) = context.dataStore.edit { it[Keys.acceptLinks] = value }
     suspend fun keepSubscription(id: Long) = context.dataStore.edit { it[Keys.keptSubscriptions] = (it[Keys.keptSubscriptions] ?: emptySet()) + id.toString() }
@@ -277,11 +297,21 @@ class SettingsRepository(private val context: Context) {
         it[Keys.notificationApps] = if (allowed) current + packageName else current - packageName
     }
     suspend fun setSmsTracking(value: Boolean) = context.dataStore.edit { it[Keys.smsTracking] = value }
+    suspend fun setSmsCatchUpSince(at: Long) = context.dataStore.edit { it[Keys.smsCatchUpSince] = at }
     suspend fun setPaydayDay(value: Int) = context.dataStore.edit { it[Keys.paydayDay] = value }
+    suspend fun setUpiId(value: String?) = context.dataStore.edit { if (value == null) it.remove(Keys.upiId) else it[Keys.upiId] = value }
     suspend fun setName(value: String) = context.dataStore.edit { it[Keys.name] = value }
+    suspend fun setYearTarget(paise: Long, year: Int) = context.dataStore.edit { it[Keys.yearTarget] = paise.coerceIn(0, MAX_BUDGET * 100); it[Keys.yearTargetYear] = year }
     suspend fun setSpendingBudget(paise: Long) = context.dataStore.edit { it[Keys.spendingBudget] = paise.coerceIn(0, MAX_BUDGET) }
     suspend fun setAccent(value: Accent) = context.dataStore.edit { it[Keys.accent] = value.name }
-    suspend fun setFont(value: AppFont) = context.dataStore.edit { it[Keys.font] = value.name }
+    suspend fun setCompany(value: app.leftover.domain.BuddyChoice) = context.dataStore.edit {
+        it[Keys.buddy] = value.buddy?.name ?: NO_BUDDY
+        it[Keys.buddyPeeks] = value.peeks
+        it[Keys.buddyEmpty] = value.onEmptyPages
+        it[Keys.buddyPicture] = value.asPicture
+    }
+    suspend fun setTipsLeft(pages: Set<String>) = context.dataStore.edit { it[Keys.tipsLeft] = pages }
+    suspend fun finishTips(page: String) = context.dataStore.edit { it[Keys.tipsLeft] = it[Keys.tipsLeft].orEmpty() - page }
     suspend fun setPureBlack(value: Boolean) = context.dataStore.edit { it[Keys.pureBlack] = value }
     suspend fun setDailyLog(value: Boolean) = context.dataStore.edit { it[Keys.dailyLog] = value }
     suspend fun setBackupReminder(value: Boolean) = context.dataStore.edit { it[Keys.backupReminder] = value }

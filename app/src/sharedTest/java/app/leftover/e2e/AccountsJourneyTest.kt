@@ -28,8 +28,7 @@ class AccountsJourneyTest : JourneyBase() {
     @Test fun accountsCanBeAddedEditedAndHidden() {
         launchHome()
         navigate { compose.onNodeWithContentDescription("Your profile").performClick() }
-        navigate { compose.onNodeWithContentDescription("Settings").performClick() }
-        navigate { compose.onNodeWithText("Accounts and cards").performScrollTo().performClick() }
+        navigate { compose.onNodeWithText("Accounts").performScrollTo().performClick() }
         waitForText("Main account")
 
         navigate { compose.onNodeWithText("Main account").performClick() }

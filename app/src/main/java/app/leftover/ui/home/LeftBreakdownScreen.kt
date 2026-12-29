@@ -1,18 +1,17 @@
 package app.leftover.ui.home
 
-import androidx.compose.foundation.background
+import app.leftover.ui.components.travelsAsTitle
+import app.leftover.ui.components.PinnedNumber
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import app.leftover.ui.components.RollingAmount
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
@@ -24,7 +23,6 @@ import app.leftover.ui.components.LabeledField
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import app.leftover.data.Snapshot
 import app.leftover.data.db.AccountEntity
@@ -38,7 +36,6 @@ import app.leftover.ui.components.Divider
 import app.leftover.ui.components.SectionLabel
 import app.leftover.ui.components.ToggleRow
 import app.leftover.ui.theme.Leftover
-import app.leftover.ui.theme.Radius
 import app.leftover.ui.theme.Type
 
 /** "How is this calculated?": every number behind Left to spend, with accounts you can include or exclude. */
@@ -56,23 +53,26 @@ fun LeftBreakdownScreen(snapshot: Snapshot, onBack: () -> Unit, onSetIncluded: (
     val shownLeft = left.left + extra
     val shownPerDay = if (extra > 0) maxOf(shownLeft, 0L) / left.daysUntilPayday.coerceAtLeast(1) else left.perDay
 
-    Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding()) {
-        Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    app.leftover.ui.components.InkPage(
+        pinned = { c -> PinnedNumber("How this is calculated", shownLeft, hidden, if (shownLeft < 0) c.emberText else c.heroNumber) }, bottom = 40.dp, spacing = 20.dp,
+        head = { c ->
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             BackButton(onBack)
-            Text("How this is calculated", style = Type.title, color = c.ink)
+            Text("How this is calculated", style = Type.h2, color = c.ink, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f).semantics { heading() }.travelsAsTitle())
         }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(Modifier.fillMaxWidth().clip(Radius.lg).background(c.hero).padding(horizontal = 20.dp, vertical = 18.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column {
-                    Text(if (extra > 0) "If it arrives" else "Left to spend", style = Type.caption, color = c.onHeroMuted)
-                    Amount(shownLeft, hidden, Type.display36, color = c.heroNumber)
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text("Per day · ${left.daysUntilPayday} ${if (left.daysUntilPayday == 1) "day" else "days"}", style = Type.caption, color = c.onHeroMuted)
-                    Amount(shownPerDay, hidden, Type.h2, color = c.onHero)
-                }
+        Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f)) {
+                Text(if (extra > 0) "If it arrives" else "Left to spend", style = Type.caption, color = c.onHeroMuted)
+                RollingAmount(shownLeft, hidden, Type.display48, color = if (shownLeft < 0) c.emberText else c.heroNumber)
             }
-
+            Column(horizontalAlignment = Alignment.End) {
+                Text("Per day · ${left.daysUntilPayday} ${if (left.daysUntilPayday == 1) "day" else "days"}", style = Type.caption, color = c.onHeroMuted)
+                Amount(shownPerDay, hidden, Type.h2, color = c.onHero)
+            }
+        }}
+        },
+    ) {
             Card(padding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)) {
                 SectionTotal("Money in accounts", left.inAccounts, hidden, minus = false)
                 spendable.forEach { account ->
@@ -110,10 +110,9 @@ fun LeftBreakdownScreen(snapshot: Snapshot, onBack: () -> Unit, onSetIncluded: (
             }
             Text(
                 "Transfers between your own accounts and card repayments are never counted as spending. Money already saved into goals sits in a goal-savings account and isn't counted here.",
-                style = Type.small, color = c.muted, modifier = Modifier.padding(horizontal = 4.dp),
+                style = Type.small, color = c.muted,
             )
         }
-    }
 }
 
 @Composable
@@ -131,7 +130,7 @@ private fun SectionTotal(label: String, amount: Long, hidden: Boolean, minus: Bo
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         SectionLabel(label)
         Row {
-            if (minus && !hidden) Text("− ", style = Type.bodyExtra, color = c.ink)
+            if (minus && !hidden && amount != 0L) Text("−", style = Type.bodyExtra, color = c.ink)
             Amount(amount, hidden, Type.bodyExtra, color = c.ink)
         }
     }

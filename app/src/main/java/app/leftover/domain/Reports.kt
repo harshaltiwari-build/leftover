@@ -37,15 +37,19 @@ data class DateSpan(val start: LocalDate, val end: LocalDate) {
 
 enum class RangePreset(val label: String) {
     THIS_CYCLE("This cycle"),
+    LAST_3_MONTHS("3 months"),
+    LAST_6_MONTHS("6 months"),
+    THIS_YEAR("This year"),
+    CUSTOM("Pick dates"),
     LAST_CYCLE("Last cycle"),
     TODAY("Today"),
     LAST_7("Last 7 days"),
     LAST_30("Last 30 days"),
     THIS_MONTH("This month"),
-    LAST_MONTH("Last month"),
-    LAST_3_MONTHS("Last 3 months"),
-    THIS_YEAR("This year"),
-    CUSTOM("Custom");
+    LAST_MONTH("Last month");
+
+    /** Long enough to draw one point a month. */
+    val byMonth: Boolean get() = this == LAST_3_MONTHS || this == LAST_6_MONTHS || this == THIS_YEAR
 
     /** The days this preset covers on [today]. [CUSTOM] falls back to the current cycle until dates are picked. */
     fun span(today: LocalDate, cycle: PayCycle): DateSpan = when (this) {
@@ -57,12 +61,16 @@ enum class RangePreset(val label: String) {
         THIS_MONTH -> DateSpan(today.withDayOfMonth(1), today)
         LAST_MONTH -> YearMonth.from(today).minusMonths(1).let { DateSpan(it.atDay(1), it.atEndOfMonth()) }
         LAST_3_MONTHS -> DateSpan(YearMonth.from(today).minusMonths(2).atDay(1), today)
+        LAST_6_MONTHS -> DateSpan(YearMonth.from(today).minusMonths(5).atDay(1), today)
         THIS_YEAR -> DateSpan(today.withDayOfYear(1), today)
     }
 }
 
 /** One bar in the money in / money out chart: a day, a week or a month depending on the span's length. */
 data class ReportBucket(val label: String, val span: DateSpan, val income: Paise, val spent: Paise)
+
+/** What was spent from one account, by your own share. */
+data class AccountSpend(val account: app.leftover.data.db.AccountEntity, val spent: Paise)
 
 data class MerchantTotal(val name: String, val spent: Paise, val count: Int)
 
@@ -79,7 +87,13 @@ data class RangeReport(
     val merchants: List<MerchantTotal>,
     /** Expenses and refunds in the span, newest first. */
     val entries: List<TransactionEntity>,
+    val accounts: List<AccountSpend>,
+    /** Your share of bills a friend paid: spent, but not from any account of yours. */
+    val paidByFriends: Paise,
 ) {
+    /** The biggest single spends, by your own share. */
+    fun biggest(limit: Int): List<TransactionEntity> = entries.filter { it.type == TxType.EXPENSE && ownShare(it) > 0 }.sortedByDescending { ownShare(it) }.take(limit)
+
     val net: Paise get() = income - spent
     val perDay: Paise get() = spent / span.days.coerceAtLeast(1)
 
@@ -125,8 +139,16 @@ data class RangeReport(
                 feelings = feelings,
                 merchants = merchants,
                 entries = spends.sortedByDescending { it.occurredAt },
+                accounts = ledger.accounts.map { a -> AccountSpend(a, spends.filter { it.accountId == a.id }.sumOf { ownShare(it) }) }.filter { it.spent > 0 }.sortedByDescending { it.spent },
+                paidByFriends = ledger.shared.othersPaidShare(cycle),
             )
         }
+
+        /** One total for each month in [span]. */
+        fun months(ledger: Ledger, span: DateSpan): List<ReportBucket> = monthSpans(span).map { (name, days) -> ReportBucket(name, days, ledger.income(days.asCycle()), ledger.totalSpent(days.asCycle())) }
+
+        private fun monthSpans(span: DateSpan): List<Pair<String, DateSpan>> = generateSequence(YearMonth.from(span.start)) { it.plusMonths(1) }.takeWhile { !it.atDay(1).isAfter(span.end) }
+            .map { m -> maxOf(m.atDay(1), span.start).let { DateTimeFormatter.ofPattern("MMM", Locale.ENGLISH).format(it) to DateSpan(it, minOf(m.atEndOfMonth(), span.end)) } }.toList()
 
         /** Up to two weeks: one bar a day. Up to three months: one a week, starting Monday. Longer: one a month. */
         fun buckets(span: DateSpan): List<Pair<String, DateSpan>> {
@@ -145,14 +167,7 @@ data class RangeReport(
                         out += f.format(s) to DateSpan(s, e); d = d.plusWeeks(1)
                     }
                 }
-                else -> {
-                    var m = YearMonth.from(span.start)
-                    val f = DateTimeFormatter.ofPattern("MMM", Locale.ENGLISH)
-                    while (!m.atDay(1).isAfter(span.end)) {
-                        val s = maxOf(m.atDay(1), span.start); val e = minOf(m.atEndOfMonth(), span.end)
-                        out += f.format(s) to DateSpan(s, e); m = m.plusMonths(1)
-                    }
-                }
+                else -> out += monthSpans(span)
             }
             return out
         }

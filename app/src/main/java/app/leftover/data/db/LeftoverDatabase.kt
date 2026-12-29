@@ -33,10 +33,11 @@ import androidx.room.RoomDatabase
         CardPerkEntity::class,
         ChallengeEntity::class,
         RecurringSplitEntity::class,
+        ImportEntity::class,
     ],
-    version = 9,
+    version = 12,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9)],
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10), AutoMigration(from = 10, to = 11), AutoMigration(from = 11, to = 12)],
 )
 abstract class LeftoverDatabase : RoomDatabase() {
     abstract fun accounts(): AccountDao
@@ -49,10 +50,21 @@ abstract class LeftoverDatabase : RoomDatabase() {
     abstract fun sms(): SmsDao
     abstract fun emis(): EmiDao
     abstract fun more(): MoreDao
+    abstract fun imports(): ImportDao
 
     companion object {
-        fun create(context: Context): LeftoverDatabase =
-            Room.databaseBuilder(context, LeftoverDatabase::class.java, "leftover.db").build()
+        fun create(context: Context): LeftoverDatabase {
+            val builder = Room.databaseBuilder(context, LeftoverDatabase::class.java, DatabaseEncryption.NAME)
+            if (DatabaseEncryption.available) {
+                val passphrase = DatabaseEncryption.passphrase(context)
+                DatabaseEncryption.prepare(context, passphrase)
+                builder.openHelperFactory(net.zetetic.database.sqlcipher.SupportOpenHelperFactory(passphrase))
+                // Unlocking takes about half a second for every connection, and write-ahead logging opens five of them one after
+                // another at launch. One connection is plenty for this much data and opens the app about two seconds sooner.
+                builder.setJournalMode(JournalMode.TRUNCATE)
+            }
+            return builder.build()
+        }
     }
 }
 

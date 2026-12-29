@@ -96,7 +96,7 @@ private fun backOut(x: Float): Float {
 }
 
 /**
- * The app opening: the lime tile springs in, the L draws itself, the coin drops, the wordmark wipes out from behind the icon,
+ * The app opening: the tile springs in, the L draws itself, the coin drops, the wordmark wipes out from behind the icon,
  * then the whole lockup glides into the header of the welcome screen.
  * Returning users ([showWelcome] = false) get the same logo build, then a fade straight into the app.
  */
@@ -112,7 +112,7 @@ fun LaunchScreen(showWelcome: Boolean, restoreError: String?, onGetStarted: () -
     var finishedCalled by remember { mutableStateOf(false) }
 
     LaunchedEffect(end) {
-        if (end > 0f) clock.animateTo(end, tween(durationMillis = (end * 1000).toInt(), easing = LinearEasing))
+        if (end > 0f) clock.animateTo(end, tween(durationMillis = (end * if (showWelcome) 1000 else 600).toInt(), easing = LinearEasing))
         if (!showWelcome && !finishedCalled) {
             finishedCalled = true
             onFinished()
@@ -127,11 +127,9 @@ fun LaunchScreen(showWelcome: Boolean, restoreError: String?, onGetStarted: () -
         if (showWelcome) {
             WelcomeContent(progress = { index -> seg(t, T.WELCOME_START + index * 0.12f, T.WELCOME_START + 0.5f + index * 0.12f, easeOut) }, enabled = interactive, restoreError = restoreError, onGetStarted = onGetStarted, onRestore = onRestore)
         }
-        Lockup(t = t, showWelcome = showWelcome, maxWidth = maxWidth, maxHeight = maxHeight)
-        if (!showWelcome) {
-            val fade = seg(t, T.RETURNING_END - 0.35f, T.RETURNING_END)
-            Box(Modifier.fillMaxSize().alpha(fade).background(c.ground))
-        }
+        // Coming back, the logo lifts away as Home's sheet rises to take its place.
+        val leave = if (showWelcome) 0f else seg(t, T.RETURNING_END - 0.35f, T.RETURNING_END, easeOut)
+        Box(Modifier.fillMaxSize().graphicsLayer { translationY = -leave * 90.dp.toPx(); alpha = 1f - leave }) { Lockup(t = t, showWelcome = showWelcome, maxWidth = this@BoxWithConstraints.maxWidth, maxHeight = this@BoxWithConstraints.maxHeight) }
     }
 }
 
@@ -195,7 +193,7 @@ private fun Lockup(t: Float, showWelcome: Boolean, maxWidth: Dp, maxHeight: Dp) 
     if (ripple > 0f && ripple < 1f && glide == 0f) {
         Canvas(Modifier.fillMaxSize()) {
             val radius = (size.width * 0.12f) + size.width * 0.5f * ripple
-            drawCircle(MarkGeometry.lime.copy(alpha = 0.55f * (1f - ripple)), radius, Offset(size.width / 2f, centerY.dp.toPx()), style = Stroke(width = 3.dp.toPx()))
+            drawCircle(c.lime.copy(alpha = 0.55f * (1f - ripple)), radius, Offset(size.width / 2f, centerY.dp.toPx()), style = Stroke(width = 3.dp.toPx()))
         }
     }
 
@@ -256,12 +254,14 @@ private fun Lockup(t: Float, showWelcome: Boolean, maxWidth: Dp, maxHeight: Dp) 
 @Composable
 fun WelcomeContent(progress: (Int) -> Float, enabled: Boolean, restoreError: String?, onGetStarted: () -> Unit, onRestore: () -> Unit) {
     val c = Leftover.colors
-    Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 24.dp).padding(bottom = 28.dp)) {
+    // A short phone, or large text: less air around the picture, so the words never touch the button.
+    val short = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp / androidx.compose.ui.platform.LocalDensity.current.fontScale < 780
+    Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 24.dp).padding(bottom = if (short) 8.dp else 28.dp)) {
         Spacer(Modifier.height(20.dp + LOCKUP_HEIGHT.dp))
 
         Box(
             Modifier
-                .padding(top = 28.dp)
+                .padding(top = if (short) 12.dp else 28.dp)
                 .fillMaxWidth()
                 .height(330.dp)
                 .graphicsLayer {
@@ -282,10 +282,16 @@ fun WelcomeContent(progress: (Int) -> Float, enabled: Boolean, restoreError: Str
                 icon = LeftoverIcons.Phone,
                 modifier = Modifier.offset(y = 262.dp),
             )
+            // Two of the characters, come to say hello.
+            Row(Modifier.align(Alignment.BottomEnd).offset(y = 14.dp), horizontalArrangement = Arrangement.spacedBy((-14).dp)) {
+                listOf(app.leftover.domain.Buddy.CUTTING, app.leftover.domain.Buddy.PENNY).forEachIndexed { i, buddy ->
+                    app.leftover.ui.components.BuddyView(buddy, 78.dp, mood = if (i == 0) app.leftover.domain.Mood.CALM else app.leftover.domain.Mood.HAPPY)
+                }
+            }
         }
 
         Column(
-            Modifier.padding(top = 18.dp).graphicsLayer {
+            Modifier.padding(top = if (short) 2.dp else 18.dp, bottom = if (short) 12.dp else 16.dp).graphicsLayer {
                 alpha = progress(1)
                 translationY = (1f - progress(1)) * 18.dp.toPx()
             },
@@ -302,7 +308,7 @@ fun WelcomeContent(progress: (Int) -> Float, enabled: Boolean, restoreError: Str
                 alpha = progress(3)
                 translationY = (1f - progress(3)) * 26.dp.toPx()
             },
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(if (short) 4.dp else 12.dp),
         ) {
             LButton("Get started", onGetStarted, icon = LeftoverIcons.Arrow, enabled = enabled)
             LButton("I've used Leftover before — restore", onRestore, kind = ButtonKind.Quiet, enabled = enabled, height = 48.dp)

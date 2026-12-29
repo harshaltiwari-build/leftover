@@ -23,7 +23,7 @@ class OverUntilPaydayJourneyTest : JourneyBase() {
         }
         seedExpense("Myntra", 228)
         launchApp()
-        waitForText("This would come out of bill or goal money. Adding money that came in covers it.")
+        waitForText("You've spent more than your accounts hold. Adding money that came in covers it.")
         compose.onAllNodesWithText("₹28").onFirst().assertExists()
         navigate { compose.onNodeWithText("See options").performClick() }
         waitForText("Until payday")

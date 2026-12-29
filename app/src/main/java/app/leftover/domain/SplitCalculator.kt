@@ -3,7 +3,7 @@ package app.leftover.domain
 /** The person id that stands for "you" in shares, payers and settlements. Real people start at 1. */
 const val ME = 0L
 
-enum class SplitMode { EQUAL, EXACT, SHARES }
+enum class SplitMode { EQUAL, EXACT, PERCENT, SHARES }
 
 data class SplitResult(
     /** What each participant owes toward the bill. Always whole paise. */
@@ -26,14 +26,31 @@ object SplitCalculator {
         mode: SplitMode,
         exact: Map<Long, Paise> = emptyMap(),
         shares: Map<Long, Int> = emptyMap(),
+        /** Whole percentages, for [SplitMode.PERCENT]. They have to add up to 100 for the split to balance. */
+        percents: Map<Long, Int> = emptyMap(),
     ): SplitResult {
         if (participants.isEmpty() || total <= 0) return SplitResult(emptyMap(), total.coerceAtLeast(0))
         val amounts = when (mode) {
             SplitMode.EQUAL -> distribute(total, participants.associateWith { 1 })
             SplitMode.EXACT -> participants.associateWith { exact[it] ?: 0L }
+            SplitMode.PERCENT -> {
+                val each = participants.associateWith { (percents[it] ?: 0).coerceAtLeast(0) }
+                if (each.values.sum() == 100) distribute(total, each) else each.mapValues { (_, p) -> total * p / 100 }
+            }
             SplitMode.SHARES -> distribute(total, participants.associateWith { (shares[it] ?: 1).coerceAtLeast(0) })
         }
         return SplitResult(amounts, total)
+    }
+
+    /**
+     * Everyone's percentage when only some have been [typed]: the rest share what's left of 100 evenly, so typing one
+     * person's part is enough. Typed values are never changed.
+     */
+    fun fillPercents(participants: List<Long>, typed: Map<Long, Int>): Map<Long, Int> {
+        val open = participants.filter { it !in typed }
+        val left = (100 - participants.sumOf { typed[it] ?: 0 }).coerceAtLeast(0).toLong()
+        val filled = distribute(left, open.associateWith { 1 })
+        return participants.associateWith { typed[it] ?: filled.getValue(it).toInt() }
     }
 
     /**

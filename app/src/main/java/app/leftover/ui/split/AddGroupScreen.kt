@@ -1,5 +1,6 @@
 package app.leftover.ui.split
 
+import app.leftover.ui.UiFormat
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.height
@@ -31,12 +32,11 @@ import app.leftover.data.Snapshot
 import app.leftover.data.db.GroupEntity
 import app.leftover.data.db.GroupKind
 import app.leftover.domain.TripDates
-import app.leftover.ui.components.DateRangeDialog
+import app.leftover.ui.components.DateRangeSheet
 import java.time.LocalDate
 import app.leftover.domain.rupees
 import app.leftover.ui.components.BackButton
 import app.leftover.ui.components.ButtonKind
-import app.leftover.ui.components.CenteredHint
 import app.leftover.ui.components.Chip
 import app.leftover.ui.components.LButton
 import app.leftover.ui.components.LabeledField
@@ -62,10 +62,10 @@ fun AddGroupScreen(snapshot: Snapshot, onClose: () -> Unit, onAddPerson: () -> U
 
     Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding().imePadding().navigationBarsPadding().padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            BackButton(onClose, "Close", close = true)
-            Text("New group", style = Type.h2, color = c.ink)
-        }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 18.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        BackButton(onClose, "Close", close = true)
+        Text("New group", style = Type.h2, color = c.ink)
+    }
+        Column(Modifier.weight(1f).padding(top = 12.dp).verticalScroll(rememberScrollState()).padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SectionLabel("Kind")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -98,7 +98,7 @@ fun AddGroupScreen(snapshot: Snapshot, onClose: () -> Unit, onAddPerson: () -> U
                         }
                         Chip("Add friend", false, onAddPerson, icon = LeftoverIcons.Plus, dashed = true)
                     }
-                    Text("You're always in the group.", style = Type.small, color = c.muted, modifier = Modifier.padding(horizontal = 4.dp))
+                    Text("You're always in the group.", style = Type.small, color = c.muted)
                 }
             }
         }
@@ -108,8 +108,8 @@ fun AddGroupScreen(snapshot: Snapshot, onClose: () -> Unit, onAddPerson: () -> U
             onClose()
         })
     }
-    if (pickingDates) {
-        DateRangeDialog("When is it?", "Done", startDay?.let(LocalDate::ofEpochDay), endDay?.let(LocalDate::ofEpochDay),
-            onPicked = { s, e -> startDay = s.toEpochDay(); endDay = e.toEpochDay() }, onDismiss = { pickingDates = false })
-    }
+    DateRangeSheet(
+        pickingDates, "When is it?", startDay?.let(LocalDate::ofEpochDay), endDay?.let(LocalDate::ofEpochDay), LocalDate.now(), latest = null, confirm = { "Use ${UiFormat.count(it, "day")}" },
+        onPicked = { s, e -> startDay = s.toEpochDay(); endDay = e.toEpochDay() }, onDismiss = { pickingDates = false },
+    )
 }

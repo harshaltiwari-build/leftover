@@ -1,7 +1,5 @@
 package app.leftover.ui.sms
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -9,13 +7,11 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -30,8 +26,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.leftover.data.Snapshot
 import app.leftover.data.db.CategoryKind
-import app.leftover.ui.components.BackButton
-import app.leftover.ui.components.ButtonKind
 import app.leftover.ui.components.Card
 import app.leftover.ui.components.CategoryTile
 import app.leftover.ui.components.Chip
@@ -54,12 +48,8 @@ fun RulesScreen(snapshot: Snapshot, onBack: () -> Unit, onAdd: (String, Long) ->
     var categoryId by rememberSaveable { mutableStateOf<Long?>(null) }
     val valid = pattern.trim().length >= 2 && categoryId != null
 
-    Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            BackButton(onBack)
-            Text("Capture rules", style = Type.h2, color = c.ink)
-        }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).imePadding().navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    app.leftover.ui.components.SheetPage({ app.leftover.ui.components.PageHead("Capture rules", onBack) }) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).imePadding().navigationBarsPadding().padding(horizontal = 20.dp).padding(top = 20.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(
                 "When a bank text names a merchant that contains the words below, Leftover files it under the category you pick. Capital letters and punctuation don't matter.",
                 style = Type.caption, color = c.muted,
@@ -75,7 +65,7 @@ fun RulesScreen(snapshot: Snapshot, onBack: () -> Unit, onAdd: (String, Long) ->
                     categories.forEach { cat -> Chip(cat.name, categoryId == cat.id, { categoryId = cat.id }) }
                 }
                 Spacer(Modifier.height(14.dp))
-                LButton("Add rule", enabled = valid, kind = ButtonKind.Lime, height = 48.dp, onClick = {
+                LButton("Add rule", enabled = valid, height = 48.dp, onClick = {
                     onAdd(pattern.trim(), categoryId!!)
                     pattern = ""
                     categoryId = null

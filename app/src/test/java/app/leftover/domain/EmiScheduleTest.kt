@@ -42,32 +42,6 @@ class EmiScheduleTest {
         assertEquals(15303L, owed / 100)
     }
 
-    @Test fun prepayingWithoutInterestShortensByWholeInstalments() {
-        val p = EmiSchedule.prepay(emi, rupees(6000))!!
-        assertEquals(3, p.monthsSaved)
-        assertEquals(5, p.newRemainingMonths)
-        assertEquals(0L, p.interestSaved)
-    }
-
-    @Test fun prepayingWithInterestSavesMonthsAndInterest() {
-        val p = EmiSchedule.prepay(emi.copy(annualRateBps = 1200), rupees(5000))!!
-        assertTrue(p.monthsSaved in 2..3)
-        assertTrue(p.interestSaved > 0)
-    }
-
-    @Test fun prepayingEverythingEndsThePlan() {
-        val owed = EmiSchedule.outstanding(emi.monthlyAmount, 8, null)
-        val p = EmiSchedule.prepay(emi, owed)!!
-        assertEquals(0, p.newRemainingMonths)
-        assertEquals(8, p.monthsSaved)
-    }
-
-    @Test fun nonsensePrepaymentsAreRefused() {
-        assertNull(EmiSchedule.prepay(emi, 0))
-        assertNull(EmiSchedule.prepay(emi, rupees(999999)))
-        assertNotNull(EmiSchedule.prepay(emi, rupees(1)))
-    }
-
     @Test fun anEmiDueBeforePaydayReducesLeftToSpend() {
         val bank = AccountEntity(id = 1, name = "Bank", type = AccountType.BANK, openingBalance = rupees(10000), includeInLeft = true)
         val cycle = PayCycle.forPayday(28, today)

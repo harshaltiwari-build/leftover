@@ -36,18 +36,15 @@ import org.junit.runner.RunWith
 @OptIn(ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
 class AppearanceJourneyTest : JourneyBase() {
-    @Test fun accentAndFontCanBeChanged() {
+    @Test fun theAccentCanBeChanged() {
         launchHome()
         navigate { compose.onNodeWithContentDescription("Your profile").performClick() }
-        navigate { compose.onNodeWithContentDescription("Settings").performClick() }
-        navigate { compose.onNodeWithText("Appearance and language").performScrollTo().performClick() }
+        navigate { compose.onNodeWithText("Colours").performScrollTo().performClick() }
         compose.onNodeWithText("Peach").performScrollTo().performClick()
-        compose.onNodeWithText("Jakarta").performScrollTo().performClick()
 
         // Selected only once the choice is saved and read back from settings.
         compose.waitUntilAtLeastOneExists(hasText("Peach") and isSelected(), 10_000)
-        compose.waitUntilAtLeastOneExists(hasText("Jakarta") and isSelected(), 10_000)
         navigate { compose.onNodeWithContentDescription("Back").performClick() }
-        compose.waitUntilAtLeastOneExists(hasText("Peach · Jakarta"), 10_000)
+        compose.waitUntilAtLeastOneExists(hasText("Peach"), 10_000)
     }
 }

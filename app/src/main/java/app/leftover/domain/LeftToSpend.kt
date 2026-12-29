@@ -22,6 +22,9 @@ data class LeftToSpend(
     val goalsTotal: Paise get() = goals.sumOf { it.amount }
     val left: Paise get() = inAccounts - billsTotal - cardDuesTotal - goalsTotal
 
+    /** Whether bills, card dues or goals are being kept back, so going over would eat into them. */
+    val keepsAside: Boolean get() = billsTotal + cardDuesTotal + goalsTotal > 0
+
     /** Rounded down to the rupee so the daily figure never promises more than is there. */
     val perDay: Paise get() = if (left <= 0) 0 else (left / daysUntilPayday) / 100 * 100
 

@@ -23,14 +23,18 @@ class AffordJourneyTest : JourneyBase() {
     @Test fun affordAnswersInTodaysTerms() {
         seedExpense("Swiggy", 200)
         launchHome()
-        navigate { compose.onNodeWithText("Afford?").performClick() }
+        // The safe-today card on Today opens "Can I afford this?".
+        navigate {
+            compose.onNode(androidx.compose.ui.test.SemanticsMatcher("opens Afford") { it.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsActions.OnClick) { null }?.label == "Can I afford something?" })
+                .performClick()
+        }
         waitForText("Can I afford this?")
         compose.onNodeWithText("₹5,999").performScrollTo().performClick()
 
         // Whatever today's date, the screen must say what the rules say for this ledger.
         val s = runBlocking { app.repository.snapshot.first() }
         val shopping = s.categories.first { it.name == "Shopping" }
-        val expected = AffordAnswer.of(SafeToday.of(s.ledger), rupees(5_999), s.cycle.nextPayday, shopping.name, s.ledger.spent(shopping.id), shopping.budgetLimit, hidden = false)
+        val expected = AffordAnswer.of(SafeToday.of(s.ledger), rupees(5_999), s.cycle.nextPayday, shopping.name, s.ledger.spent(shopping.id), shopping.budgetLimit, hidden = false, keepsAside = s.ledger.leftToSpend.keepsAside)
         waitForText(expected.title)
         compose.onNodeWithText(expected.body).assertExists()
         expected.rows.forEach { row ->
@@ -40,7 +44,7 @@ class AffordJourneyTest : JourneyBase() {
 
         // Attack: the slider stops at ₹8,000; bigger buys must still be checkable by typing the price.
         compose.onNode(hasSetTextAction() and hasContentDescription("Type a price")).performScrollTo().performTextInput("25000")
-        val big = AffordAnswer.of(SafeToday.of(s.ledger), rupees(25_000), s.cycle.nextPayday, shopping.name, s.ledger.spent(shopping.id), shopping.budgetLimit, hidden = false)
+        val big = AffordAnswer.of(SafeToday.of(s.ledger), rupees(25_000), s.cycle.nextPayday, shopping.name, s.ledger.spent(shopping.id), shopping.budgetLimit, hidden = false, keepsAside = s.ledger.leftToSpend.keepsAside)
         waitForText(big.title)
         compose.onNodeWithText(big.body).assertExists()
     }

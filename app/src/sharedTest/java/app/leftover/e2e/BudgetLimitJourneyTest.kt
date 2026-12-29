@@ -22,7 +22,7 @@ import org.junit.runner.RunWith
 class BudgetLimitJourneyTest : JourneyBase() {
     @Test fun aBudgetOverTheLimitIsRefusedNotChanged() {
         launchHome()
-        navigate { compose.onNodeWithText("Plan").performClick() }
+        navigate { tab("Plan").performClick() }
         compose.waitUntilAtLeastOneExists(hasText("How much do you want to spend this cycle?"), 10_000)
         compose.onNode(hasSetTextAction() and hasContentDescription("Spending budget")).performScrollTo().performTextInput("999999999")
         compose.onNodeWithText("Up to ₹1,00,00,000 a cycle").assertExists()

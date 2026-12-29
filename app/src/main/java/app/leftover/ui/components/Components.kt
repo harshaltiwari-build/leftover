@@ -1,9 +1,23 @@
 package app.leftover.ui.components
 
+import app.leftover.ui.theme.rememberGrowOnSight
+import app.leftover.ui.theme.CategoryEmoji
+import androidx.compose.foundation.shape.RoundedCornerShape
+import app.leftover.ui.theme.rememberGrow
+import app.leftover.ui.theme.pressScale
+import app.leftover.ui.theme.Motion
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -34,7 +48,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -49,7 +62,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -82,7 +94,7 @@ import app.leftover.ui.theme.LeftoverIcons
 import app.leftover.ui.theme.Radius
 import app.leftover.ui.theme.Type
 
-enum class ButtonKind { Primary, Lime, Outline, Quiet }
+enum class ButtonKind { Primary, Outline, Quiet }
 
 @Composable
 fun LButton(
@@ -97,25 +109,25 @@ fun LButton(
     val c = Leftover.colors
     val container = when {
         !enabled -> c.track
-        kind == ButtonKind.Primary -> c.chipSelected
-        kind == ButtonKind.Lime -> c.lime
+        kind == ButtonKind.Primary -> c.lime
+        kind == ButtonKind.Outline -> c.surface
         else -> Color.Transparent
     }
     val content = when {
         !enabled -> c.muted
-        kind == ButtonKind.Primary -> c.onChipSelected
-        kind == ButtonKind.Lime -> c.onLime
+        kind == ButtonKind.Primary -> c.onLime
         else -> c.ink
     }
-    val border = if (kind == ButtonKind.Outline && enabled) BorderStroke(1.5.dp, c.ink) else null
+    val press = remember { MutableInteractionSource() }
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .pressScale(press)
             .heightIn(min = height)
-            .clip(Radius.md)
+            .clip(Radius.button)
             .background(container)
-            .let { if (border != null) it.border(border, Radius.md) else it }
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .let { if (enabled && kind == ButtonKind.Outline) it.border(1.dp, c.border, Radius.button) else it }
+            .clickable(press, LocalIndication.current, enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
@@ -131,17 +143,19 @@ fun LButton(
 @Composable
 fun IconTile(icon: ImageVector, onClick: () -> Unit, label: String, modifier: Modifier = Modifier, filled: Boolean = false, size: Dp = 44.dp) {
     val c = Leftover.colors
+    val press = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
             .size(size)
-            .clip(Radius.md)
-            .background(if (filled) c.hero else c.surface)
-            .border(1.dp, if (filled) Color.Transparent else c.hairline, Radius.md)
-            .clickable(role = Role.Button, onClick = onClick)
+            .pressScale(press, 0.92f)
+            .clip(Radius.pill)
+            .background(if (filled) c.lime else c.surface)
+            .let { if (filled) it else it.border(1.dp, c.hairline, Radius.pill) }
+            .clickable(press, LocalIndication.current, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = null, tint = if (filled) c.heroNumber else c.ink, modifier = Modifier.size(20.dp))
+        Icon(icon, contentDescription = null, tint = if (filled) c.onLime else c.ink, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -159,14 +173,13 @@ fun Card(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = Leftover.colors
-    // Light mode lifts cards with a soft shadow; dark mode uses a hairline, since shadows vanish on dark grounds.
+    // Cards lie flat on the page, marked out by a hairline.
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .let { if (bordered && !c.isDark) it.shadow(6.dp, shape, ambientColor = c.ink.copy(alpha = 0.10f), spotColor = c.ink.copy(alpha = 0.10f)) else it }
             .clip(shape)
             .background(color)
-            .let { if (bordered && c.isDark) it.border(1.dp, c.hairline, shape) else it }
+            .let { if (bordered) it.border(1.dp, c.hairline, shape) else it }
             .padding(padding),
         content = content,
     )
@@ -179,7 +192,7 @@ fun Divider(modifier: Modifier = Modifier) {
 
 @Composable
 fun SectionLabel(text: String, modifier: Modifier = Modifier) {
-    Text(text.uppercase(), style = Type.label, color = Leftover.colors.muted, modifier = modifier.padding(horizontal = 4.dp).semantics { heading() })
+    Text(text, style = Type.bodyExtra, color = Leftover.colors.ink, modifier = modifier.semantics { heading() })
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -199,14 +212,13 @@ fun Chip(
     role: Role = Role.RadioButton,
 ) {
     val c = Leftover.colors
-    val bg by animateColorAsState(if (selected) c.chipSelected else c.surface, label = "chip-bg")
+    val bg by animateColorAsState(if (selected) c.chipSelected else c.track, label = "chip-bg")
     val fg = if (selected) c.onChipSelected else c.ink
     Row(
         modifier = modifier
             .heightIn(min = 44.dp)
             .clip(Radius.pill)
             .background(bg)
-            .border(1.dp, if (selected) Color.Transparent else c.border, Radius.pill)
             .let { if (onLongClick != null) it.combinedClickable(role = role, onClick = onClick, onLongClick = onLongClick).semantics { this.selected = selected } else it.selectable(selected, role, onClick) }
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -222,10 +234,21 @@ private fun Modifier.selectable(selected: Boolean, role: Role, onClick: () -> Un
     this.clickable(role = role, onClick = onClick).semantics { this.selected = selected }
 
 @Composable
-fun Segmented(options: List<String>, selected: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
+fun Segmented(options: List<String>, selected: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier, round: Boolean = false) {
+    val outer = if (round) Radius.pill else Radius.md
+    val inner = if (round) Radius.pill else Radius.sm
     val c = Leftover.colors
+    val index = options.indexOf(selected)
+    // The pill slides to the option you pick.
+    val at = animateFloatAsState(index.coerceAtLeast(0).toFloat(), spring(dampingRatio = 0.85f, stiffness = 500f), label = "segment")
     Row(
-        modifier = modifier.fillMaxWidth().height(IntrinsicSize.Min).heightIn(min = 44.dp).clip(Radius.md).background(c.track).padding(4.dp),
+        modifier = modifier.fillMaxWidth().height(IntrinsicSize.Min).heightIn(min = 44.dp).clip(outer).background(c.track).padding(4.dp).drawBehind {
+            if (index < 0) return@drawBehind
+            val gap = 4.dp.toPx()
+            val part = (size.width - gap * (options.size - 1)) / options.size
+            val outline = inner.createOutline(Size(part, size.height), layoutDirection, this)
+            translate(left = (part + gap) * at.value) { drawOutline(outline, if (c.isDark) c.lime else c.surface) }
+        },
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         options.forEach { option ->
@@ -234,13 +257,12 @@ fun Segmented(options: List<String>, selected: String, onSelect: (String) -> Uni
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .clip(Radius.sm)
-                    .background(if (on) c.surface else Color.Transparent)
+                    .clip(inner)
                     .selectable(on, Role.RadioButton) { onSelect(option) }
-                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                    .padding(horizontal = if (options.size > 3) 1.dp else 2.dp, vertical = 6.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(option, style = Type.captionBold, color = c.ink, maxLines = 2, textAlign = TextAlign.Center)
+                Text(option, style = if (options.size > 3) Type.tab else Type.captionBold, color = if (on && c.isDark) c.onLime else c.ink, maxLines = 2, textAlign = TextAlign.Center)
             }
         }
     }
@@ -249,7 +271,9 @@ fun Segmented(options: List<String>, selected: String, onSelect: (String) -> Uni
 @Composable
 fun LSwitch(checked: Boolean, onChange: (Boolean) -> Unit, label: String, decorative: Boolean = false) {
     val c = Leftover.colors
-    val track by animateColorAsState(if (checked) (if (c.isDark) c.lime else c.hero) else c.muted, label = "switch-track")
+    val track by animateColorAsState(if (checked) c.chipSelected else if (c.isDark) Color(0xFF6B7262) else Color(0xFF8A8F7F), label = "switch-track")
+    // Ink with a lime knob when it's on; in the dark, the other way round.
+    val knob by animateColorAsState(if (checked) (if (c.isDark) c.onLime else c.lime) else Color.White, label = "switch-knob-colour")
     val knobX by animateDpAsState(if (checked) 18.dp else 0.dp, label = "switch-knob")
     Box(
         modifier = Modifier
@@ -264,7 +288,7 @@ fun LSwitch(checked: Boolean, onChange: (Boolean) -> Unit, label: String, decora
         contentAlignment = Alignment.Center,
     ) {
         Box(Modifier.size(width = 46.dp, height = 28.dp).clip(CircleShape).background(track).padding(3.dp)) {
-            Box(Modifier.padding(start = knobX).size(22.dp).clip(CircleShape).background(Color.White))
+            Box(Modifier.padding(start = knobX).size(22.dp).clip(CircleShape).background(knob))
         }
     }
 }
@@ -274,7 +298,7 @@ fun ToggleRow(title: String, subtitle: String?, checked: Boolean, onChange: (Boo
     Row(
         modifier = modifier.fillMaxWidth().heightIn(min = 58.dp)
             .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
-            .padding(vertical = 4.dp),
+            .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -288,26 +312,59 @@ fun ToggleRow(title: String, subtitle: String?, checked: Boolean, onChange: (Boo
 
 @Composable
 fun ProgressBar(fraction: Float, modifier: Modifier = Modifier, color: Color = Leftover.colors.ink, track: Color = Leftover.colors.track, height: Dp = 8.dp) {
-    val animated by animateFloatAsState(fraction.coerceIn(0f, 1f), label = "progress")
-    Box(modifier.fillMaxWidth().height(height).clip(CircleShape).background(track)) {
-        Box(Modifier.fillMaxHeight().fillMaxWidth(animated).clip(CircleShape).background(color))
-    }
+    // Fills from empty the first time, then moves with the value. Only the drawing changes, so long lists stay smooth.
+    val grown = rememberGrowOnSight(easing = Motion.settle)
+    val animated = animateFloatAsState(fraction.coerceIn(0f, 1f), tween(Motion.ENTER_MS, easing = Motion.settle), label = "progress")
+    Box(
+        modifier.then(grown.modifier).fillMaxWidth().height(height).clip(CircleShape).background(track).drawBehind {
+            drawRoundRect(color, size = Size(size.width * animated.value * grown.progress.value, size.height), cornerRadius = CornerRadius(size.height / 2))
+        },
+    )
 }
 
-/** Rounded tile with a category's icon in its one fixed colour. */
+/** What picture tiles sit on, where what's behind them is already their usual colour. */
+val LocalTileColor = androidx.compose.runtime.compositionLocalOf<Color?> { null }
+
+/** Rounded tile in a category's soft tint, with its icon. One you picked yourself, or that its [name] suggests, is an emoji. */
 @Composable
-fun CategoryTile(iconKey: String, colorKey: String, modifier: Modifier = Modifier, size: Dp = 40.dp) {
+fun CategoryTile(iconKey: String, colorKey: String, modifier: Modifier = Modifier, size: Dp = 40.dp, name: String? = null) {
     val c = Leftover.colors
-    val palette = CategoryPalette.of(colorKey, c.isDark)
-    Box(modifier.size(size).clip(Radius.sm).background(palette.tile), contentAlignment = Alignment.Center) {
-        Icon(LeftoverIcons.forKey(iconKey), null, tint = c.ink, modifier = Modifier.size(size * 0.5f))
-    }
+    app.leftover.domain.Brands.ofIcon(iconKey)?.let { return BrandTile(it, modifier, size) }
+    Box(modifier.size(size).clip(RoundedCornerShape(size * 0.3f)).background(LocalTileColor.current ?: CategoryPalette.tile(colorKey, c.isDark)), contentAlignment = Alignment.Center) { Emoji(iconKey, size * 0.5f, name) }
+}
+
+/** The same tile with any one [emoji] in it. */
+@Composable
+fun PictureTile(emoji: String, modifier: Modifier = Modifier, size: Dp = 40.dp, colorKey: String = "grey") {
+    Box(modifier.size(size).clip(RoundedCornerShape(size * 0.3f)).background(LocalTileColor.current ?: CategoryPalette.tile(colorKey, Leftover.colors.isDark)), contentAlignment = Alignment.Center) { EmojiText(emoji, size * 0.5f) }
+}
+
+/** A category's icon as a line drawing, or its emoji when it has no icon of ours. */
+@Composable
+fun CategoryGlyph(iconKey: String, size: Dp, name: String? = null) {
+    val icon = remember(iconKey) { LeftoverIcons.forKey(iconKey) }
+    if (icon == LeftoverIcons.Other) Emoji(iconKey, size, name) else FeatureIcon(icon, Leftover.colors.ink, size)
+}
+
+/** A category's emoji. One you made yourself, with no icon of its own, gets the picture its [name] suggests. */
+@Composable
+fun Emoji(iconKey: String, size: Dp, name: String? = null) {
+    app.leftover.domain.Brands.ofIcon(iconKey)?.let { return BrandTile(it, size = size) }
+    val named = remember(iconKey, name) { if (iconKey == "other" || iconKey == "income") drawable(app.leftover.domain.EntryPictures.find(name)) else null }
+    EmojiText(named ?: CategoryEmoji.forKey(iconKey), size)
+}
+
+/** An emoji at a fixed [size], whatever the text size, and silent: the name beside it says it. */
+@Composable
+fun EmojiText(emoji: String, size: Dp) {
+    val font = with(LocalDensity.current) { size.toSp() }
+    Text(emoji, fontSize = font, lineHeight = font * 1.2f, color = Leftover.colors.ink, maxLines = 1, softWrap = false, modifier = Modifier.clearAndSetSemantics {})
 }
 
 @Composable
-fun Avatar(initial: String, color: Color, modifier: Modifier = Modifier, size: Dp = 44.dp) {
+fun Avatar(initial: String, color: Color, modifier: Modifier = Modifier, size: Dp = 44.dp, content: Color = Leftover.colors.ink) {
     Box(modifier.size(size).clip(CircleShape).background(color), contentAlignment = Alignment.Center) {
-        Text(initial.take(1).uppercase(), style = Type.bodyExtra, color = Color(0xFF20251B))
+        Text(initial.take(1).uppercase(), style = Type.bodyExtra, color = content)
     }
 }
 
@@ -351,15 +408,17 @@ fun ListRow(
     title: String,
     subtitle: String? = null,
     titleColor: Color = Leftover.colors.ink,
+    /** Space at the sides: none when the row sits straight on a sheet. */
+    inset: Dp = 16.dp,
 ) {
     // At very large text sizes the amount drops under the name instead of squeezing it.
     val stacked = LocalDensity.current.fontScale >= 1.4f && trailing != null
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 64.dp)
+            .heightIn(min = 60.dp)
             .let { if (onClick != null) it.clickable(role = Role.Button, onClick = onClick) else it }
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = inset, vertical = 9.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             leading?.invoke()
@@ -414,7 +473,7 @@ fun LabeledField(
                 )
             }
         }
-        if (error != null) Text(error, style = Type.small, color = c.emberText, modifier = Modifier.padding(horizontal = 4.dp))
+        if (error != null) Text(error, style = Type.small, color = c.emberText)
     }
 }
 
@@ -430,7 +489,7 @@ fun SettingsRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (icon != null) IconBadge(icon, c.track, c.ink)
+        if (icon != null) TintedIcon(icon)
         Column(Modifier.weight(1f)) {
             Text(title, style = Type.bodyStrong, color = c.ink)
             if (helper != null) Text(helper, style = Type.small, color = c.muted)
@@ -449,7 +508,7 @@ fun FeatureIcon(icon: ImageVector, tint: Color, size: Dp = 20.dp, modifier: Modi
 /** An icon on a small rounded tile, leading a row. */
 @Composable
 fun IconBadge(icon: ImageVector, background: Color, tint: Color, size: Dp = 38.dp) {
-    Box(Modifier.size(size).clip(Radius.sm).background(background), contentAlignment = Alignment.Center) { FeatureIcon(icon, tint, 20.dp) }
+    Box(Modifier.size(size).clip(RoundedCornerShape(size * 0.3f)).background(background), contentAlignment = Alignment.Center) { FeatureIcon(icon, tint, maxOf(20.dp, size * 0.42f)) }
 }
 
 /** Your profile photo, or your initial on lavender when there isn't one. */
@@ -460,35 +519,16 @@ fun Avatar(name: String, photo: String?, size: Dp, initialStyle: TextStyle, modi
     val px = with(LocalDensity.current) { size.roundToPx() }
     var image by remember(photo) { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(photo) { image = withContext(Dispatchers.IO) { ProfilePhotoStore.load(context, photo, side = px)?.asImageBitmap() } }
+    val buddy = LocalBuddy.current.picture
     Box(modifier.size(size).clip(Radius.pill).background(c.lavender), contentAlignment = Alignment.Center) {
         val shown = image
         when {
             shown != null -> Image(shown, "Your photo", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            // No name yet (setup doesn't ask): a person, not a letter from a placeholder like "there".
+            buddy != null -> BuddyView(buddy, size * 0.86f, still = size < 60.dp, shadow = false)
+            // No name yet (setup lets you skip it): a person, not a made-up letter.
             name.isBlank() -> FeatureIcon(app.leftover.ui.theme.LeftoverIcons.Person, c.lavenderInk, size * 0.5f)
             else -> Text(name.take(1).uppercase(), style = initialStyle, color = c.lavenderInk)
         }
     }
 }
 
-/**
- * An amount that counts to its new value when it changes (not when it first appears), landing exactly on it. Hidden
- * balances and "Remove animations" show the new value straight away.
- */
-@Composable
-fun CountingAmount(value: Paise, hidden: Boolean, style: TextStyle, modifier: Modifier = Modifier, color: Color = Leftover.colors.ink) {
-    val reduce = app.leftover.ui.theme.rememberReduceMotion()
-    var from by remember { mutableStateOf(value) }
-    var to by remember { mutableStateOf(value) }
-    val progress = remember { androidx.compose.animation.core.Animatable(1f) }
-    LaunchedEffect(value, hidden) {
-        // Start from whatever is on screen now, so a second change mid-count carries on smoothly.
-        val current = app.leftover.ui.theme.Motion.countValue(from, to, progress.value)
-        from = current
-        to = value
-        if (hidden || reduce || current == value) { from = value; progress.snapTo(1f); return@LaunchedEffect }
-        progress.snapTo(0f)
-        progress.animateTo(1f, androidx.compose.animation.core.tween(app.leftover.ui.theme.Motion.durationMs(reduce), easing = androidx.compose.animation.core.FastOutSlowInEasing))
-    }
-    Amount(app.leftover.ui.theme.Motion.countValue(from, to, progress.value), hidden, style, modifier, color)
-}

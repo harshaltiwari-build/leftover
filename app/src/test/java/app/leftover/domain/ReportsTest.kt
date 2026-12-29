@@ -32,6 +32,7 @@ class ReportsTest {
         assertEquals(DateSpan(today.minusDays(6), today), RangePreset.LAST_7.span(today, cycle))
         assertEquals(DateSpan(LocalDate.of(2026, 9, 1), LocalDate.of(2026, 9, 30)), RangePreset.LAST_MONTH.span(today, cycle))
         assertEquals(DateSpan(LocalDate.of(2026, 8, 1), today), RangePreset.LAST_3_MONTHS.span(today, cycle))
+        assertEquals(DateSpan(LocalDate.of(2026, 5, 1), today), RangePreset.LAST_6_MONTHS.span(today, cycle))
         assertEquals(DateSpan(LocalDate.of(2026, 1, 1), today), RangePreset.THIS_YEAR.span(today, cycle))
         assertEquals(DateSpan(LocalDate.of(2026, 9, 28), today), RangePreset.THIS_CYCLE.span(today, cycle))
         assertEquals(DateSpan(LocalDate.of(2026, 8, 28), LocalDate.of(2026, 9, 27)), RangePreset.LAST_CYCLE.span(today, cycle))
@@ -60,6 +61,26 @@ class ReportsTest {
         assertEquals(7, r.buckets.size)
         assertEquals(r.spent, r.buckets.sumOf { it.spent })
         assertEquals(93, r.savingsRate)
+    }
+
+    @Test fun `each month has its own total, and they add up to the period`() {
+        val l = ledger(listOf(tx(today, 500), tx(LocalDate.of(2026, 9, 30), 200), tx(LocalDate.of(2026, 9, 1), 300), tx(LocalDate.of(2026, 7, 31), 999)))
+        val span = RangePreset.LAST_3_MONTHS.span(today, l.cycle)
+        val months = RangeReport.months(l, span)
+        assertEquals(listOf("Aug", "Sep", "Oct"), months.map { it.label })
+        assertEquals(listOf(0L, rupees(500), rupees(500)), months.map { it.spent })
+        assertEquals(RangeReport.build(l, span).spent, months.sumOf { it.spent })
+        assertEquals(6, RangeReport.months(l, RangePreset.LAST_6_MONTHS.span(today, l.cycle)).size)
+    }
+
+    @Test fun `biggest spends and accounts go by your own share`() {
+        val cash = bank.copy(id = 2, name = "Cash", type = AccountType.CASH)
+        val txs = listOf(tx(today, 900, splitOthers = 700, merchant = "Dinner"), tx(today, 300, merchant = "Shoes"), tx(today, 250, merchant = "Books").copy(accountId = 2), tx(today, 5_000, type = TxType.INCOME, category = 3))
+        val l = Ledger(listOf(bank, cash), listOf(food, shop, salary), txs, emptyList(), emptyList(), PayCycle.forPayday(1, today), today)
+        val r = RangeReport.build(l, DateSpan(today, today))
+        assertEquals(listOf("Shoes", "Books"), r.biggest(2).map { it.merchant })
+        assertEquals(listOf("Bank" to rupees(500), "Cash" to rupees(250)), r.accounts.map { it.account.name to it.spent })
+        assertEquals(r.spent, r.accounts.sumOf { it.spent })
     }
 
     @Test fun `no income means no savings rate`() {

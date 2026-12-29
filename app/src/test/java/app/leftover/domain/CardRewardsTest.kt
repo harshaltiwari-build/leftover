@@ -36,14 +36,30 @@ class CardRewardsTest {
         val w = CardRewards.waiver(perk, 7, listOf(tx(start.plusDays(3), 1_500)), LocalDate.of(2026, 6, 1))!!
         assertTrue(w.met); assertEquals(0L, w.perDayNeeded)
     }
-    @Test fun `no waiver without a target`() = assertNull(CardRewards.waiver(CardPerkEntity(7), 7, emptyList(), LocalDate.of(2026, 6, 1)))
-    @Test fun `points lapse warning`() {
-        val today = LocalDate.of(2026, 10, 25)
-        assertEquals(20, CardRewards.pointsLapseIn(CardPerkEntity(7, points = 5_000, pointsExpiryEpochDay = today.plusDays(20).toEpochDay()), today))
-        assertNull(CardRewards.pointsLapseIn(CardPerkEntity(7, points = 5_000, pointsExpiryEpochDay = today.plusDays(200).toEpochDay()), today))
-        assertNull(CardRewards.pointsLapseIn(CardPerkEntity(7, points = 0, pointsExpiryEpochDay = today.plusDays(5).toEpochDay()), today))
-        assertNull(CardRewards.pointsLapseIn(CardPerkEntity(7, points = 100, pointsExpiryEpochDay = today.minusDays(1).toEpochDay()), today))
+    @Test fun `cashback is the card's share of purchases, not of fees, refunds or other cards`() {
+        val start = LocalDate.of(2026, 12, 1); val end = LocalDate.of(2026, 12, 28)
+        val perk = CardPerkEntity(7, cashbackBps = 150)
+        val txs = listOf(
+            tx(start, 10_000), tx(end, 3_333), tx(end, 1_000, TxType.REFUND), tx(end, 500, merchant = "Annual fee"), tx(end, 9_000, account = 8), tx(start.minusDays(1), 7_000),
+            // Last month's cashback, recorded: not a purchase given back.
+            tx(end, 200, TxType.REFUND, merchant = "Amex cashback"),
+        )
+        // 1.5% of 12,333 is 184.995, and an estimate never rounds up.
+        assertEquals(rupees(184), CardRewards.cashback(perk, 7, txs, start, end))
+        assertNull(CardRewards.cashback(CardPerkEntity(7), 7, txs, start, end))
+        assertTrue(CardRewards.cashbackRecordedSince(7, txs, end)); assertFalse(CardRewards.cashbackRecordedSince(8, txs, start))
     }
+    @Test fun `recorded cashback doesn't hold back the fee waiver`() {
+        val start = LocalDate.of(2026, 3, 15)
+        val perk = CardPerkEntity(7, waiverSpend = rupees(1_000), yearStartEpochDay = start.toEpochDay())
+        assertTrue(CardRewards.waiver(perk, 7, listOf(tx(start, 1_000), tx(start.plusDays(9), 15, TxType.REFUND, merchant = "Amex cashback")), LocalDate.of(2026, 6, 1))!!.met)
+    }
+    @Test fun `cashback rates are read and shown the same way`() {
+        mapOf("1.5" to 150, "5" to 500, "0.25" to 25, "1.5%" to 150, ".5" to 50, "25" to 2_500).forEach { (text, bps) -> assertEquals(text, bps, CardRewards.parseRate(text)) }
+        listOf("", "abc", "30", "1.2.3", "-1", "1.555").forEach { assertNull(it, CardRewards.parseRate(it)) }
+        assertEquals(listOf("1.5", "5", "0.25", ""), listOf(150, 500, 25, null).map(CardRewards::rateText))
+    }
+    @Test fun `no waiver without a target`() = assertNull(CardRewards.waiver(CardPerkEntity(7), 7, emptyList(), LocalDate.of(2026, 6, 1)))
     @Test fun `limit used`() {
         assertEquals(0.05f, CardRewards.limitUsed(CardPerkEntity(7, creditLimit = rupees(50_000)), rupees(2_500))!!, 0.0001f)
         assertNull(CardRewards.limitUsed(CardPerkEntity(7), rupees(100)))

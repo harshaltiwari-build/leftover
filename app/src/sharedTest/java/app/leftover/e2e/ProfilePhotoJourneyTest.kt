@@ -35,6 +35,7 @@ class ProfilePhotoJourneyTest : JourneyBase() {
         launchHome()
         compose.waitUntilAtLeastOneExists(hasContentDescription("Your photo"), 10_000)
         navigate { compose.onNodeWithContentDescription("Your profile").performClick() }
+        navigate { compose.onNodeWithText("Everything stays on this phone").performClick() }
         compose.waitUntilAtLeastOneExists(hasText("Change photo"), 10_000)
         compose.onNodeWithText("Change photo").performScrollTo().performClick()
         compose.onNodeWithText("Choose from gallery").assertExists()

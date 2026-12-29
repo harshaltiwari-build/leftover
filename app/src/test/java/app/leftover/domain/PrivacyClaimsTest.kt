@@ -1,27 +1,26 @@
 package app.leftover.domain
 
 import java.io.File
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Leftover declares the INTERNET permission for one reason: the update check you start. Anything that still says it has
- * no internet access, or can't connect, is a false privacy claim, so the app, the website and the docs are scanned for it.
+ * Leftover has no internet access: the INTERNET permission isn't declared and nothing in the app opens a connection.
+ * Anything that still describes the retired update check, or any other online feature, is now a false claim, so the
+ * app, the website and the docs are scanned for it.
  */
 class PrivacyClaimsTest {
     private val root: File = generateSequence(File("").absoluteFile) { it.parentFile }.first { File(it, "settings.gradle.kts").exists() }
-    private val files: List<File> = buildList {
-        add(File(root, "README.md")); add(File(root, "CONTRIBUTING.md")); add(File(root, "PRIVACY.md")); add(File(root, "docs/index.html"))
-        addAll(File(root, "app/src/main").walkTopDown().filter { it.isFile && (it.extension == "kt" || it.extension == "xml") })
-    }
+    private val docs = listOf("README.md", "CONTRIBUTING.md", "PRIVACY.md", "docs/index.html").map { File(root, it) }
+    private val appFiles = File(root, "app/src/main").walkTopDown().filter { it.isFile && (it.extension == "kt" || it.extension == "xml") }.toList()
     private val falseClaims = listOf(
-        "no internet permission", "does not declare the `internet`", "doesn't declare the internet", "no internet access", "can't connect to the internet",
-        "cannot connect to the internet", "doesn't even ask for internet", "never goes online", "can't send anything anywhere", "no network calls",
-        "talks to the internet", "none. leftover can't send", "leftover can't connect",
+        "check for updates", "update check", "only to update", "goes online for", "its only online feature", "the one online feature",
+        "only network use", "asks github", "install apps", "request_install_packages",
     )
 
-    @Test fun `nothing claims the app has no internet access`() {
-        val offenders = files.flatMap { f ->
+    @Test fun `nothing still describes an online feature`() {
+        val offenders = (docs + appFiles).flatMap { f ->
             f.readLines().mapIndexedNotNull { i, line ->
                 val l = line.lowercase()
                 falseClaims.firstOrNull { it in l && !l.contains("claims_ok") }?.let { "${f.relativeTo(root)}:${i + 1}: $it" }
@@ -32,9 +31,12 @@ class PrivacyClaimsTest {
 
     @Test fun `the permission and the promise agree`() {
         val manifest = File(root, "app/src/main/AndroidManifest.xml").readText()
-        assertTrue(manifest.contains("android.permission.INTERNET"))
-        val about = File(root, "app/src/main/java/app/leftover/ui/settings/SettingsSubScreens.kt").readText()
-        assertTrue("the Privacy screen must list the Internet permission as updates-only", about.contains("Updates only"))
-        assertTrue(File(root, "docs/index.html").readText().contains("update"))
+        assertFalse("the app promises no internet access", manifest.contains("android.permission.INTERNET"))
+        assertFalse(manifest.contains("REQUEST_INSTALL_PACKAGES"))
+        val networking = appFiles.filter { it.extension == "kt" }.filter { f ->
+            val t = f.readText(); Regex("""HttpURLConnection|java\.net\.URL\b(?!Encoder|Decoder)|\bURL\("http|\bSocket\(""").containsMatchIn(t)
+        }
+        assertTrue("network code found in: $networking", networking.isEmpty())
+        assertTrue(File(root, "PRIVACY.md").readText().contains("No internet access at all"))
     }
 }

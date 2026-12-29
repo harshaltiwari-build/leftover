@@ -5,7 +5,6 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.leftover.data.Accent
-import app.leftover.data.AppFont
 import app.leftover.data.LeftoverRepository
 import app.leftover.data.OnboardingAnswers
 import app.leftover.data.SettingsRepository
@@ -133,7 +132,8 @@ class RepositoryIntegrationTest {
         val oldId = repo.addAccount(app.leftover.data.db.AccountEntity(name = "Old savings", type = app.leftover.data.db.AccountType.BANK, openingBalance = 0, includeInLeft = true))
         repo.addTransaction(TransactionEntity(type = TxType.INCOME, amount = rupees(100), accountId = oldId, categoryId = food(), occurredAt = now()))
         repo.addTransaction(TransactionEntity(type = TxType.EXPENSE, amount = rupees(100), accountId = oldId, categoryId = food(), occurredAt = now()))
-        db.bills().insertAll(listOf(app.leftover.data.db.BillEntity(name = "Wi-Fi", amount = rupees(599), dueDay = 10, icon = "wifi", accountId = oldId)))
+        // Due on the last day of the month: always before the next payday (the 1st), whatever today is.
+        db.bills().insertAll(listOf(app.leftover.data.db.BillEntity(name = "Wi-Fi", amount = rupees(599), dueDay = 31, icon = "wifi", accountId = oldId)))
         val old = repo.snapshot.first().accounts.single { it.id == oldId }
         repo.setAccountHidden(old, true)
         val s = repo.snapshot.first()
@@ -200,17 +200,56 @@ class RepositoryIntegrationTest {
 
     @Test fun `theme choices and pin lockout survive a restart`() = runBlocking {
         settings.setAccent(Accent.PEACH)
-        settings.setFont(AppFont.JAKARTA)
         settings.setPin("hash", "salt")
         settings.setPinFailures(6, 12_345L)
         val again = SettingsRepository(ApplicationProvider.getApplicationContext()).settings.first()
         assertEquals(Accent.PEACH, again.accent)
-        assertEquals(AppFont.JAKARTA, again.font)
         assertEquals(6, again.pinFailures)
         assertEquals(12_345L, again.pinLockedUntil)
         settings.setPin(null, null)
         val cleared = settings.settings.first()
         assertNull(cleared.pinHash)
         assertEquals(0, cleared.pinFailures)
+    }
+
+    @Test fun `restoring a backup with bank-text entries asks for a catch-up from the backup time`() = runBlocking {
+        val made = now() - 3 * 86_400_000L
+        val fromText = app.leftover.data.db.TransactionEntity(type = TxType.EXPENSE, amount = rupees(120), accountId = account(), occurredAt = made - 60_000, source = app.leftover.data.db.TxSource.SMS)
+        repo.addTransaction(fromText)
+        val backup = app.leftover.data.BackupCodec.decode(repo.createBackupText().text).copy(exportedAt = made)
+        repo.restoreBackup(backup)
+        assertEquals(made, settings.settings.first().smsCatchUpSince)
+
+        val manualOnly = backup.copy(transactions = backup.transactions.map { it.copy(source = app.leftover.data.db.TxSource.MANUAL) })
+        repo.restoreBackup(manualOnly)
+        assertEquals(0L, settings.settings.first().smsCatchUpSince)
+    }
+
+    @Test fun `dividing a payment keeps its total, joins back, and deletes as one`() = runBlocking {
+        val groceries = repo.snapshot.first().categories.first { it.name == "Groceries" }.id
+        val id = repo.addTransaction(app.leftover.data.db.TransactionEntity(type = TxType.EXPENSE, amount = rupees(1_000), accountId = account(), categoryId = food(), merchant = "Big Bazaar", occurredAt = now()))
+        val before = repo.snapshot.first()
+        repo.divideTransaction(id, listOf(app.leftover.domain.CategoryPart(food(), rupees(400)), app.leftover.domain.CategoryPart(groceries, rupees(600))))
+
+        val parts = repo.snapshot.first().transactions.filter { it.partOf == id }
+        assertEquals(listOf(rupees(400), rupees(600)), parts.sortedBy { it.id }.map { it.amount })
+        assertTrue(parts.all { it.merchant == "Big Bazaar" && it.accountId == account() })
+        assertEquals(before.ledger.balance(account()), repo.snapshot.first().ledger.balance(account()))
+
+        // A backup keeps the link between the parts.
+        val back = app.leftover.data.BackupCodec.decode(repo.createBackupText().text)
+        assertEquals(2, back.transactions.count { it.partOf == id })
+
+        repo.joinParts(parts.last().id)
+        val joined = repo.snapshot.first().transactions.filter { it.merchant == "Big Bazaar" }
+        assertEquals(1, joined.size)
+        assertEquals(rupees(1_000), joined.single().amount)
+        assertEquals(id, joined.single().id)
+        assertEquals(null, joined.single().partOf)
+
+        repo.divideTransaction(id, listOf(app.leftover.domain.CategoryPart(food(), rupees(300)), app.leftover.domain.CategoryPart(groceries, rupees(700))))
+        val other = repo.snapshot.first().transactions.first { it.partOf == id && it.id != id }.id
+        repo.deleteTransaction(other)
+        assertTrue(repo.snapshot.first().transactions.none { it.merchant == "Big Bazaar" })
     }
 }

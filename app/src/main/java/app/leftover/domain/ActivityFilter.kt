@@ -36,9 +36,15 @@ data class MoreFilters(
     val period: FilterPeriod = FilterPeriod.ANY,
     val minRupees: Long? = null,
     val maxRupees: Long? = null,
+    /** Days you picked yourself, as epoch days. They take the place of [period]. */
+    val fromDay: Long? = null,
+    val toDay: Long? = null,
 ) {
     /** How many filters are on, for the "Filters · 2" label. A min and max together count once. */
-    val count: Int get() = listOf(categoryIds.isNotEmpty(), accountId != null, period != FilterPeriod.ANY, minRupees != null || maxRupees != null).count { it }
+    val count: Int get() = listOf(categoryIds.isNotEmpty(), accountId != null, setsDays, minRupees != null || maxRupees != null).count { it }
+
+    /** Whether these say which days to look at, so they search every cycle and not only the one on screen. */
+    val setsDays: Boolean get() = period != FilterPeriod.ANY || fromDay != null
 
     /** Drops categories and accounts that no longer exist, so a stale filter can't hide everything. */
     fun prunedTo(ledger: Ledger): MoreFilters = copy(
@@ -49,7 +55,8 @@ data class MoreFilters(
     fun matches(tx: TransactionEntity, ledger: Ledger): Boolean {
         if (categoryIds.isNotEmpty() && tx.categoryId !in categoryIds) return false
         if (accountId != null && tx.accountId != accountId && tx.toAccountId != accountId) return false
-        val cycle = when (period) {
+        if (fromDay != null && toDay != null && tx.occurredAt.toLocalDate().toEpochDay() !in fromDay..toDay) return false
+        val cycle = if (fromDay != null) null else when (period) {
             FilterPeriod.ANY -> null
             FilterPeriod.THIS_CYCLE -> ledger.cycle
             FilterPeriod.LAST_CYCLE -> ledger.cycle.previous()

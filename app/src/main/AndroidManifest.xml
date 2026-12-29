@@ -2,10 +2,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!-- Voice entry. Asked only when you tap the mic; typing an entry works without it. -->
-    <!-- The only reason Leftover goes online: the update check you start (or switch on), and the file it downloads. Nothing about you is sent. -->
-    <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Lets Leftover hand a verified update to Android's installer; you still confirm every install. -->
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
@@ -24,6 +20,166 @@
         <intent>
             <action android:name="android.speech.RecognitionService" />
         </intent>
+        <!-- Shops and services whose app icon is shown beside an entry that names them, when the app is on this phone.
+             Kept in step with domain/Brands.kt by BrandsTest. -->
+        <package android:name="com.netflix.mediaclient" />
+        <package android:name="com.spotify.music" />
+        <package android:name="com.google.android.apps.youtube.music" />
+        <package android:name="com.google.android.youtube" />
+        <package android:name="in.startv.hotstar" />
+        <package android:name="com.amazon.avod.thirdpartyclient" />
+        <package android:name="com.sonyliv" />
+        <package android:name="com.graymatrix.did" />
+        <package android:name="com.crunchyroll.crunchyroid" />
+        <package android:name="com.audible.application" />
+        <package android:name="com.apple.android.music" />
+        <package android:name="com.apple.atve.androidtv.appletv" />
+        <package android:name="com.google.android.apps.subscriptions.red" />
+        <package android:name="com.android.vending" />
+        <package android:name="com.openai.chatgpt" />
+        <package android:name="com.anthropic.claude" />
+        <package android:name="ai.perplexity.app.android" />
+        <package android:name="notion.id" />
+        <package android:name="com.figma.mirror" />
+        <package android:name="com.github.android" />
+        <package android:name="com.canva.editor" />
+        <package android:name="com.dropbox.android" />
+        <package android:name="com.duolingo" />
+        <package android:name="com.linkedin.android" />
+        <package android:name="org.telegram.messenger" />
+        <package android:name="in.swiggy.android" />
+        <package android:name="com.application.zomato" />
+        <package android:name="com.application.zomato.district" />
+        <package android:name="com.bt.bms" />
+        <package android:name="com.net.pvr" />
+        <package android:name="com.grofers.customerapp" />
+        <package android:name="com.zeptoconsumerapp" />
+        <package android:name="com.bigbasket.mobileapp" />
+        <package android:name="in.amazon.mShop.android.shopping" />
+        <package android:name="com.flipkart.android" />
+        <package android:name="com.myntra.android" />
+        <package android:name="com.ril.ajio" />
+        <package android:name="com.meesho.supply" />
+        <package android:name="com.fsn.nykaa" />
+        <package android:name="com.decathlon.app" />
+        <package android:name="com.ingka.ikea.app" />
+        <package android:name="com.inditex.zara" />
+        <package android:name="com.nike.omega" />
+        <package android:name="com.adidas.app" />
+        <package android:name="com.puma.ecom.app" />
+        <package android:name="com.ubercab.eats" />
+        <package android:name="com.ubercab" />
+        <package android:name="com.olacabs.customer" />
+        <package android:name="com.rapido.passenger" />
+        <package android:name="in.juspay.nammayatri" />
+        <package android:name="cris.org.in.prs.ima" />
+        <package android:name="in.goindigo.android" />
+        <package android:name="com.makemytrip" />
+        <package android:name="com.goibibo" />
+        <package android:name="com.oyo.consumer" />
+        <package android:name="com.airbnb.android" />
+        <package android:name="com.booking" />
+        <package android:name="com.starbucks.in" />
+        <package android:name="com.il.mcdelivery" />
+        <package android:name="com.Dominos" />
+        <package android:name="net.one97.paytm" />
+        <package android:name="com.phonepe.app" />
+        <package android:name="com.google.android.apps.nbu.paisa.user" />
+        <package android:name="com.dreamplug.androidapp" />
+        <package android:name="com.myairtelapp" />
+        <package android:name="com.jio.myjio" />
+        <package android:name="com.mventus.selfcare.activity" />
+        <package android:name="com.ryzmedia.tatasky" />
+        <package android:name="com.csam.icici.bank.imobile" />
+        <package android:name="com.axis.mobile" />
+        <package android:name="com.valvesoftware.android.steam.community" />
+        <package android:name="com.scee.psxandroid" />
+        <package android:name="com.discord" />
+        <package android:name="com.reddit.frontpage" />
+        <package android:name="com.strava" />
+        <package android:name="fit.cure.android" />
+        <package android:name="com.aranoah.healthkart.plus" />
+        <package android:name="com.phonegap.rxpal" />
+        <package android:name="com.apollo.patientapp" />
+        <package android:name="com.udemy.android" />
+        <package android:name="org.coursera.android" />
+        <package android:name="us.zoom.videomeetings" />
+        <package android:name="com.nordvpn.android" />
+        <package android:name="com.samsung.ecomm.global.in" />
+        <package android:name="com.mi.global.shop" />
+        <package android:name="com.yum.pizzahut" />
+        <package android:name="com.subway.mobile.subwayapp03" />
+        <package android:name="com.done.faasos" />
+        <package android:name="com.magicpin.local" />
+        <package android:name="com.dineout.book" />
+        <package android:name="com.chaayos" />
+        <package android:name="com.jpl.jiomart" />
+        <package android:name="in.dmart" />
+        <package android:name="app.mycountrydelight.in.countrydelight" />
+        <package android:name="com.licious" />
+        <package android:name="com.tul.tatacliq" />
+        <package android:name="com.snapdeal.main" />
+        <package android:name="fc.admin.fcexpressadmin" />
+        <package android:name="com.lenskart.app" />
+        <package android:name="com.hm.goe" />
+        <package android:name="com.uniqlo.in.catalogue" />
+        <package android:name="com.bewakoof.bewakoof" />
+        <package android:name="com.thesouledstore" />
+        <package android:name="com.manash.purplle" />
+        <package android:name="com.ril.tira" />
+        <package android:name="com.urbanclap.urbanclap" />
+        <package android:name="com.NetmedsMarketplace.Netmeds" />
+        <package android:name="com.practo.fabric" />
+        <package android:name="com.healthifyme.basic" />
+        <package android:name="com.getsomeheadspace.android" />
+        <package android:name="sinet.startup.inDriver" />
+        <package android:name="in.redbus.android" />
+        <package android:name="com.comuto" />
+        <package android:name="cx.indianoil.in" />
+        <package android:name="com.shell.sitibv.retail" />
+        <package android:name="com.ixigo.train.ixitrain" />
+        <package android:name="com.cleartrip.android" />
+        <package android:name="com.easemytrip.android" />
+        <package android:name="com.agoda.mobile.consumer" />
+        <package android:name="com.tripadvisor.tripadvisor" />
+        <package android:name="com.google.android.apps.bard" />
+        <package android:name="com.microsoft.office.officehubrow" />
+        <package android:name="com.twitter.android" />
+        <package android:name="com.snapchat.android" />
+        <package android:name="com.microsoft.xboxone.smartglass" />
+        <package android:name="com.roblox.client" />
+        <package android:name="tv.twitch.android.app" />
+        <package android:name="com.patreon.android" />
+        <package android:name="com.medium.reader" />
+        <package android:name="com.substack.app" />
+        <package android:name="com.amazon.kindle" />
+        <package android:name="com.gaana" />
+        <package android:name="com.jio.media.jiobeats" />
+        <package android:name="com.mubi" />
+        <package android:name="com.grammarly.android.keyboard" />
+        <package android:name="ch.protonvpn.android" />
+        <package android:name="com.surfshark.vpnclient.android" />
+        <package android:name="com.replit.app" />
+        <package android:name="io.elevenlabs.readerapp" />
+        <package android:name="com.nobroker.app" />
+        <package android:name="com.locon.housing" />
+        <package android:name="com.mygate.user" />
+        <package android:name="com.app.pepperfry" />
+        <package android:name="com.byjus.thelearningapp" />
+        <package android:name="com.unacademyapp" />
+        <package android:name="xyz.penpencil.physicswala" />
+        <package android:name="com.skillshare.Skillshare" />
+        <package android:name="com.igp.android" />
+        <package android:name="com.techmash.playo" />
+        <package android:name="com.zerodha.kite3" />
+        <package android:name="com.nextbillion.groww" />
+        <package android:name="in.upstox.app" />
+        <package android:name="in.indwealth" />
+        <package android:name="com.sbi.lotusintouch" />
+        <package android:name="com.msf.kbank.mobile" />
+        <package android:name="com.idfcfirstbank.optimus" />
+        <package android:name="com.americanexpress.android.acctsvcs.us" />
+        <package android:name="com.theporter.android.customerapp" />
     </queries>
 
     <application
@@ -67,6 +223,18 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/quick_log_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.BillsWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_bills_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/bills_widget_info" />
         </receiver>
 
         <!-- Only the system can deliver SMS_RECEIVED, hence the BROADCAST_SMS permission on the receiver. -->

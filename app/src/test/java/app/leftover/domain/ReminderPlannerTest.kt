@@ -1,0 +1,87 @@
+package app.leftover.domain
+
+import app.leftover.data.db.AccountEntity
+import app.leftover.data.db.AccountType
+import app.leftover.data.db.BillEntity
+import app.leftover.data.db.CategoryEntity
+import app.leftover.data.db.CategoryKind
+import app.leftover.data.db.TransactionEntity
+import app.leftover.data.db.TxType
+import java.time.LocalDate
+import java.time.ZoneId
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ReminderPlannerTest {
+    private val zone = ZoneId.systemDefault()
+    private fun at(date: LocalDate) = date.atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
+    private fun expense(date: LocalDate, rupees: Long, category: Long? = 1) =
+        TransactionEntity(type = TxType.EXPENSE, amount = rupees(rupees), accountId = 1, categoryId = category, occurredAt = at(date))
+
+    private val food = CategoryEntity(id = 1, name = "Eating out", icon = "food", color = "peach", kind = CategoryKind.EXPENSE, budgetLimit = rupees(1000))
+    private val bank = AccountEntity(id = 1, name = "Bank", type = AccountType.BANK, openingBalance = rupees(20_000), includeInLeft = true)
+
+    private fun ledger(today: LocalDate, txs: List<TransactionEntity> = emptyList(), bills: List<BillEntity> = emptyList(), payday: Int = 1) =
+        Ledger(listOf(bank), listOf(food), txs, emptyList(), bills, PayCycle.forPayday(payday, today), today)
+
+    @Test fun `bill reminder fires inside its lead time and only once`() {
+        val today = LocalDate.of(2026, 10, 14)
+        val bill = BillEntity(id = 5, name = "Rent", amount = rupees(9000), dueDay = 15, icon = "home", remindDaysBefore = 1)
+        val l = ledger(today, bills = listOf(bill))
+        val first = ReminderPlanner.plan(l, ReminderPrefs(bills = true), false, emptySet())
+        assertEquals(1, first.size); assertEquals("Rent is due tomorrow", first[0].title)
+        assertTrue(ReminderPlanner.plan(l, ReminderPrefs(bills = true), false, setOf(first[0].key)).isEmpty())
+        assertTrue(ReminderPlanner.plan(ledger(today.minusDays(3), bills = listOf(bill)), ReminderPrefs(bills = true), false, emptySet()).isEmpty())
+    }
+    @Test fun `hidden balances keep the amount out of the notice`() {
+        val today = LocalDate.of(2026, 10, 15)
+        val bill = BillEntity(id = 5, name = "Rent", amount = rupees(9000), dueDay = 15, icon = "home", remindDaysBefore = 0)
+        val r = ReminderPlanner.plan(ledger(today, bills = listOf(bill)), ReminderPrefs(bills = true), true, emptySet()).single()
+        assertFalse(r.body.contains("9"))
+    }
+    @Test fun `budget warning at ninety percent`() {
+        val today = LocalDate.of(2026, 10, 20)
+        val l = ledger(today, listOf(expense(today.minusDays(2), 950)))
+        val r = ReminderPlanner.plan(l, ReminderPrefs(budgets = true), false, emptySet()).single()
+        assertEquals(ReminderKind.BUDGET, r.kind)
+        assertTrue(ReminderPlanner.plan(ledger(today, listOf(expense(today.minusDays(2), 400))), ReminderPrefs(budgets = true), false, emptySet()).isEmpty())
+    }
+    @Test fun `payday reminder only on payday`() {
+        val payday = LocalDate.of(2026, 10, 1)
+        assertEquals(1, ReminderPlanner.plan(ledger(payday), ReminderPrefs(payday = true), false, emptySet()).size)
+        assertTrue(ReminderPlanner.plan(ledger(payday.plusDays(1)), ReminderPrefs(payday = true), false, emptySet()).isEmpty())
+    }
+    @Test fun `backup reminder waits for a month of entries and then nags weekly at most`() {
+        val today = LocalDate.of(2026, 10, 25)
+        val young = ledger(today, listOf(expense(today.minusDays(10), 100)))
+        assertTrue(ReminderPlanner.plan(young, ReminderPrefs(backup = true), false, emptySet()).isEmpty())
+        val old = ledger(today, listOf(expense(today.minusDays(40), 100)))
+        val first = ReminderPlanner.plan(old, ReminderPrefs(backup = true), false, emptySet()).single()
+        assertEquals(ReminderKind.BACKUP, first.kind)
+        assertTrue(ReminderPlanner.plan(old, ReminderPrefs(backup = true), false, setOf(first.key)).isEmpty())
+        // A recent backup keeps it quiet.
+        assertTrue(ReminderPlanner.plan(old, ReminderPrefs(backup = true), false, emptySet(), lastBackupAt = at(today.minusDays(3))).isEmpty())
+    }
+    @Test fun `daily nudge only on a day with nothing logged`() {
+        val today = LocalDate.of(2026, 10, 25)
+        val quiet = ledger(today, listOf(expense(today.minusDays(1), 100).copy(createdAt = at(today.minusDays(1)))))
+        val nudge = ReminderPlanner.dailyNudge(quiet, emptySet())
+        assertEquals(ReminderKind.DAILY, nudge?.kind)
+        assertEquals(null, ReminderPlanner.dailyNudge(quiet, setOf(nudge!!.key)))
+        val busy = ledger(today, listOf(expense(today, 100).copy(createdAt = at(today))))
+        assertEquals(null, ReminderPlanner.dailyNudge(busy, emptySet()))
+    }
+    @Test fun `old sent keys are pruned`() {
+        val today = LocalDate.of(2026, 10, 25)
+        val kept = "a|${today.minusDays(3).toEpochDay()}"; val old = "b|${today.minusDays(100).toEpochDay()}"
+        assertEquals(setOf(kept), ReminderPlanner.prune(setOf(kept, old), today))
+    }
+    @Test fun `weekly review compares with the week before`() {
+        val today = LocalDate.of(2026, 10, 25)
+        val l = ledger(today, listOf(expense(today.minusDays(1), 300), expense(today.minusDays(2), 200), expense(today.minusDays(9), 100)))
+        val w = WeeklyReview.of(l)
+        assertEquals(rupees(500), w.spent); assertEquals(rupees(100), w.previousSpent); assertEquals(1L, w.topCategoryId); assertEquals(5, w.noSpendDays)
+    }
+}

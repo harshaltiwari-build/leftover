@@ -129,7 +129,7 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
     override suspend fun doWork(): Result {
         val app = applicationContext as LeftoverApp
         val settings = app.settings.settings.first()
-        val prefs = ReminderPrefs(settings.billReminders, settings.paydayReminder, settings.budgetAlerts, settings.weeklyCheckIn, settings.backupReminder)
+        val prefs = ReminderPrefs(settings.billReminders, settings.paydayReminder, settings.budgetAlerts, settings.backupReminder)
         if (!prefs.any || !ReminderNotifier.allowed(applicationContext)) return Result.success()
 
         val snapshot = app.repository.currentSnapshot()
@@ -155,7 +155,7 @@ object ReminderNotifier {
         val manager = context.getSystemService(NotificationManager::class.java)
         if (manager.getNotificationChannel(CHANNEL) == null) {
             manager.createNotificationChannel(NotificationChannel(CHANNEL, "Reminders", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "Bills coming due, payday, budgets, backups, the weekly check-in and the evening log nudge"
+                description = "Bills coming due, payday, budgets, backups and the evening log nudge"
                 lockscreenVisibility = android.app.Notification.VISIBILITY_PRIVATE
             })
         }
@@ -263,7 +263,7 @@ class ReminderBootReceiver : android.content.BroadcastReceiver() {
         suspend fun resync(context: Context) {
             val app = context.applicationContext as LeftoverApp
             val st = app.settings.settings.first()
-            ReminderScheduler.sync(context, ReminderPrefs(st.billReminders, st.paydayReminder, st.budgetAlerts, st.weeklyCheckIn, st.backupReminder))
+            ReminderScheduler.sync(context, ReminderPrefs(st.billReminders, st.paydayReminder, st.budgetAlerts, st.backupReminder))
             DailyLogScheduler.sync(context, st.dailyLog)
         }
     }

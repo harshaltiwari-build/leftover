@@ -4,5 +4,7 @@
     <string name="widget_left_label">Left to spend</string>
     <string name="widget_left_description">What you can spend before payday, with one-tap add buttons.</string>
     <string name="widget_quick_label">Quick log</string>
+    <string name="widget_bills_label">Bills due</string>
+    <string name="widget_bills_description">Your next bills and when each is due, so none slips past.</string>
     <string name="widget_quick_description">One-tap buttons for the spends you repeat, like chai or a cab.</string>
 </resources>

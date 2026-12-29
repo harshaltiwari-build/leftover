@@ -35,7 +35,6 @@ import androidx.compose.ui.unit.dp
 import app.leftover.data.db.CategoryEntity
 import app.leftover.domain.Money
 import app.leftover.domain.ScreenshotProposal
-import app.leftover.ui.UiFormat
 import app.leftover.ui.components.BackButton
 import app.leftover.ui.components.ButtonKind
 import app.leftover.ui.components.Card
@@ -70,19 +69,19 @@ fun ConfirmScreenshotScreen(
     val ref = tx.note.removePrefix("UPI ref").trim().takeIf { it.isNotEmpty() }
     Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding().imePadding().navigationBarsPadding().padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            BackButton(onCancel, "Close", close = true)
-            Text("Add this payment?", style = Type.h2, color = c.ink, modifier = Modifier.semantics { heading() })
+        BackButton(onCancel, "Close", close = true)
+        Text("Add this payment?", style = Type.h2, color = c.ink, modifier = Modifier.semantics { heading() })
+    }
+        Column(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(tx.merchant.ifBlank { "Payment" }, style = Type.bodyStrong, color = c.onHero, textAlign = TextAlign.Center)
+            Text(if (hidden) Money.HIDDEN else Money.format(tx.amount), style = Type.display48, color = c.heroNumber)
+            Text(whenText, style = Type.caption, color = c.onHeroMuted)
         }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.weight(1f).padding(top = 12.dp).verticalScroll(rememberScrollState()).padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(
                 if (app.isNotBlank()) "Read from your $app screenshot" else "Read from your screenshot",
-                style = Type.caption, color = c.muted, modifier = Modifier.padding(horizontal = 4.dp),
+                style = Type.caption, color = c.muted,
             )
-            Column(Modifier.fillMaxWidth().clip(Radius.xl).background(c.hero).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(tx.merchant.ifBlank { "Payment" }, style = Type.bodyStrong, color = c.onHero, textAlign = TextAlign.Center)
-                Text(if (hidden) Money.HIDDEN else Money.format(tx.amount), style = Type.display48, color = c.heroNumber)
-                Text(whenText, style = Type.caption, color = c.onHeroMuted)
-            }
             if (proposal.warnings.isNotEmpty()) {
                 Column(Modifier.fillMaxWidth().clip(Radius.md).background(c.emberBg).padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     proposal.warnings.forEach { Text(it.text(hidden), style = Type.captionBold, color = c.emberText) }

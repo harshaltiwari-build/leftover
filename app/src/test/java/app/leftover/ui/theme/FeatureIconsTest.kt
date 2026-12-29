@@ -14,24 +14,29 @@ class FeatureIconsTest {
         assertEquals("$group repeats an icon: $names", names.size, names.toSet().size)
     }
 
-    @Test fun `tab bar`() = assertDistinct("tabs", FeatureIcons.tabs, listOf("Home", "Activity", "Plan", "Insights"))
+    @Test fun `tab bar`() = assertDistinct("tabs", FeatureIcons.tabs, listOf("Today", "Money", "Plan", "People"))
 
-    @Test fun `home quick actions, with Afford and Goals told apart`() {
-        assertDistinct("quick actions", FeatureIcons.quickActions, listOf("Say it", "Afford?", "Split", "Goals"))
-        assertNotEquals(FeatureIcons.quickActions.getValue("Afford?").name, FeatureIcons.quickActions.getValue("Goals").name)
-    }
-
-    @Test fun `plan sections`() = assertDistinct("plan", FeatureIcons.planTabs, listOf("Budgets", "Goals", "Bills", "Wishlist"))
+    @Test fun `plan sections`() = assertDistinct("plan", FeatureIcons.planTabs, listOf("Budgets", "Goals", "Bills"))
 
     @Test fun `profile money rhythm`() = assertDistinct("rhythm", FeatureIcons.rhythm, listOf("Payday", "Comes in", "Bills and EMIs", "Spending budget", "Saving"))
 
     @Test fun `settings rows`() = assertDistinct(
         "settings", FeatureIcons.settings,
         listOf(
-            "Accounts and cards", "Categories", "Tags and events", "Money rhythm", "Bills and plans", "Automatic tracking",
-            "Reminders", "Backup and restore", "Privacy and permissions", "Appearance and language", "About Leftover",
+            "Payday and income", "Theme", "Colours", "Characters", "Notifications", "Voice language", "App lock", "Hide balance", "Permissions",
+            "Bank SMS", "Payment screenshots", "Storage and backup", "Bring in your history", "Delete all data", "How Leftover works", "Website and updates", "About Leftover",
         ),
     )
+
+    @Test fun `settings tiles`() = assertDistinct(
+        "tiles", FeatureIcons.settingsTiles, listOf("Accounts", "Recurring", "Goals", "Categories", "Reports", "Trips"),
+    )
+
+    @Test fun `every bill in the catalog has a logo or an icon of its own`() {
+        val plain = app.leftover.domain.BillCatalog.all.filter { app.leftover.domain.Brands.find(it.name) == null }
+        plain.forEach { assertNotEquals(it.name, LeftoverIcons.Other.name, LeftoverIcons.forKey(it.icon).name) }
+        assertEquals(plain.size, plain.map { LeftoverIcons.forKey(it.icon).name }.toSet().size)
+    }
 
     @Test fun `savings no longer draws the same target as Plan`() {
         assertNotEquals(LeftoverIcons.Target.name, LeftoverIcons.Savings.name)
@@ -48,5 +53,14 @@ class FeatureIconsTest {
         assertEquals("transport", LeftoverIcons.guessKey("Uber / Ola"))
         assertEquals("bolt", LeftoverIcons.guessKey("Electricity"))
         assertEquals("other", LeftoverIcons.guessKey("Stuff"))
+    }
+
+    @Test fun `every tab has a filled icon for when it is open`() {
+        FeatureIcons.tabs.forEach { (label, icon) -> assertNotEquals(label, icon.name, FeatureIcons.tabsSolid.getValue(label).name) }
+    }
+
+    @Test fun `every category key that has an icon has its own emoji`() {
+        val keys = listOf("food", "coffee", "groceries", "transport", "shopping", "fun", "personal", "snacks", "transfer", "moneyback", "income", "refund", "bank", "cash", "card", "gym", "tv", "music", "phone", "bolt", "wifi", "home", "calendar", "savings", "receipt", "flame", "building", "bottle", "newspaper", "cap", "drop", "person", "trend", "shield", "other")
+        assertEquals(keys.size, keys.map(CategoryEmoji::forKey).toSet().size)
     }
 }

@@ -37,6 +37,10 @@ object SmsPolicy {
         else -> SmsDecision.AutoSave
     }
 
+    /** Safe to accept along with the others: a plain spend at a place already filed before. A new place's category is only a guess. */
+    fun isClear(pending: app.leftover.data.db.PendingSmsEntity): Boolean = pending.kind == SmsKind.DEBIT && pending.accountId != null && pending.suggestedCategoryId != null &&
+        pending.reason !in setOf(PendingReason.POSSIBLE_TRANSFER, PendingReason.POSSIBLE_DUPLICATE, PendingReason.NEW_MERCHANT)
+
     private fun normal(name: String) = name.lowercase().filter { it.isLetterOrDigit() }
 
     /** The category of the first rule whose text appears in the merchant's name, ignoring case and punctuation. */

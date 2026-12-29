@@ -67,6 +67,9 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions WHERE id = :id")
     fun observe(id: Long): Flow<TransactionEntity?>
 
+    @Query("SELECT * FROM transactions WHERE id = :id")
+    suspend fun get(id: Long): TransactionEntity?
+
     @Insert suspend fun insert(tx: TransactionEntity): Long
     @Query("SELECT * FROM transactions") suspend fun all(): List<TransactionEntity>
     @Insert suspend fun insertAll(transactions: List<TransactionEntity>)
@@ -75,6 +78,9 @@ interface TransactionDao {
 
     @Query("DELETE FROM transactions WHERE id = :id")
     suspend fun deleteById(id: Long)
+
+    @Query("SELECT * FROM transactions WHERE partOf = :first ORDER BY id")
+    suspend fun parts(first: Long): List<TransactionEntity>
 
     @Query("SELECT COUNT(*) FROM transactions WHERE source IN ('SMS', 'NOTIFICATION')")
     suspend fun countFromSms(): Int
@@ -155,7 +161,13 @@ interface SharedDao {
     @Query("DELETE FROM group_members WHERE groupId = :groupId")
     suspend fun clearMembers(groupId: Long)
 
+    @Query("UPDATE shared_expenses SET groupId = NULL WHERE groupId = :groupId") suspend fun ungroupExpenses(groupId: Long)
+    @Query("UPDATE settlements SET groupId = NULL WHERE groupId = :groupId") suspend fun ungroupSettlements(groupId: Long)
+    @Query("UPDATE recurring_splits SET groupId = NULL WHERE groupId = :groupId") suspend fun ungroupRecurring(groupId: Long)
+    @Query("DELETE FROM friend_groups WHERE id = :groupId") suspend fun deleteGroup(groupId: Long)
+
     @Insert suspend fun insertExpense(expense: SharedExpenseEntity): Long
+    @Update suspend fun updateExpense(expense: SharedExpenseEntity)
     @Insert suspend fun insertShares(shares: List<SplitShareEntity>)
 
     @Query("SELECT id FROM shared_expenses WHERE transactionId = :transactionId")
@@ -229,6 +241,12 @@ interface SmsDao {
 
     @Upsert suspend fun upsertLink(link: SmsAccountLinkEntity)
 
+    @Query("SELECT accountKey FROM sms_account_links WHERE accountId = :accountId")
+    suspend fun linksFor(accountId: Long): List<String>
+
+    @Query("DELETE FROM sms_account_links WHERE accountId = :accountId AND accountKey LIKE :prefix || '%'")
+    suspend fun clearLinksFor(accountId: Long, prefix: String)
+
     @Query("SELECT COUNT(*) FROM pending_sms")
     suspend fun pendingCount(): Int
 
@@ -262,6 +280,7 @@ interface MoreDao {
     @Query("DELETE FROM tags WHERE id = :id") suspend fun deleteTag(id: Long)
     @Query("DELETE FROM transaction_tags WHERE tagId = :tagId") suspend fun clearTag(tagId: Long)
     @Query("DELETE FROM transaction_tags WHERE transactionId = :transactionId") suspend fun clearTagsOf(transactionId: Long)
+    @Query("SELECT tagId FROM transaction_tags WHERE transactionId = :transactionId") suspend fun tagIdsOf(transactionId: Long): List<Long>
     @Insert suspend fun insertTxTags(links: List<TransactionTagEntity>)
 
     @Query("SELECT * FROM templates ORDER BY id DESC") fun observeTemplates(): Flow<List<TemplateEntity>>
@@ -289,4 +308,40 @@ interface MoreDao {
 
     @Query("SELECT * FROM capture_rules") suspend fun allRules(): List<CaptureRuleEntity>
     @Insert suspend fun insertRules(rules: List<CaptureRuleEntity>)
+}
+
+/** Files brought in from elsewhere, and what undoing one needs to find. */
+@Dao
+interface ImportDao {
+    @Query("SELECT * FROM imports ORDER BY at DESC, id DESC") fun observeAll(): Flow<List<ImportEntity>>
+    @Query("SELECT * FROM imports") suspend fun all(): List<ImportEntity>
+    @Query("SELECT * FROM imports WHERE id = :id") suspend fun get(id: Long): ImportEntity?
+    @Insert suspend fun insert(import: ImportEntity): Long
+    @Insert suspend fun insertAll(imports: List<ImportEntity>)
+    @Update suspend fun update(import: ImportEntity)
+    @Query("DELETE FROM imports WHERE id = :id") suspend fun delete(id: Long)
+
+    @Query("SELECT * FROM transactions WHERE importId = :id") suspend fun transactionsOf(id: Long): List<TransactionEntity>
+    @Query("SELECT id FROM shared_expenses WHERE importId = :id") suspend fun expensesOf(id: Long): List<Long>
+    @Query("SELECT id FROM settlements WHERE importId = :id") suspend fun settlementsOf(id: Long): List<Long>
+
+    /** True when anything at all still points at this category, or you gave it a limit. */
+    @Query(
+        "SELECT EXISTS(SELECT 1 FROM transactions WHERE categoryId = :id) OR EXISTS(SELECT 1 FROM bills WHERE categoryId = :id) OR EXISTS(SELECT 1 FROM wishlist WHERE categoryId = :id) " +
+            "OR EXISTS(SELECT 1 FROM shared_expenses WHERE categoryId = :id) OR EXISTS(SELECT 1 FROM templates WHERE categoryId = :id) OR EXISTS(SELECT 1 FROM challenges WHERE categoryId = :id) " +
+            "OR EXISTS(SELECT 1 FROM recurring_splits WHERE categoryId = :id) OR EXISTS(SELECT 1 FROM capture_rules WHERE categoryId = :id) OR EXISTS(SELECT 1 FROM pending_sms WHERE suggestedCategoryId = :id) " +
+            "OR EXISTS(SELECT 1 FROM categories WHERE id = :id AND budgetLimit IS NOT NULL)",
+    ) suspend fun categoryUsed(id: Long): Boolean
+
+    @Query(
+        "SELECT EXISTS(SELECT 1 FROM shared_expenses WHERE groupId = :id) OR EXISTS(SELECT 1 FROM settlements WHERE groupId = :id) OR EXISTS(SELECT 1 FROM recurring_splits WHERE groupId = :id)",
+    ) suspend fun groupUsed(id: Long): Boolean
+
+    @Query(
+        "SELECT EXISTS(SELECT 1 FROM shared_expenses WHERE paidBy = :id) OR EXISTS(SELECT 1 FROM split_shares WHERE personId = :id) OR EXISTS(SELECT 1 FROM settlements WHERE personId = :id) " +
+            "OR EXISTS(SELECT 1 FROM group_members WHERE personId = :id)",
+    ) suspend fun personUsed(id: Long): Boolean
+
+    @Query("DELETE FROM group_members WHERE groupId = :groupId AND personId = :personId") suspend fun leaveGroup(groupId: Long, personId: Long)
+    @Query("DELETE FROM people WHERE id = :id") suspend fun deletePerson(id: Long)
 }

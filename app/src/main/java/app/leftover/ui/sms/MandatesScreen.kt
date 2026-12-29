@@ -6,12 +6,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -25,7 +23,6 @@ import app.leftover.data.db.MandateEntity
 import app.leftover.data.db.MandateStatus
 import app.leftover.ui.UiFormat
 import app.leftover.ui.components.Amount
-import app.leftover.ui.components.BackButton
 import app.leftover.ui.components.ButtonKind
 import app.leftover.ui.components.Card
 import app.leftover.ui.components.LButton
@@ -44,12 +41,8 @@ fun MandatesScreen(snapshot: Snapshot, onBack: () -> Unit, onTrack: (MandateEnti
     val tracked = snapshot.mandates.filter { it.status == MandateStatus.TRACKED }
     val ignored = snapshot.mandates.filter { it.status == MandateStatus.IGNORED }
 
-    Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            BackButton(onBack)
-            Text("UPI AutoPay", style = Type.h2, color = c.ink)
-        }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    app.leftover.ui.components.SheetPage({ app.leftover.ui.components.PageHead("UPI AutoPay", onBack) }) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp).padding(top = 20.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Column(Modifier.fillMaxWidth().clip(Radius.md).background(c.lavender).padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Recurring debits find their way in quietly", style = Type.bodyExtra, color = c.lavenderInk)
                 Text("When a bank text says an AutoPay was set up or is about to be taken, it is listed here. Leftover never counts these as spending until the money actually leaves.", style = Type.caption, color = c.lavenderMuted)
@@ -68,7 +61,7 @@ fun MandatesScreen(snapshot: Snapshot, onBack: () -> Unit, onTrack: (MandateEnti
                         Spacer(Modifier.height(12.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             LButton("Not mine", { onStatus(m, MandateStatus.IGNORED) }, modifier = Modifier.weight(1f), kind = ButtonKind.Outline, height = 48.dp)
-                            LButton("Track it", { onTrack(m) }, modifier = Modifier.weight(1f), kind = ButtonKind.Lime, height = 48.dp)
+                            LButton("Track it", { onTrack(m) }, modifier = Modifier.weight(1f), height = 48.dp)
                         }
                     }
                 }

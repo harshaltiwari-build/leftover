@@ -4,6 +4,8 @@ import app.leftover.data.db.AccountEntity
 import app.leftover.data.db.AccountType
 import app.leftover.data.db.BillEntity
 import app.leftover.data.db.CategoryEntity
+import app.leftover.data.db.CategoryKind
+import app.leftover.data.db.GroupKind
 import app.leftover.data.db.CaptureRuleEntity
 import app.leftover.data.db.CardPerkEntity
 import app.leftover.data.db.ChallengeEntity
@@ -19,6 +21,7 @@ import androidx.room.withTransaction
 import app.leftover.data.db.GoalEntity
 import app.leftover.data.db.GroupEntity
 import app.leftover.data.db.GroupMemberEntity
+import app.leftover.data.db.ImportEntity
 import app.leftover.data.db.LeftoverDatabase
 import app.leftover.data.db.PersonEntity
 import app.leftover.data.db.SettleDirection
@@ -87,6 +90,8 @@ data class NewSharedExpense(
     val accountId: Long? = null,
     val occurredAt: Long = System.currentTimeMillis(),
     val note: String = "",
+    /** The import this bill came in with, if any. Changing a bill later leaves it as it was. */
+    val importId: Long? = null,
 )
 
 /** First-run answers, committed in one go when onboarding finishes. */
@@ -215,10 +220,49 @@ class LeftoverRepository(private val db: LeftoverDatabase, private val settingsR
     }
 
     suspend fun addTransaction(tx: TransactionEntity): Long = db.transactions().insert(tx)
+    /** Several entries as one step: all of them are saved, or none. */
+    suspend fun addTransactions(txs: List<TransactionEntity>): List<Long> = db.withTransaction { txs.map { db.transactions().insert(it) } }
+    suspend fun deleteTransactions(ids: List<Long>) = db.withTransaction { ids.forEach { deleteTransaction(it) } }
     suspend fun updateTransaction(tx: TransactionEntity) = db.transactions().update(tx)
+
+    /**
+     * Divides one payment across categories. The entry keeps its id as the first part; the other parts are new entries
+     * with the same date, account, merchant, note and tags. Nothing is saved unless the parts add up to what was paid.
+     */
+    suspend fun divideTransaction(id: Long, parts: List<app.leftover.domain.CategoryPart>) = db.withTransaction {
+        val tx = db.transactions().get(id) ?: return@withTransaction
+        require(tx.partOf == null) { "Already divided" }
+        require(app.leftover.domain.CategoryParts.problem(tx.amount, parts) == null) { "Parts don't add up" }
+        val tags = db.more().tagIdsOf(id)
+        db.transactions().update(tx.copy(amount = parts[0].amount, categoryId = parts[0].categoryId, partOf = id))
+        parts.drop(1).forEach { part ->
+            val newId = db.transactions().insert(tx.copy(id = 0, amount = part.amount, categoryId = part.categoryId, partOf = id, receiptFile = null, createdAt = System.currentTimeMillis()))
+            if (tags.isNotEmpty()) db.more().insertTxTags(tags.map { app.leftover.data.db.TransactionTagEntity(newId, it) })
+        }
+    }
+
+    /** Puts a divided payment back together as one entry, in the first part's category. */
+    suspend fun joinParts(anyPartId: Long) = db.withTransaction {
+        val first = db.transactions().get(anyPartId)?.partOf ?: return@withTransaction
+        val parts = db.transactions().parts(first)
+        val head = parts.firstOrNull { it.id == first } ?: parts.first()
+        db.transactions().update(head.copy(amount = parts.sumOf { it.amount }, partOf = null))
+        parts.filter { it.id != head.id }.forEach {
+            db.more().clearTagsOf(it.id)
+            db.transactions().deleteById(it.id)
+        }
+    }
 
     /** Deleting a transaction also removes the split or settlement it belongs to, so balances never drift from the ledger. */
     suspend fun deleteTransaction(id: Long) = db.withTransaction {
+        // A part of a divided payment goes with the rest of that payment: one payment, one delete.
+        val first = db.transactions().get(id)?.partOf
+        if (first != null) {
+            db.transactions().parts(first).filter { it.id != id }.forEach {
+                db.more().clearTagsOf(it.id)
+                db.transactions().deleteById(it.id)
+            }
+        }
         val shared = db.shared()
         shared.expenseIdsForTransaction(id).forEach { expenseId ->
             shared.deleteSharesOf(expenseId)
@@ -308,6 +352,19 @@ class LeftoverRepository(private val db: LeftoverDatabase, private val settingsR
         id
     }
 
+    /**
+     * Deletes a group but never money: its bills, settlements and repeating bills stay, just without a group,
+     * so every balance with a friend is the same before and after.
+     */
+    suspend fun deleteGroup(groupId: Long) = db.withTransaction {
+        val shared = db.shared()
+        shared.ungroupExpenses(groupId)
+        shared.ungroupSettlements(groupId)
+        shared.ungroupRecurring(groupId)
+        shared.clearMembers(groupId)
+        shared.deleteGroup(groupId)
+    }
+
     suspend fun updateGroup(group: GroupEntity, memberIds: Set<Long>) = db.withTransaction {
         db.shared().updateGroup(group)
         db.shared().clearMembers(group.id)
@@ -365,11 +422,52 @@ class LeftoverRepository(private val db: LeftoverDatabase, private val settingsR
         val id = db.shared().insertExpense(
             SharedExpenseEntity(
                 title = expense.title, total = expense.total, paidBy = expense.paidBy, groupId = expense.groupId,
-                categoryId = expense.categoryId, occurredAt = expense.occurredAt, transactionId = transactionId, note = expense.note,
+                categoryId = expense.categoryId, occurredAt = expense.occurredAt, transactionId = transactionId, note = expense.note, importId = expense.importId,
             ),
         )
         db.shared().insertShares(expense.shares.filter { it.value > 0 }.map { (person, amount) -> SplitShareEntity(expenseId = id, personId = person, amount = amount) })
         id
+    }
+
+    /**
+     * Changes a split bill in place. The bill keeps its id, and when you paid, the money keeps its transaction, so a
+     * receipt, tags and Needed / Worth it / Regret on it survive the edit. Switching who paid adds or removes that
+     * transaction, so the ledger always matches the bill.
+     */
+    suspend fun updateSharedExpense(id: Long, expense: NewSharedExpense) = db.withTransaction {
+        val old = db.shared().expense(id) ?: return@withTransaction
+        val myShare = expense.shares[ME] ?: 0
+        val youPay = expense.paidBy == ME && expense.accountId != null
+        val existing = old.transactionId?.let { db.transactions().get(it) }
+        val transactionId = when {
+            youPay && existing != null -> {
+                db.transactions().update(
+                    existing.copy(
+                        amount = expense.total, accountId = expense.accountId!!, categoryId = expense.categoryId,
+                        merchant = expense.title, note = expense.note, occurredAt = expense.occurredAt, splitOthers = expense.total - myShare,
+                    ),
+                )
+                existing.id
+            }
+            youPay -> addTransaction(
+                TransactionEntity(
+                    type = TxType.EXPENSE, amount = expense.total, accountId = expense.accountId!!, categoryId = expense.categoryId,
+                    merchant = expense.title, note = expense.note, occurredAt = expense.occurredAt, splitOthers = expense.total - myShare,
+                ),
+            )
+            else -> {
+                existing?.let { db.more().clearTagsOf(it.id); db.transactions().deleteById(it.id) }
+                null
+            }
+        }
+        db.shared().updateExpense(
+            old.copy(
+                title = expense.title, total = expense.total, paidBy = expense.paidBy, groupId = expense.groupId,
+                categoryId = expense.categoryId, occurredAt = expense.occurredAt, transactionId = transactionId, note = expense.note,
+            ),
+        )
+        db.shared().deleteSharesOf(id)
+        db.shared().insertShares(expense.shares.filter { it.value > 0 }.map { (person, amount) -> SplitShareEntity(expenseId = id, personId = person, amount = amount) })
     }
 
     suspend fun deleteSharedExpense(id: Long) = db.withTransaction {
@@ -394,6 +492,7 @@ class LeftoverRepository(private val db: LeftoverDatabase, private val settingsR
         accountId: Long,
         groupId: Long? = null,
         note: String = "",
+        covers: Set<Long> = emptySet(),
     ): Long = db.withTransaction {
         val person = db.shared().observePeople().first().firstOrNull { it.id == personId }
         val now = System.currentTimeMillis()
@@ -408,7 +507,7 @@ class LeftoverRepository(private val db: LeftoverDatabase, private val settingsR
             ),
         )
         db.shared().insertSettlement(
-            SettlementEntity(personId = personId, amount = amount, direction = direction, method = method, occurredAt = now, groupId = groupId, transactionId = transactionId, note = note),
+            SettlementEntity(personId = personId, amount = amount, direction = direction, method = method, occurredAt = now, groupId = groupId, transactionId = transactionId, note = note, covers = covers.sorted().joinToString(",")),
         )
     }
 
@@ -418,12 +517,12 @@ class LeftoverRepository(private val db: LeftoverDatabase, private val settingsR
     suspend fun exportBackup(): String {
         val settings = settingsRepository.settings.first()
         val data = BackupData(
-            settings = BackupSettings(settings.name, settings.paydayDay, settings.incomeType, settings.usualIncome, settings.hideBalances, settings.themeMode, settings.billReminders, settings.irregularIncome, settings.voiceLanguage),
+            settings = BackupSettings(settings.name, settings.paydayDay, settings.incomeType, settings.usualIncome, settings.hideBalances, settings.themeMode, settings.billReminders, settings.irregularIncome, settings.voiceLanguage, settings.upiId, yearTarget = settings.yearTarget, yearTargetYear = settings.yearTargetYear),
             accounts = db.accounts().all(), categories = db.categories().all(), transactions = db.transactions().all(), goals = db.goals().all(),
             bills = db.bills().all(), wishes = db.wishlist().all(), people = db.shared().allPeople(), groups = db.shared().allGroups(),
             members = db.shared().allMembers(), expenses = db.shared().allExpenses(), shares = db.shared().allShares(), settlements = db.shared().allSettlements(),
             emis = db.emis().all(), rules = db.more().allRules(), tags = db.more().allTags(), txTags = db.more().allTxTags(),
-            templates = db.more().allTemplates(), perks = db.more().allPerks(), challenges = db.more().allChallenges(), recurring = db.more().allRecurring(),
+            templates = db.more().allTemplates(), perks = db.more().allPerks(), challenges = db.more().allChallenges(), recurring = db.more().allRecurring(), imports = db.imports().all(),
         )
         return BackupCodec.encode(data, System.currentTimeMillis())
     }
@@ -436,7 +535,7 @@ class LeftoverRepository(private val db: LeftoverDatabase, private val settingsR
         val settings = settingsRepository.settings.first()
         if (!settings.backupProtected) return MadeBackup(plain, false)
         val key = app.leftover.backup.BackupVault.unwrap(settings.backupWrappedKey!!)
-            ?: throw BackupException("Backup protection needs to be set up again on this phone. Open Backup and restore and set a passphrase.")
+            ?: throw BackupException("Backup protection needs to be set up again on this phone. Open Storage and backup and set a passphrase.")
         val salt = java.util.Base64.getDecoder().decode(settings.backupSalt!!)
         return MadeBackup(withContext(Dispatchers.Default) { BackupCrypto.encrypt(plain, key, salt) }, true)
     }
@@ -475,9 +574,11 @@ class LeftoverRepository(private val db: LeftoverDatabase, private val settingsR
                 db.more().insertPerks(data.perks)
                 db.more().insertChallenges(data.challenges)
                 db.more().insertRecurringAll(data.recurring)
+                db.imports().insertAll(data.imports)
             }
         }
         settingsRepository.restore(data.settings)
+        settingsRepository.setSmsCatchUpSince(app.leftover.domain.SmsCatchUp.since(data, System.currentTimeMillis()) ?: 0L)
     }
 
     // ---- automatic tracking from bank texts ----
@@ -551,6 +652,22 @@ class LeftoverRepository(private val db: LeftoverDatabase, private val settingsR
     suspend fun setAcceptLinks(on: Boolean) = settingsRepository.setAcceptLinks(on)
 
     suspend fun linkedAccount(accountKey: String): Long? = db.sms().linkedAccount(accountKey)
+
+    /** The digits bank texts use for this account ("acct:1234" or "card:1234" with the prefix removed), if linked. */
+    suspend fun accountDigits(accountId: Long, isCard: Boolean): String? {
+        val prefix = if (isCard) "card:" else "acct:"
+        return db.sms().linksFor(accountId).firstOrNull { it.startsWith(prefix) }?.removePrefix(prefix)
+    }
+
+    /**
+     * Links bank texts that mention [digits] to this account, replacing its old digits. Digits already linked to
+     * another account move here. Null or blank removes the link.
+     */
+    suspend fun setAccountDigits(accountId: Long, isCard: Boolean, digits: String?) = db.withTransaction {
+        val prefix = if (isCard) "card:" else "acct:"
+        db.sms().clearLinksFor(accountId, prefix)
+        digits?.takeIf { it.isNotBlank() }?.let { db.sms().upsertLink(SmsAccountLinkEntity(prefix + it, accountId)) }
+    }
     suspend fun addPending(pending: PendingSmsEntity): Long = db.sms().insertPending(pending)
     suspend fun pendingSms(id: Long): PendingSmsEntity? = db.sms().pending(id)
     suspend fun dismissPending(id: Long) = db.sms().deletePending(id)
@@ -603,10 +720,107 @@ class LeftoverRepository(private val db: LeftoverDatabase, private val settingsR
     suspend fun addTemplate(template: TemplateEntity): Long = db.more().insertTemplate(template)
     suspend fun deleteTemplate(id: Long) = db.more().deleteTemplate(id)
     suspend fun saveCardPerk(perk: CardPerkEntity) = db.more().upsertPerk(perk)
-    suspend fun addChallenge(challenge: ChallengeEntity): Long = db.more().insertChallenge(challenge)
-    suspend fun deleteChallenge(id: Long) = db.more().deleteChallenge(id)
 
-    suspend fun importTransactions(transactions: List<TransactionEntity>) = db.transactions().insertAll(transactions)
+    /** Every file brought in, newest first. */
+    val imports: Flow<List<ImportEntity>> = db.imports().observeAll()
+
+    /** Adds rows from a statement and remembers them as one import. Returns its id, for [undoImport]. */
+    suspend fun importTransactions(transactions: List<TransactionEntity>, name: String = "Statement"): Long = db.withTransaction {
+        val import = db.imports().insert(ImportEntity(name = name, at = System.currentTimeMillis()))
+        db.transactions().insertAll(transactions.map { it.copy(importId = import) })
+        import
+    }
+
+    /**
+     * Takes a whole import back out: every entry, shared bill and payment that still belongs to it, then any category, group or
+     * friend it had to make that nothing else uses. When it left balances alone, opening balances move back by the same amount,
+     * so today's balances don't change on the way out either.
+     */
+    suspend fun undoImport(id: Long) = db.withTransaction {
+        val dao = db.imports()
+        val import = dao.get(id) ?: return@withTransaction
+        val entries = dao.transactionsOf(id)
+        if (import.keptBalances) db.accounts().all().forEach { account ->
+            val change = entries.sumOf { app.leftover.domain.Ledger.effect(it, account.id) }
+            if (change != 0L) db.accounts().update(account.copy(openingBalance = account.openingBalance + change))
+        }
+        entries.forEach { deleteTransaction(it.id) }
+        dao.expensesOf(id).forEach { deleteSharedExpense(it) }
+        dao.settlementsOf(id).forEach { deleteSettlement(it) }
+
+        import.categoryIds.filterNot { dao.categoryUsed(it) }.forEach { db.categories().delete(it) }
+        val group = import.groupId
+        if (group != null && import.madeGroup && !dao.groupUsed(group)) deleteGroup(group)
+        val repeating = db.more().allRecurring().flatMap { it.participantIds + it.paidBy }.toSet()
+        val balances = db.shared().allExpenses().map { it.paidBy } + db.shared().allShares().map { it.personId } + db.shared().allSettlements().map { it.personId }
+        import.peopleIds.filter { it !in repeating && it !in balances }.forEach { person ->
+            if (group != null) dao.leaveGroup(group, person)
+            if (!dao.personUsed(person)) dao.deletePerson(person)
+        }
+        dao.delete(id)
+    }
+
+    /**
+     * Adds a history from another app. Rows name their category; ones Leftover doesn't have are made when [addCategories]
+     * is on. With [keepBalances], each account's opening balance moves the other way by what was added, so today's
+     * balances stay as they are and only the history is new.
+     */
+    suspend fun importHistory(rows: List<Pair<TransactionEntity, String?>>, addCategories: Boolean, keepBalances: Boolean, name: String = "Money Manager"): Long = db.withTransaction {
+        val import = db.imports().insert(ImportEntity(name = name, at = System.currentTimeMillis(), keptBalances = keepBalances))
+        val made = mutableListOf<Long>()
+        fun key(name: String, kind: CategoryKind) = name.trim().lowercase() to kind
+        val known = db.categories().all().associateTo(HashMap()) { key(it.name, it.kind) to it.id }
+        val transactions = rows.map { (tx, category) ->
+            val kind = when (tx.type) { TxType.EXPENSE -> CategoryKind.EXPENSE; TxType.INCOME -> CategoryKind.INCOME; else -> null }
+            if (category.isNullOrBlank() || kind == null) tx.copy(importId = import)
+            else {
+                val id = known[key(category, kind)] ?: if (!addCategories) null else {
+                    db.categories().insert(CategoryEntity(name = category, icon = app.leftover.domain.IconKeys.guess(category), color = if (kind == CategoryKind.INCOME) "lime" else "grey", kind = kind))
+                        .also { known[key(category, kind)] = it; made += it }
+                }
+                tx.copy(categoryId = id, importId = import)
+            }
+        }
+        db.transactions().insertAll(transactions)
+        if (keepBalances) db.accounts().all().forEach { account ->
+            val change = transactions.sumOf { app.leftover.domain.Ledger.effect(it, account.id) }
+            if (change != 0L) db.accounts().update(account.copy(openingBalance = account.openingBalance - change))
+        }
+        if (made.isNotEmpty()) db.imports().get(import)?.let { db.imports().update(it.copy(categories = made.joinToString(","))) }
+        import
+    }
+
+    /**
+     * Adds a Splitwise group: its people, bills and payments. [people] gives the friend each member already is, or null to
+     * add them. No account moves, because these were paid before Leftover knew about them.
+     */
+    suspend fun importSplitwise(name: String, groupId: Long?, members: List<String>, me: Int, people: Map<Int, Long>, plan: app.leftover.domain.SplitwisePlan, colors: List<String>): Long = db.withTransaction {
+        val made = mutableListOf<Long>()
+        var added = db.shared().allPeople().size
+        val ids = members.indices.associateWith { i ->
+            if (i == me) app.leftover.domain.ME
+            else people[i] ?: db.shared().insertPerson(PersonEntity(name = members[i], color = colors[added++ % colors.size])).also { made += it }
+        }
+        val group = groupId ?: db.shared().insertGroup(GroupEntity(name = name, kind = GroupKind.FRIENDS))
+        val import = db.imports().insert(ImportEntity(name = "Splitwise · $name", at = System.currentTimeMillis(), groupId = group, madeGroup = groupId == null, people = made.joinToString(",")))
+        val inGroup = db.shared().allMembers().filter { it.groupId == group }.map { it.personId }.toSet()
+        db.shared().insertMembers(ids.filterKeys { it != me }.values.toSet().minus(inGroup).map { GroupMemberEntity(group, it) })
+        val categories = db.categories().all().filter { it.kind == CategoryKind.EXPENSE && !it.hidden }
+        fun categoryFor(text: String) = app.leftover.domain.IconKeys.guess(text).takeIf { it != "other" }?.let { icon -> categories.firstOrNull { it.icon == icon }?.id }
+        fun noon(date: java.time.LocalDate) = date.atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        plan.bills.forEach { bill ->
+            addSharedExpense(
+                NewSharedExpense(
+                    title = bill.title, total = bill.total, paidBy = ids.getValue(bill.payer), shares = bill.shares.mapKeys { ids.getValue(it.key) }, groupId = group,
+                    categoryId = categoryFor(bill.title) ?: categoryFor(bill.category), accountId = null, occurredAt = noon(bill.date), note = "From Splitwise", importId = import,
+                ),
+            )
+        }
+        db.shared().insertSettlements(plan.payments.map {
+            SettlementEntity(personId = ids.getValue(it.other), amount = it.amount, direction = it.direction, method = SettleMethod.CASH, occurredAt = noon(it.date), groupId = group, note = "From Splitwise", importId = import)
+        })
+        import
+    }
 
     suspend fun addEmi(emi: EmiEntity): Long = db.emis().insert(emi)
     suspend fun updateEmi(emi: EmiEntity) = db.emis().update(emi)
@@ -618,13 +832,7 @@ class LeftoverRepository(private val db: LeftoverDatabase, private val settingsR
         addTransaction(TransactionEntity(type = TxType.EXPENSE, amount = emi.monthlyAmount, accountId = fromAccountId, merchant = emi.name, note = "EMI ${paid} of ${emi.totalMonths}", occurredAt = System.currentTimeMillis()))
     }
 
-    suspend fun addWish(wish: WishEntity) = db.wishlist().insert(wish)
-    suspend fun restoreWish(wish: WishEntity) = db.wishlist().update(wish)
     suspend fun keepSubscription(id: Long) = settingsRepository.keepSubscription(id)
-    suspend fun resolveWish(wish: WishEntity, status: WishStatus) =
-        db.wishlist().update(wish.copy(status = status, resolvedAt = if (status == WishStatus.WAITING) null else System.currentTimeMillis()))
-    suspend fun postponeWish(wish: WishEntity, days: Int) =
-        db.wishlist().update(wish.copy(decideAt = System.currentTimeMillis() + days * 86_400_000L))
 
     companion object {
         fun billIcon(name: String): String = when (name.lowercase()) {
@@ -637,7 +845,7 @@ class LeftoverRepository(private val db: LeftoverDatabase, private val settingsR
             "wi-fi", "wifi" -> "wifi"
             "ott", "netflix" -> "tv"
             "emi" -> "card"
-            else -> app.leftover.domain.IconKeys.guess(name).takeIf { it != "other" } ?: "calendar"
+            else -> app.leftover.domain.BillCatalog.find(name).icon.ifEmpty { null } ?: app.leftover.domain.IconKeys.guess(name).takeIf { it != "other" } ?: "calendar"
         }
     }
 }

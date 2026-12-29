@@ -74,6 +74,7 @@ import java.time.LocalDate
 
 /** What the user has told us so far; kept across the onboarding screens and committed at the end. */
 class OnboardingDraft {
+    var name by mutableStateOf("")
     var firstDigits by mutableStateOf("")
     var firstCategory by mutableStateOf<String?>(null)
     var incomeType by mutableStateOf("Salary")
@@ -101,7 +102,7 @@ class OnboardingDraft {
 }
 
 @Composable
-private fun ProgressDots(step: Int, total: Int = 3) {
+private fun ProgressDots(step: Int, total: Int = 4) {
     val c = Leftover.colors
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         repeat(total) { index ->
@@ -111,19 +112,20 @@ private fun ProgressDots(step: Int, total: Int = 3) {
 }
 
 @Composable
-private fun OnboardingFrame(step: Int, onBack: (() -> Unit)?, onSkip: (() -> Unit)?, skipLabel: String = "Skip", content: @Composable ColumnScope.() -> Unit) {
+internal fun OnboardingFrame(step: Int, onBack: (() -> Unit)?, onSkip: (() -> Unit)?, skipLabel: String = "Skip", content: @Composable ColumnScope.() -> Unit) {
     val c = Leftover.colors
-    Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding().imePadding().navigationBarsPadding().padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 16.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+    Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding()) {
+        val colors = Leftover.colors
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             if (onBack != null) BackButton(onBack) else Spacer(Modifier.size(44.dp))
             ProgressDots(step)
             if (onSkip != null) {
                 Box(Modifier.height(44.dp).clip(Radius.sm).clickable(role = Role.Button, onClick = onSkip), contentAlignment = Alignment.Center) {
-                    Text(skipLabel, style = Type.bodyStrong, color = c.muted, modifier = Modifier.padding(horizontal = 6.dp))
+                    Text(skipLabel, style = Type.bodyStrong, color = colors.muted, modifier = Modifier.padding(horizontal = 6.dp))
                 }
             } else Spacer(Modifier.width(44.dp))
         }
-        content()
+        Column(Modifier.weight(1f).imePadding().navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 16.dp), content = content)
     }
 }
 
@@ -133,14 +135,16 @@ fun FirstExpenseScreen(draft: OnboardingDraft, onBack: () -> Unit, onNext: () ->
     val c = Leftover.colors
     val categories = listOf("Coffee", "Eating out", "Groceries", "Transport", "Shopping", "Other")
     val ready = draft.firstDigits.isNotEmpty() && draft.firstDigits != "0" && draft.firstCategory != null
-    OnboardingFrame(step = 1, onBack = onBack, onSkip = onNext) {
+    // A short phone, or large text: smaller keys, so the amount above them is never cut.
+    val short = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp / androidx.compose.ui.platform.LocalDensity.current.fontScale < 780
+    OnboardingFrame(step = 2, onBack = onBack, onSkip = onNext) {
         Column(Modifier.fillMaxWidth().padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("What did you last spend on?", style = Type.h1, color = c.ink)
             Text("Try it — this is how fast every entry is.", style = Type.body, color = c.muted)
         }
         Spacer(Modifier.height(16.dp))
         Column(
-            Modifier.weight(1f).fillMaxWidth().clip(Radius.xl).background(c.surface).border(1.dp, c.hairline, Radius.xl).padding(16.dp),
+            Modifier.weight(1f).fillMaxWidth().clip(Radius.xl).background(c.surface).border(1.dp, c.hairline, Radius.xl).padding(horizontal = 16.dp, vertical = if (short) 6.dp else 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
         ) {
             AmountDisplay(draft.firstDigits)
@@ -153,7 +157,7 @@ fun FirstExpenseScreen(draft: OnboardingDraft, onBack: () -> Unit, onNext: () ->
         Spacer(Modifier.height(16.dp))
         CategoryGrid(categories, draft.firstCategory) { draft.firstCategory = it }
         Spacer(Modifier.height(16.dp))
-        Keypad({ draft.firstDigits = KeypadInput.press(draft.firstDigits, it) }, keyHeight = 60.dp)
+        Keypad({ draft.firstDigits = KeypadInput.press(draft.firstDigits, it) }, keyHeight = if (short) 46.dp else 60.dp)
         Spacer(Modifier.height(16.dp))
         LButton(
             text = when {
@@ -185,7 +189,7 @@ fun RhythmScreen(draft: OnboardingDraft, onBack: () -> Unit, onNext: () -> Unit)
     val c = Leftover.colors
     val types = listOf("Salary" to "Fixed monthly", "Pocket money" to "From family", "Freelance" to "Irregular", "A mix" to "Salary + side gigs")
     val days = listOf("1st", "5th", "7th", "10th", "15th", "20th", "25th", "28th", "Last working day", "It varies")
-    OnboardingFrame(step = 2, onBack = onBack, onSkip = onNext) {
+    OnboardingFrame(step = 3, onBack = onBack, onSkip = onNext) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("What's your money rhythm?", style = Type.h1, color = c.ink)
@@ -286,7 +290,7 @@ fun BalanceScreen(draft: OnboardingDraft, onBack: () -> Unit, onNext: () -> Unit
     var editing by rememberSaveable { mutableStateOf<Int?>(null) }
     val today = LocalDate.now()
     val cycle = PayCycle.forPayday(draft.paydayDay, today)
-    OnboardingFrame(step = 3, onBack = onBack, onSkip = onNext, skipLabel = "Later") {
+    OnboardingFrame(step = 4, onBack = onBack, onSkip = onNext, skipLabel = "Later") {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Two quick numbers", style = Type.h1, color = c.ink)
@@ -357,11 +361,11 @@ fun BalanceScreen(draft: OnboardingDraft, onBack: () -> Unit, onNext: () -> Unit
             }
         }
         Spacer(Modifier.height(12.dp))
-        Column(Modifier.fillMaxWidth().clip(Radius.lg).background(c.hero).padding(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Your left to spend would be", style = Type.caption, color = c.onHeroMuted)
-            Text(Money.format(rupees(left)), style = Type.display36, color = c.heroNumber)
-            Text("${Money.format(rupees(draft.balanceRupees))} − ${Money.format(rupees(draft.billsTotalRupees))} in bills", style = Type.caption, color = c.onHeroMuted)
-            if (left > 0) Text("About ${Money.format(rupees(left / cycle.daysUntilPayday(today)))} a day until ${UiFormat.dayMonth(cycle.nextPayday)}", style = Type.captionBold, color = c.onHero)
+        Column(Modifier.fillMaxWidth().clip(Radius.lg).background(c.surface).border(1.dp, c.hairline, Radius.lg).padding(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Your left to spend would be", style = Type.caption, color = c.muted)
+            Text(Money.format(rupees(left)), style = Type.display36, color = c.ink)
+            Text("${Money.format(rupees(draft.balanceRupees))} − ${Money.format(rupees(draft.billsTotalRupees))} in bills", style = Type.caption, color = c.muted)
+            if (left > 0) Text("About ${Money.format(rupees(left / cycle.daysUntilPayday(today)))} a day until ${UiFormat.dayMonth(cycle.nextPayday)}", style = Type.captionBold, color = c.ink)
         }
         Spacer(Modifier.height(12.dp))
         LButton("Looks right", onNext)
@@ -404,7 +408,7 @@ private fun BillEditor(bill: BillDraft?, draft: OnboardingDraft, beforePayday: I
                     is BillDrafts.Change.Ok -> { draft.bills = result.bills; onDone() }
                     is BillDrafts.Change.Invalid -> problem = result.message
                 }
-            }, modifier = Modifier.weight(1f), kind = ButtonKind.Lime, height = 48.dp)
+            }, modifier = Modifier.weight(1f), height = 48.dp)
         }
     }
 }
@@ -418,40 +422,42 @@ fun SetupDoneScreen(draft: OnboardingDraft, onFinish: (next: String?) -> Unit) {
     val firstAmount = KeypadInput.toPaise(draft.firstDigits).takeIf { it > 0 }
     Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 16.dp)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
-            Spacer(Modifier.height(28.dp))
-            Box(Modifier.size(72.dp).clip(Radius.xl).background(c.lime), contentAlignment = Alignment.Center) {
-                Icon(LeftoverIcons.Check, null, tint = c.onLime, modifier = Modifier.size(34.dp))
-            }
-            Spacer(Modifier.height(16.dp))
-            Text(if (firstAmount != null) "First one, done." else "You're set.", style = Type.h1, color = c.ink)
-            Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(28.dp))
+        val buddy = app.leftover.ui.components.LocalBuddy.current.buddy
+        if (buddy != null) app.leftover.ui.components.BuddyView(buddy, 124.dp, mood = app.leftover.domain.Mood.CHEERING)
+        else Box(Modifier.size(72.dp).clip(Radius.xl).background(c.lime), contentAlignment = Alignment.Center) {
+            Icon(LeftoverIcons.Check, null, tint = c.onLime, modifier = Modifier.size(34.dp))
+        }
+        Spacer(Modifier.height(16.dp))
+        Text((if (firstAmount != null) "First one, done" else "You're set") + (draft.name.trim().substringBefore(' ').takeIf { it.isNotEmpty() }?.let { ", $it" }.orEmpty()) + ".", style = Type.h1, color = c.ink)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            if (firstAmount != null) "${Money.format(firstAmount)}${draft.firstCategory?.let { " · $it" }.orEmpty()}, saved. That's how fast every entry should feel."
+            else "Here's what's safe to spend until payday, built only from what you told us.",
+            style = Type.body, color = c.muted, textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(22.dp))
+        Column(Modifier.fillMaxWidth().clip(Radius.xl).background(c.hero).padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Your left to spend until ${UiFormat.dayMonth(payday)}", style = Type.caption, color = c.onHeroMuted)
+            Text(Money.format(rupees(left)), style = Type.display48, color = c.heroNumber)
             Text(
-                if (firstAmount != null) "${Money.format(firstAmount)}${draft.firstCategory?.let { " · $it" }.orEmpty()}, saved. That's how fast every entry should feel."
-                else "Here's what's safe to spend until payday, built only from what you told us.",
-                style = Type.body, color = c.muted, textAlign = TextAlign.Center,
+                "${Money.format(rupees(draft.balanceRupees))} you have − ${Money.format(rupees(draft.billsTotalRupees))} in bills you added. Start a goal and we'll set money aside for it.",
+                style = Type.caption, color = c.onHeroMuted,
             )
-            Spacer(Modifier.height(22.dp))
-            Column(Modifier.fillMaxWidth().clip(Radius.xl).background(c.hero).padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Your left to spend until ${UiFormat.dayMonth(payday)}", style = Type.caption, color = c.onHeroMuted)
-                Text(Money.format(rupees(left)), style = Type.display48, color = c.heroNumber)
-                Text(
-                    "${Money.format(rupees(draft.balanceRupees))} you have − ${Money.format(rupees(draft.billsTotalRupees))} in bills you added. Start a goal and we'll set money aside for it.",
-                    style = Type.caption, color = c.onHeroMuted,
-                )
-            }
-            Spacer(Modifier.height(20.dp))
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SectionLabel("Optional next steps")
-                Card(padding = PaddingValues(horizontal = 16.dp, vertical = 2.dp)) {
-                    SettingsRow("Track automatically", "Log payments from bank texts", { onFinish(Routes.SMS) })
-                    Divider()
-                    SettingsRow("Start a savings goal", "A phone, a trip, an emergency fund", { onFinish(Routes.ADD_GOAL) })
-                    Divider()
-                    SettingsRow("Add rent and recharges", "So they never surprise you", { onFinish(Routes.ADD_BILL) })
-                }
+        }
+        Spacer(Modifier.height(20.dp))
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SectionLabel("Optional next steps")
+            Card(padding = PaddingValues(horizontal = 16.dp, vertical = 2.dp)) {
+                SettingsRow("Track automatically", "Log payments from bank texts", { onFinish(Routes.SMS) })
+                Divider()
+                SettingsRow("Start a savings goal", "A phone, a trip, an emergency fund", { onFinish(Routes.addGoal()) })
+                Divider()
+                SettingsRow("Add rent and recharges", "So they never surprise you", { onFinish(Routes.addBill()) })
             }
         }
-        Spacer(Modifier.height(12.dp))
-        LButton("Go to home", { onFinish(null) })
+    }
+    Spacer(Modifier.height(12.dp))
+    LButton("Go to home", { onFinish(null) })
     }
 }

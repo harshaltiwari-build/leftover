@@ -14,19 +14,25 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import app.leftover.ui.theme.Radius
+import app.leftover.ui.components.TitledPage
+import app.leftover.ui.components.PlainToggle
+import app.leftover.ui.components.PlainRow
+import app.leftover.ui.components.FeatureIcon
+import app.leftover.ui.components.BrandTile
+import app.leftover.domain.Brands
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,14 +52,12 @@ import app.leftover.domain.toLocalDate
 import app.leftover.sms.ScanResult
 import app.leftover.ui.UiFormat
 import app.leftover.ui.components.Banner
-import app.leftover.ui.components.BackButton
 import app.leftover.ui.components.ButtonKind
 import app.leftover.ui.components.Card
 import app.leftover.ui.components.CenteredHint
 import app.leftover.ui.components.Divider
 import app.leftover.ui.components.LButton
 import app.leftover.ui.components.SectionLabel
-import app.leftover.ui.components.SettingsRow
 import app.leftover.ui.components.ToggleRow
 import app.leftover.ui.theme.Leftover
 import app.leftover.ui.theme.LeftoverIcons
@@ -79,6 +83,7 @@ fun SmsScreen(
     onSetNotifications: (Boolean) -> Unit,
     onSetNotificationApp: (String, Boolean) -> Unit,
     onDeleteData: () -> Unit,
+    onCatchUp: (onDone: (ScanResult?) -> Unit) -> Unit = {},
 ) {
     val c = Leftover.colors
     val context = LocalContext.current
@@ -128,40 +133,57 @@ fun SmsScreen(
     val askToRead = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) startScan() else scanMessage = "The SMS permission wasn't granted, so nothing was read."
     }
-
-    Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            BackButton(onBack)
-            Text("Automatic tracking", style = Type.h2, color = c.ink)
+    var catchingUp by rememberSaveable { mutableStateOf(false) }
+    var catchUpMessage by rememberSaveable { mutableStateOf<String?>(null) }
+    fun startCatchUp() {
+        catchingUp = true
+        onCatchUp { result ->
+            catchingUp = false
+            catchUpMessage = if (result == null) "The SMS permission wasn't granted, so nothing was read." else null
         }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            if (!on) {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ReadList("We read", listOf("Debit and credit alerts", "Card and UPI payments", "Bill and EMI notices"), Modifier.weight(1f), good = true)
-                    ReadList("We never read", listOf("OTPs and passwords", "Personal chats", "Promotions"), Modifier.weight(1f), good = false)
+    }
+    val askToCatchUp = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) startCatchUp() else catchUpMessage = "The SMS permission wasn't granted, so nothing was read."
+    }
+
+    fun turnOn() {
+        if (smsGranted && notificationsGranted) onSetTracking(true)
+        else askToTrack.launch(
+            buildList {
+                add(Manifest.permission.RECEIVE_SMS)
+                if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
+            }.toTypedArray(),
+        )
+    }
+
+    TitledPage(
+        "Bank SMS", onBack, "Pay anywhere. Leftover notes it for you.",
+        footer = if (on) null else ({
+            Text("Leftover reads bank texts on this phone, even when the app is closed. The texts themselves are never saved and never leave the phone.", style = Type.caption, color = c.muted)
+            LButton("Agree and turn on", ::turnOn, modifier = Modifier.padding(top = 4.dp))
+            LButton("Not now", onBack, kind = ButtonKind.Quiet, height = 44.dp)
+        }), spacing = 22.dp,
+    ) {
+            if (!on) SmsIntro()
+            if (snapshot.settings.smsCatchUpSince > 0) {
+                val since = java.time.Instant.ofEpochMilli(snapshot.settings.smsCatchUpSince).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+                Card(padding = PaddingValues(16.dp)) {
+                    Text("Catch up since your backup", style = Type.bodyExtra, color = c.ink)
+                    Text(
+                        "Your restored backup is from ${UiFormat.dayMonth(since)}. Leftover can read the bank texts that arrived since then, the same way as Scan now.",
+                        style = Type.caption, color = c.muted, modifier = Modifier.padding(top = 6.dp),
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    LButton(if (catchingUp) "Reading texts…" else "Catch up now", enabled = !catchingUp, height = 48.dp, onClick = {
+                        if (has(Manifest.permission.READ_SMS)) startCatchUp() else askToCatchUp.launch(Manifest.permission.READ_SMS)
+                    })
+                    catchUpMessage?.let { Text(it, style = Type.caption, color = c.emberText, modifier = Modifier.padding(top = 10.dp)) }
                 }
             }
-            Card(color = c.lavender, bordered = false, padding = PaddingValues(16.dp)) {
-                Text("Add bank spends without typing", style = Type.bodyExtra, color = c.lavenderInk)
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    "Leftover reads texts from bank and wallet senders such as HDFCBK, never from phone numbers, and ignores anything that mentions an OTP. " +
-                        "The text isn't saved: only the amount, merchant, date and last four digits of the account are kept, on this phone.",
-                    style = Type.caption, color = c.lavenderMuted,
-                )
-            }
-
-            Card(padding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
-                ToggleRow("Track from bank texts", if (on) "On" else "Off", on, { wanted ->
-                    if (!wanted) onSetTracking(false)
-                    else if (smsGranted && notificationsGranted) onSetTracking(true)
-                    else askToTrack.launch(
-                        buildList {
-                            add(Manifest.permission.RECEIVE_SMS)
-                            if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
-                        }.toTypedArray(),
-                    )
-                })
+            if (on) Column {
+                PlainToggle(LeftoverIcons.Message, "Track from bank texts", "Only senders like HDFCBK, never phone numbers. Anything with an OTP is skipped.", true, { wanted -> if (!wanted) onSetTracking(false) })
+                Divider(Modifier.padding(start = 38.dp))
+                PlainRow(LeftoverIcons.CheckCircle, "Review queue", onOpenReview, value = if (waiting == 0) "Nothing waiting" else "$waiting waiting")
             }
             if (snapshot.settings.smsTracking && !smsGranted) {
                 Banner("The SMS permission was turned off in Android settings, so tracking is paused.", c.emberBg, c.emberText)
@@ -174,19 +196,9 @@ fun SmsScreen(
             }
 
             if (on) {
-                Card(padding = PaddingValues(horizontal = 16.dp, vertical = 2.dp)) {
-                    Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).clickable(role = Role.Button, onClick = onOpenReview), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Review queue", style = Type.bodyStrong, color = c.ink)
-                            Text(if (waiting == 0) "Nothing waiting" else "$waiting waiting for you", style = Type.small, color = c.muted)
-                        }
-                        Icon(LeftoverIcons.Chevron, null, tint = c.muted, modifier = Modifier.size(18.dp))
-                    }
-                }
-
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SectionLabel("How it behaves")
-                    Card(padding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+                    Column {
                         ToggleRow("Save when confident", "A clear spend from a known account and merchant is saved without asking. Off means every payment waits for you.", snapshot.settings.smsAutoSave, onSetAutoSave)
                         Divider()
                         ToggleRow("Notify for each payment", "A notification when a payment is saved or needs your help.", snapshot.settings.smsNotify, onSetNotify)
@@ -197,11 +209,9 @@ fun SmsScreen(
                     }
                 }
 
-                Card(padding = PaddingValues(horizontal = 16.dp, vertical = 2.dp)) {
+                Column {
                     val newMandates = snapshot.mandates.count { it.status == app.leftover.data.db.MandateStatus.NEW }
-                    SettingsRow("Capture rules", "Always file a merchant under a category", onOpenRules, value = snapshot.rules.size.takeIf { it > 0 }?.toString())
-                    Divider()
-                    SettingsRow("UPI AutoPay", "Recurring debits found in your texts", onOpenMandates, value = if (newMandates > 0) "$newMandates new" else null, warning = newMandates > 0)
+                    PlainRow(LeftoverIcons.Repeat, "UPI AutoPay", onOpenMandates, helper = "Recurring debits found in your texts", value = if (newMandates > 0) "$newMandates new" else null, warning = newMandates > 0)
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -224,12 +234,12 @@ fun SmsScreen(
                 }
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (on || snapshot.smsSenders.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SectionLabel("Senders")
                 if (snapshot.smsSenders.isEmpty()) {
                     Card { CenteredHint("Senders appear here after their first bank text arrives.") }
                 } else {
-                    Card(padding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+                    Column {
                         snapshot.smsSenders.forEachIndexed { index, sender ->
                             if (index > 0) Divider()
                             ToggleRow(
@@ -249,14 +259,14 @@ fun SmsScreen(
                     }
                     Text(
                         "Even when a sender is allowed, a spend is only saved without asking if its account and merchant are already known. Money coming in always waits for you.",
-                        style = Type.small, color = c.muted, modifier = Modifier.padding(horizontal = 4.dp),
+                        style = Type.small, color = c.muted,
                     )
                 }
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SectionLabel("Payment app notifications")
-                Card(padding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+                Column {
                     ToggleRow(
                         "Read UPI app notifications",
                         "Reads \"Paid ₹250 to…\" notices, only from the apps you tick below. Nothing is saved without your say-so until you trust an app.",
@@ -272,7 +282,7 @@ fun SmsScreen(
                     Banner("Android hasn't given Leftover Notification access yet. Turn Leftover on in the list that opens.", c.emberBg, c.emberText, trailing = "Open", onClick = { openListenerSettings(context) })
                 }
                 if (snapshot.settings.captureNotifications) {
-                    Card(padding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+                    Column {
                         UpiApps.known.forEachIndexed { index, upi ->
                             if (index > 0) Divider()
                             ToggleRow(upi.label, if (isInstalled(context, upi.packageName)) "Installed" else "Not installed", upi.packageName in snapshot.settings.notificationApps, { onSetNotificationApp(upi.packageName, it) })
@@ -280,22 +290,29 @@ fun SmsScreen(
                     }
                     Text(
                         "Leftover can't see notifications from any app you leave off. For apps you tick, it reads the notification once, keeps only the amount, who it was and the time, and drops the text. If your bank also texts the same payment, you get one entry, not two.",
-                        style = Type.small, color = c.muted, modifier = Modifier.padding(horizontal = 4.dp),
+                        style = Type.small, color = c.muted,
                     )
                 }
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SectionLabel("Other apps")
-                Card(padding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+            var advanced by rememberSaveable { mutableStateOf(false) }
+            Column {
+                PlainRow(
+                    LeftoverIcons.Settings, "Advanced", { advanced = !advanced }, helper = "Capture rules, and entries from other apps",
+                    trailing = if (advanced) LeftoverIcons.ChevronDown else LeftoverIcons.Chevron,
+                )
+                if (advanced) {
+                    Divider(Modifier.padding(start = 38.dp))
+                    PlainRow(LeftoverIcons.List, "Capture rules", onOpenRules, helper = "Always file a merchant under a category", value = snapshot.rules.size.takeIf { it > 0 }?.toString())
+                    Divider(Modifier.padding(start = 38.dp))
                     ToggleRow(
                         "Accept entries from other apps",
                         "Tasker, Automate and similar apps can send a spend to Leftover. It waits in your review queue; nothing is added without you.",
                         snapshot.settings.acceptLinks, onAcceptLinks,
                     )
-                }
-                if (snapshot.settings.acceptLinks) {
-                    Text("Link: leftover://capture?amount=180&merchant=Blue%20Tokai&kind=expense", style = Type.small, color = c.muted, modifier = Modifier.padding(horizontal = 4.dp))
+                    if (snapshot.settings.acceptLinks) {
+                        Text("Link: leftover://capture?amount=180&merchant=Blue%20Tokai&kind=expense", style = Type.small, color = c.muted)
+                    }
                 }
             }
 
@@ -318,18 +335,53 @@ fun SmsScreen(
 
             Text(
                 "Android lets you take the SMS permission back at any time in the phone's settings. Google Play restricts the SMS permission, so this feature is meant for builds you install yourself, such as from GitHub or F-Droid.",
-                style = Type.small, color = c.muted, modifier = Modifier.padding(horizontal = 4.dp),
+                style = Type.small, color = c.muted,
             )
+    }
+}
+
+/** What it does, shown on a made-up text, and the three things worth knowing before you say yes. */
+@Composable
+private fun SmsIntro() {
+    val c = Leftover.colors
+    Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
+        Column(Modifier.fillMaxWidth().clip(Radius.lg).background(c.track).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            val mark = SpanStyle(background = c.ink, color = c.ground, fontWeight = FontWeight.SemiBold)
+            Text(
+                buildAnnotatedString {
+                    append("Spent "); withStyle(mark) { append(" Rs.450.00 ") }; append(" on HDFC Bank Card x2204 at "); withStyle(mark) { append(" SWIGGY ") }
+                    append(" on 22-12-26. Not you? Call the number on your card.")
+                },
+                style = Type.body, color = c.ink,
+            )
+            Row(Modifier.fillMaxWidth().clip(Radius.md).background(c.surface).padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                BrandTile(Brands.of("swiggy"), size = 44.dp)
+                Column(Modifier.weight(1f)) {
+                    Text("Swiggy", style = Type.bodyStrong, color = c.ink)
+                    Text("Food, HDFC card", style = Type.caption, color = c.muted)
+                }
+                Text("₹450", style = Type.body, color = c.ink, modifier = Modifier.padding(end = 6.dp))
+            }
         }
+        Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            Point(LeftoverIcons.Phone, "Read on this phone only", "Leftover has no internet permission, so no message can leave")
+            Point(LeftoverIcons.CheckCircle, "New places ask you first", "Clear spends at places you know are saved, with a note. You can make every one ask")
+            Point(LeftoverIcons.EyeOff, "Only bank payments", "Codes, offers and chats are skipped")
+        }
+        Text("Android will ask about “send and view SMS”. That's its wording for all SMS apps. Leftover only reads, it never sends.", style = Type.caption, color = c.muted)
+        Text("Other ways to track", style = Type.title, color = c.ink, modifier = Modifier.padding(top = 4.dp))
     }
 }
 
 @Composable
-private fun ReadList(title: String, items: List<String>, modifier: Modifier, good: Boolean) {
+private fun Point(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, detail: String) {
     val c = Leftover.colors
-    Card(modifier = modifier, padding = PaddingValues(14.dp)) {
-        Text(title, style = Type.bodyStrong, color = if (good) c.positive else c.emberText)
-        items.forEach { Text("· $it", style = Type.small, color = c.muted, modifier = Modifier.padding(top = 4.dp)) }
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        FeatureIcon(icon, c.ink, 24.dp)
+        Column {
+            Text(title, style = Type.body, color = c.ink)
+            Text(detail, style = Type.caption, color = c.muted)
+        }
     }
 }
 

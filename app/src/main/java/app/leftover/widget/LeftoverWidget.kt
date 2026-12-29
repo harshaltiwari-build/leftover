@@ -89,7 +89,7 @@ private fun LeftContent(model: WidgetModel) {
                     Column(GlanceModifier.width(112.dp)) {
                         Pill("− Expense", R.drawable.widget_btn_primary, WidgetColors.onPrimary, addExpense)
                         Spacer(GlanceModifier.height(8.dp))
-                        Pill("+ Income", R.drawable.widget_btn_lime, WidgetColors.onLime, addIncome)
+                        Pill("+ Income", R.drawable.widget_btn_quiet, WidgetColors.ink, addIncome)
                     }
                 }
             }
@@ -126,7 +126,7 @@ private fun LeftContent(model: WidgetModel) {
             Row(GlanceModifier.fillMaxWidth()) {
                 Pill("− Expense", R.drawable.widget_btn_primary, WidgetColors.onPrimary, addExpense, GlanceModifier.defaultWeight())
                 Spacer(GlanceModifier.width(8.dp))
-                Pill("+ Income", R.drawable.widget_btn_lime, WidgetColors.onLime, addIncome, GlanceModifier.defaultWeight())
+                Pill("+ Income", R.drawable.widget_btn_quiet, WidgetColors.ink, addIncome, GlanceModifier.defaultWeight())
             }
         }
     }

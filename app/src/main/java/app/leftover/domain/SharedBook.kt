@@ -12,6 +12,9 @@ import kotlin.math.min
 /** One payment someone needs to make to square up a group. */
 data class Transfer(val from: Long, val to: Long, val amount: Paise)
 
+/** A shared bill one payment can be ticked against, with the part still owed for it. */
+data class CoverableBill(val id: Long, val title: String, val at: Long, val share: Paise)
+
 data class GroupSummary(
     val group: GroupEntity,
     val total: Paise,
@@ -86,6 +89,28 @@ class SharedBook(
     fun expensesWith(personId: Long): List<SharedExpenseEntity> = expenses
         .filter { (it.paidBy == ME && shareOf(it.id, personId) > 0) || (it.paidBy == personId && shareOf(it.id, ME) > 0) }
         .sortedByDescending { it.occurredAt }
+
+    /** Bills already paid back with this person, going by what was ticked when a payment was recorded. */
+    fun paidBackWith(personId: Long): Set<Long> = settlements.filter { it.personId == personId }.flatMap { it.coveredIds }.toSet()
+
+    /** The bills a payment that squares things with this person could be for, newest first: the ones on the side that owes. */
+    fun billsToCover(personId: Long, groupId: Long? = null): List<CoverableBill> {
+        val balance = balanceWith(personId)
+        val done = paidBackWith(personId)
+        return expensesWith(personId)
+            .filter { it.id !in done && (groupId == null || it.groupId == groupId) && if (balance > 0) it.paidBy == ME else it.paidBy == personId }
+            .map { CoverableBill(it.id, it.title, it.occurredAt, if (balance > 0) shareOf(it.id, personId) else shareOf(it.id, ME)) }
+    }
+
+    /** "Dinner, Cab and 2 more", for the bills a payment was for. Empty when none were picked. */
+    fun coveredTitles(settlement: SettlementEntity): String {
+        val titles = expenses.filter { it.id in settlement.coveredIds }.map { it.title }
+        return when {
+            titles.isEmpty() -> ""
+            titles.size <= 2 -> titles.joinToString(" and ")
+            else -> titles.take(2).joinToString(", ") + " and ${titles.size - 2} more"
+        }
+    }
 
     fun summary(groupId: Long): GroupSummary? {
         val group = groups.firstOrNull { it.id == groupId } ?: return null

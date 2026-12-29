@@ -4,7 +4,7 @@ import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
-enum class AccountType { BANK, CASH, CARD, SAVINGS }
+enum class AccountType { BANK, CASH, CARD, SAVINGS, INVESTMENT, LOAN }
 
 /** Money moves, kept explicit so transfers and refunds never count as spending or income. */
 enum class TxType {
@@ -81,6 +81,13 @@ data class TransactionEntity(
     val feeling: TxFeeling? = null,
     /** File name of an attached receipt photo inside the app's private `receipts` folder. Photos are not part of backups. */
     val receiptFile: String? = null,
+    /**
+     * Set when one payment was divided across categories: every part carries the id of the first part, and the parts
+     * together add up to what was paid. Each part is an ordinary entry, so budgets and reports need no special case.
+     */
+    val partOf: Long? = null,
+    /** The [ImportEntity] this entry came in with, so a whole import can be taken back out. Null for everything else. */
+    val importId: Long? = null,
 )
 
 @Entity(tableName = "goals")

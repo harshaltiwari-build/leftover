@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.leftover.data.OnboardingAnswers
@@ -98,24 +99,25 @@ class WebsiteScreenshots : JourneyBase() {
         waitForText("Until payday")
         shot("timeline-$theme")
         navigate { compose.onNodeWithContentDescription("Back").performClick() }
-        navigate { compose.onNodeWithText("Afford?").performClick() }
+        navigate { compose.onNodeWithText("Can I afford this?").performScrollTo().performClick() }
         waitForText("Can I afford this?")
         shot("afford-$theme")
         navigate { compose.onNodeWithContentDescription("Back").performClick() }
-        navigate { compose.onNodeWithText("Plan").performClick() }
+        navigate { tab("Plan").performClick() }
         waitForText("left of ₹15,000", substring = true)
         shot("plan-$theme")
-        navigate { compose.onNodeWithText("Insights").performClick() }
+        navigate { tab("Money").performClick() }
+        navigate { compose.onNodeWithText("See reports →").performClick() }
         waitForText("Daily average")
         shot("insights-$theme")
-        navigate { compose.onNodeWithText("Activity").performClick() }
-        waitForText("Search merchant, note or amount")
+        navigate { tab("Money").performClick() }
+        waitForText("See reports →")
         shot("activity-$theme")
         navigate { compose.onAllNodesWithText("Zepto").onFirst().performClick() }
         waitForText("Read from your screenshot")
         shot("detail-$theme")
         navigate { compose.onNodeWithContentDescription("Back").performClick() }
-        navigate { compose.onNodeWithText("Home").performClick() }
+        navigate { tab("Today").performClick() }
         compose.waitUntilAtLeastOneExists(hasText("Safe to spend today"), 10_000)
     }
 

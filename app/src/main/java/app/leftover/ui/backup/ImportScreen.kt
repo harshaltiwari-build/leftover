@@ -2,7 +2,6 @@ package app.leftover.ui.backup
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -10,12 +9,11 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -26,22 +24,29 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.leftover.data.Snapshot
 import app.leftover.data.db.AccountType
+import app.leftover.data.db.ImportEntity
 import app.leftover.data.db.TransactionEntity
 import app.leftover.data.db.TxSource
 import app.leftover.data.db.TxType
 import app.leftover.domain.CsvImport
 import app.leftover.domain.CsvMapping
 import app.leftover.domain.DateStyle
+import app.leftover.domain.ImportFile
 import app.leftover.domain.Money
+import app.leftover.domain.MoneyManagerImport
 import app.leftover.domain.SmsPolicy
+import app.leftover.domain.SplitwiseImport
 import app.leftover.ui.UiFormat
 import app.leftover.ui.components.Amount
-import app.leftover.ui.components.BackButton
 import app.leftover.ui.components.ButtonKind
 import app.leftover.ui.components.Card
 import app.leftover.ui.components.Chip
@@ -61,19 +66,31 @@ private const val MAX_BYTES = 5_000_000
 private const val NONE = -1
 
 /**
- * Brings in transactions from a bank statement or spreadsheet saved as CSV. You choose what each column means, see exactly
+ * Brings in transactions from a bank statement, or a whole history from Splitwise or Money Manager, as CSV or Excel. Files
+ * from those two apps are recognised and need no columns picked. For anything else, you choose what each column means, see exactly
  * what will be added, and rows that look like something Leftover already has are left out unless you say otherwise.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ImportScreen(snapshot: Snapshot, onBack: () -> Unit, onImport: (List<TransactionEntity>, () -> Unit) -> Unit) {
+fun ImportScreen(
+    snapshot: Snapshot, imports: List<ImportEntity>, onBack: () -> Unit, onImport: (List<TransactionEntity>, String, (Long) -> Unit) -> Unit,
+    onImportSplitwise: (SplitwiseChoice, (Long) -> Unit) -> Unit = { _, _ -> }, onImportHistory: (HistoryChoice, (Long) -> Unit) -> Unit = { _, _ -> },
+    onUndo: (Long, () -> Unit) -> Unit = { _, _ -> },
+) {
     val c = Leftover.colors
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var table by remember { mutableStateOf<List<List<String>>?>(null) }
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
-    var done by rememberSaveable { mutableStateOf<Int?>(null) }
+    var fileName by rememberSaveable { mutableStateOf("") }
+    var done by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
     var working by rememberSaveable { mutableStateOf(false) }
+    // The import just made, until it's undone.
+    var justAdded by rememberSaveable { mutableStateOf<Long?>(null) }
+    fun undo(id: Long) {
+        working = true
+        onUndo(id) { working = false; justAdded = null; table = null; done = "Import undone" to "Everything it added is gone. The rest of your entries are as they were." }
+    }
 
     var hasHeader by rememberSaveable { mutableStateOf(true) }
     var dateColumn by rememberSaveable { mutableStateOf(0) }
@@ -91,14 +108,20 @@ fun ImportScreen(snapshot: Snapshot, onBack: () -> Unit, onImport: (List<Transac
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
             problem = null
-            val text = withContext(Dispatchers.IO) {
-                runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes().takeIf { b -> b.size <= MAX_BYTES }?.toString(Charsets.UTF_8) } }.getOrNull()
+            val file = withContext(Dispatchers.IO) {
+                runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes().takeIf { b -> b.size <= MAX_BYTES }?.let(ImportFile::read) } }.getOrNull()
             }
-            val rows = text?.let(CsvImport::parse)
+            val rows = (file as? ImportFile.Table)?.rows
             val guess = rows?.let(CsvImport::guess)
             if (rows == null || guess == null) {
-                problem = if (text == null) "Couldn't read that file. It may be too large (over 5 MB) or not text." else "That doesn't look like a statement: it needs a header and at least one row."
+                problem = when (file) {
+                    null -> "Couldn't open that file. It may be too large (over 5 MB)."
+                    ImportFile.OldExcel -> "That's the older Excel format (.xls), which Leftover can't read. Open it in Google Sheets or Excel, save it as .xlsx or CSV, and pick that."
+                    ImportFile.Unreadable -> "Couldn't read that file. Pick a CSV or an Excel (.xlsx) file."
+                    is ImportFile.Table -> "That doesn't look like a statement: it needs a header and at least one row."
+                }
             } else {
+                fileName = nameOf(context, uri)
                 table = rows
                 hasHeader = guess.hasHeader
                 dateColumn = guess.date
@@ -113,28 +136,50 @@ fun ImportScreen(snapshot: Snapshot, onBack: () -> Unit, onImport: (List<Transac
         }
     }
 
-    Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            BackButton(onBack)
-            Text("Import from a CSV", style = Type.h2, color = c.ink)
-        }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    app.leftover.ui.components.SheetPage({ app.leftover.ui.components.PageHead("Bring in your history", onBack, "From a bank statement, Splitwise or another app.") }) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp).padding(top = 20.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             val rows = table
             val doneCount = done
             if (doneCount != null) {
                 Card(padding = PaddingValues(20.dp)) {
-                    Text("Imported ${UiFormat.count(doneCount, "transaction")}", style = Type.title, color = c.ink)
-                    Text("They're in Activity now. Spending counts toward your budgets from the date on each row.", style = Type.caption, color = c.muted)
+                    Text(doneCount.first, style = Type.title, color = c.ink)
+                    Text(doneCount.second, style = Type.caption, color = c.muted)
                 }
-                LButton("Done", onBack, kind = ButtonKind.Lime)
+                LButton("Done", onBack)
+                justAdded?.let { id -> LButton(if (working) "Undoing…" else "Undo this import", { undo(id) }, enabled = !working, kind = ButtonKind.Outline) }
             } else if (rows == null) {
                 Card(padding = PaddingValues(16.dp)) {
-                    Text("Bring in a statement", style = Type.bodyExtra, color = c.ink)
+                    Text("Bring your history with you", style = Type.bodyExtra, color = c.ink)
                     Spacer(Modifier.height(4.dp))
-                    Text("Download your bank statement or an export from another app as a CSV file, then pick it here. You'll choose what each column means and see everything before anything is added. The file stays on your phone.", style = Type.caption, color = c.muted)
+                    Text("Pick a CSV or Excel file. You'll see everything before anything is added, and the file stays on your phone.", style = Type.caption, color = c.muted)
                 }
-                LButton("Choose a CSV file", kind = ButtonKind.Lime, onClick = { pick.launch(arrayOf("text/csv", "text/comma-separated-values", "text/plain", "application/vnd.ms-excel", "application/octet-stream")) })
+                Card(padding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+                    listOf(
+                        "Splitwise" to "Open a group on the Splitwise website, then Export as spreadsheet. One file per group.",
+                        "Money Manager" to "More, Backup, then export to Excel. Accounts, categories and transfers come across.",
+                        "Your bank, or another app" to "Any statement as CSV or .xlsx. You choose what each column means.",
+                    ).forEachIndexed { i, (title, how) ->
+                        if (i > 0) Divider()
+                        Column(Modifier.padding(vertical = 12.dp)) {
+                            Text(title, style = Type.bodyStrong, color = c.ink)
+                            Text(how, style = Type.small, color = c.muted)
+                        }
+                    }
+                }
+                LButton("Choose a file", onClick = { pick.launch(arrayOf("text/csv", "text/tab-separated-values", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "text/comma-separated-values", "text/plain", "application/vnd.ms-excel", "application/octet-stream")) })
                 problem?.let { Text(it, style = Type.captionBold, color = c.emberText) }
+                ImportHistory(snapshot, imports, working, ::undo)
+            } else if (SplitwiseImport.matches(rows)) {
+                SplitwisePanel(snapshot, rows, fileName, working) { choice ->
+                    working = true
+                    val people = choice.members.size - 1
+                    onImportSplitwise(choice) { id -> working = false; justAdded = id; done = "Imported ${choice.name}" to "It's in People and splits now, with ${UiFormat.count(people, "friend")} and every balance." }
+                }
+            } else if (MoneyManagerImport.matches(rows)) {
+                HistoryPanel(snapshot, rows, working) { choice ->
+                    working = true
+                    onImportHistory(choice) { id -> working = false; justAdded = id; done = "Imported ${UiFormat.count(choice.rows.size, "entry", "entries")}" to if (choice.keepBalances) "They're in Money now. Today's balances haven't changed." else "They're in Money now, and your balances include them." }
+                }
             } else {
                 val header = if (hasHeader) rows.first() else emptyList()
                 val width = rows.maxOf { it.size }
@@ -207,7 +252,7 @@ fun ImportScreen(snapshot: Snapshot, onBack: () -> Unit, onImport: (List<Transac
                         ToggleRow("Add the possible duplicates too", "Same day and amount as something already here.", includeDuplicates, { includeDuplicates = it })
                     }
                 }
-                LButton(if (working) "Importing…" else "Import ${toAdd.size}", enabled = toAdd.isNotEmpty() && accountId >= 0 && !working, kind = ButtonKind.Lime, onClick = {
+                LButton(if (working) "Importing…" else "Import ${toAdd.size}", enabled = toAdd.isNotEmpty() && accountId >= 0 && !working, onClick = {
                     working = true
                     val zone = ZoneId.systemDefault()
                     val rules = snapshot.rules.map { it.pattern to it.categoryId }
@@ -218,13 +263,56 @@ fun ImportScreen(snapshot: Snapshot, onBack: () -> Unit, onImport: (List<Transac
                             merchant = r.description, occurredAt = r.date.atTime(12, 0).atZone(zone).toInstant().toEpochMilli(), source = TxSource.IMPORT,
                         )
                     }
-                    onImport(txs) { working = false; done = txs.size }
+                    onImport(txs, fileName.substringBeforeLast('.').ifBlank { "Statement" }) { id -> working = false; justAdded = id; done = "Imported ${UiFormat.count(txs.size, "transaction")}" to "They're in Money now. Spending counts toward your budgets from the date on each row." }
                 })
-                Text("Imported spending shows in Activity and your budgets. Add a category later from each transaction, or set a capture rule to sort them in future.", style = Type.small, color = c.muted)
+                Text("Imported spending shows in Money and your budgets. Add a category later from each transaction, or set a capture rule to sort them in future.", style = Type.small, color = c.muted)
             }
         }
     }
 }
+
+/** Files brought in before, each with a way to take all of it back out. Ones you've already emptied by hand aren't listed. */
+@Composable
+private fun ImportHistory(snapshot: Snapshot, imports: List<ImportEntity>, working: Boolean, onUndo: (Long) -> Unit) {
+    val c = Leftover.colors
+    val counts = remember(snapshot.ledger, snapshot.shared) {
+        (snapshot.transactions.map { it.importId } + snapshot.shared.expenses.map { it.importId } + snapshot.shared.settlements.map { it.importId }).filterNotNull().groupingBy { it }.eachCount()
+    }
+    val listed = imports.filter { (counts[it.id] ?: 0) > 0 }
+    var asking by rememberSaveable { mutableStateOf<Long?>(null) }
+    if (listed.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionLabel("Brought in before")
+        Card(padding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+            listed.forEachIndexed { i, item ->
+                if (i > 0) Divider()
+                val count = UiFormat.count(counts.getValue(item.id), "entry", "entries")
+                val day = java.time.Instant.ofEpochMilli(item.at).atZone(ZoneId.systemDefault()).toLocalDate()
+                Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text(item.name, style = Type.bodyStrong, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("$count · ${UiFormat.dayMonth(day)}", style = Type.small, color = c.muted)
+                    }
+                    if (asking != item.id) LButton("Undo", { asking = item.id }, Modifier.width(92.dp).semantics { contentDescription = "Undo the import ${item.name}" }, kind = ButtonKind.Outline, height = 44.dp)
+                }
+                if (asking == item.id) Column(Modifier.padding(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        "Remove all $count? Changes you've made to them since go too. " + (if (item.keptBalances) "Today's balances stay as they are. " else "") + "Entries you added yourself aren't touched.",
+                        style = Type.caption, color = c.muted,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        LButton("Keep", { asking = null }, Modifier.weight(1f), kind = ButtonKind.Outline, height = 48.dp)
+                        LButton(if (working) "Undoing…" else "Remove $count", { onUndo(item.id) }, Modifier.weight(1f), enabled = !working, height = 48.dp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun nameOf(context: android.content.Context, uri: android.net.Uri): String = runCatching {
+    context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
+}.getOrNull().orEmpty()
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

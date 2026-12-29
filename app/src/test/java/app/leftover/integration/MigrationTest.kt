@@ -42,6 +42,8 @@ class MigrationTest {
         assertEquals("milk", tx.note)
         assertNull(tx.feeling)
         assertNull(tx.receiptFile)
+        assertNull(tx.importId)
+        assertEquals(0, db.imports().all().size)
         assertEquals(400000L, db.categories().all().single().budgetLimit)
         db.close()
     }

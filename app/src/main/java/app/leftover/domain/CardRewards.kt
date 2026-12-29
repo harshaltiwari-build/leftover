@@ -26,7 +26,7 @@ object CardRewards {
         val target = perk?.waiverSpend?.takeIf { it > 0 } ?: return null
         val start = perk.yearStartEpochDay?.let(LocalDate::ofEpochDay) ?: return null
         val end = start.plusYears(1).minusDays(1)
-        val spent = transactions.filter { it.accountId == cardId && it.occurredAt.toLocalDate().let { d -> !d.isBefore(start) && !d.isAfter(end) } }.sumOf {
+        val spent = transactions.filter { it.accountId == cardId && !isCashback(it) && it.occurredAt.toLocalDate().let { d -> !d.isBefore(start) && !d.isAfter(end) } }.sumOf {
             when (it.type) {
                 TxType.EXPENSE -> it.amount
                 TxType.REFUND -> -it.amount
@@ -37,13 +37,41 @@ object CardRewards {
         return FeeWaiver(target, spent, start, end, left)
     }
 
-    /** Days until reward points lapse when that is within [withinDays] and they are worth something; null otherwise. */
-    fun pointsLapseIn(perk: CardPerkEntity?, today: LocalDate, withinDays: Int = 60): Int? {
-        if (perk == null || perk.points <= 0) return null
-        val expiry = perk.pointsExpiryEpochDay?.let(LocalDate::ofEpochDay) ?: return null
-        val days = ChronoUnit.DAYS.between(today, expiry).toInt()
-        return days.takeIf { it in 0..withinDays }
+    /** Entries this app made for cashback received, so they don't count as a purchase given back. */
+    private fun isCashback(tx: TransactionEntity) = tx.type == TxType.REFUND && tx.merchant.endsWith(CASHBACK, ignoreCase = true)
+
+    /**
+     * Cashback on purchases from [start] to [end]: the card's percentage of what you bought, less refunds. Bank charges
+     * don't earn any. Rounded down to the rupee, because banks pay by their own rules and this is only an estimate.
+     */
+    fun cashback(perk: CardPerkEntity?, cardId: Long, transactions: List<TransactionEntity>, start: LocalDate, end: LocalDate): Paise? {
+        val rate = perk?.cashbackBps?.takeIf { it > 0 } ?: return null
+        val spent = transactions.filter { it.accountId == cardId && !FeeDetector.isFee(it) && !isCashback(it) && it.occurredAt.toLocalDate().let { d -> !d.isBefore(start) && !d.isAfter(end) } }.sumOf {
+            when (it.type) {
+                TxType.EXPENSE -> it.amount
+                TxType.REFUND -> -it.amount
+                else -> 0L
+            }
+        }.coerceAtLeast(0)
+        return spent * rate / 10_000 / 100 * 100
     }
+
+    /** Whether cashback has been recorded on the card since [day]. */
+    fun cashbackRecordedSince(cardId: Long, transactions: List<TransactionEntity>, day: LocalDate): Boolean =
+        transactions.any { it.accountId == cardId && isCashback(it) && !it.occurredAt.toLocalDate().isBefore(day) }
+
+    /** "1.5" or "1.5%" as hundredths of a percent. Null when it isn't a percentage from 0 to 25. */
+    fun parseRate(text: String): Int? {
+        val clean = text.trim().removeSuffix("%").trim()
+        if (!Regex("\\d{1,2}(\\.\\d{0,2})?|\\.\\d{1,2}").matches(clean)) return null
+        val bps = clean.substringBefore('.').ifEmpty { "0" }.toInt() * 100 + clean.substringAfter('.', "").padEnd(2, '0').toInt()
+        return bps.takeIf { it <= 2_500 }
+    }
+
+    /** 150 as "1.5". */
+    fun rateText(bps: Int?): String = if (bps == null || bps <= 0) "" else "${bps / 100}" + if (bps % 100 == 0) "" else "." + (bps % 100).toString().padStart(2, '0').trimEnd('0')
+
+    const val CASHBACK = "cashback"
 
     /** How much of the credit limit is in use, 0 to beyond 1. Null without a limit. */
     fun limitUsed(perk: CardPerkEntity?, owed: Paise): Float? = perk?.creditLimit?.takeIf { it > 0 }?.let { owed.toFloat() / it }
