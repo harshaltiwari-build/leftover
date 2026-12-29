@@ -15,6 +15,7 @@ Thanks for helping. Leftover is a small, privacy-first money app, and a few rule
 ```bash
 ./gradlew :app:testQaUnitTest          # unit, integration and journey tests on the JVM, no device needed
 ./gradlew :app:connectedQaAndroidTest  # the same journeys on a phone, in a separate .qa app
+LEFTOVER_SHOTS=/some/folder ./gradlew :app:testQaUnitTest --tests "*WebsitePicturesTest"  # draws the website's app pictures
 ./gradlew :app:assembleDebug
 ```
 

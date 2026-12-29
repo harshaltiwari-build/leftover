@@ -2,23 +2,27 @@ package app.leftover.e2e
 
 import android.graphics.Bitmap
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.leftover.data.NewSharedExpense
 import app.leftover.data.OnboardingAnswers
 import app.leftover.data.ThemeMode
 import app.leftover.data.db.BillEntity
 import app.leftover.data.db.GoalEntity
+import app.leftover.data.db.GroupEntity
+import app.leftover.data.db.GroupKind
 import app.leftover.data.db.TransactionEntity
 import app.leftover.data.db.TxSource
 import app.leftover.data.db.TxType
+import app.leftover.domain.ME
 import app.leftover.domain.rupees
+import app.leftover.ui.Routes
 import java.io.File
 import java.time.LocalDate
 import java.time.ZoneId
@@ -31,11 +35,14 @@ import org.junit.runner.RunWith
 /**
  * Screenshots for the website, with made-up demo data in the separate "qa" app. Skipped unless run with
  * `-e screenshots true` on a phone; never part of the normal suites. Images land in the qa app's files/shots folder.
+ * `WebsitePicturesTest` draws the same pictures on a computer.
  */
 @ScreenshotsOnly
 @OptIn(ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
-class WebsiteScreenshots : JourneyBase() {
+open class WebsiteScreenshots : JourneyBase() {
+    protected open val wanted get() = InstrumentationRegistry.getArguments().getString("screenshots") == "true"
+
     private val zone = ZoneId.systemDefault()
     private fun at(date: LocalDate, hour: Int) = date.atTime(hour, 10).atZone(zone).toInstant().toEpochMilli()
 
@@ -57,6 +64,11 @@ class WebsiteScreenshots : JourneyBase() {
             Triple("PVR", 600L, "Fun & subscriptions") to 7L, Triple("Zepto", 384L, "Groceries") to 12L,
             Triple("Swiggy", 520L, "Eating out") to 33L, Triple("Myntra", 2_100L, "Shopping") to 35L,
             Triple("Uber", 280L, "Transport") to 31L, Triple("Blue Tokai", 180L, "Coffee") to 0L, Triple("Uber", 120L, "Transport") to 0L,
+            Triple("Blinkit", 540L, "Groceries") to 14L, Triple("Metro", 60L, "Transport") to 15L, Triple("Blue Tokai", 220L, "Coffee") to 16L,
+            Triple("Zomato", 340L, "Eating out") to 18L, Triple("Uber", 190L, "Transport") to 19L, Triple("Blinkit", 610L, "Groceries") to 21L,
+            Triple("Swiggy", 290L, "Eating out") to 22L, Triple("Metro", 60L, "Transport") to 23L,
+            Triple("Blinkit", 1_240L, "Groceries") to 38L, Triple("Zomato", 760L, "Eating out") to 40L, Triple("PVR", 900L, "Fun & subscriptions") to 43L,
+            Triple("Uber", 640L, "Transport") to 46L, Triple("Myntra", 1_899L, "Shopping") to 49L, Triple("Blinkit", 980L, "Groceries") to 52L,
         )
         spends.forEachIndexed { i, (s, daysAgo) ->
             repo.addTransaction(
@@ -72,13 +84,31 @@ class WebsiteScreenshots : JourneyBase() {
         listOf(Triple("Netflix", 649L, "tv"), Triple("Electricity", 1_280L, "bolt"), Triple("Rent", 9_000L, "home")).forEachIndexed { i, (name, amount, icon) ->
             repo.saveBill(BillEntity(name = name, amount = rupees(amount), dueDay = 3 + i, icon = icon, accountId = account.id))
         }
-        repo.addGoal(GoalEntity(name = "Goa trip", target = rupees(30_000), perCycle = rupees(3_000), cover = "beach"))
+        val payday = generateSequence(today) { it.minusDays(1) }.first { it.dayOfMonth == 5 }
+        repo.addTransaction(TransactionEntity(type = TxType.INCOME, amount = rupees(48_000), accountId = account.id, merchant = "Salary", occurredAt = at(payday, 9)))
+        val goa = repo.addGoal(GoalEntity(name = "Goa trip", target = rupees(30_000), perCycle = rupees(3_000), cover = "beach"))
+        val savings = repo.goalSavingsAccountId()
+        (1L..4L).forEach { months ->
+            repo.addTransaction(
+                TransactionEntity(
+                    type = TxType.GOAL_SAVE, amount = rupees(3_000), accountId = account.id, toAccountId = savings, goalId = goa, merchant = "Goa trip",
+                    occurredAt = at(payday.minusMonths(months).plusDays(1), 10),
+                ),
+            )
+        }
+        val riya = repo.addPerson("Riya", null, "sky")
+        val kabir = repo.addPerson("Kabir", null, "mint")
+        val meera = repo.addPerson("Meera", null, "lilac")
+        val four = listOf(ME, riya, kabir, meera)
+        val flat = repo.addGroup(GroupEntity(name = "Flat 402", kind = GroupKind.HOME), setOf(riya, kabir, meera))
+        repo.addSharedExpense(NewSharedExpense("Dinner at home", rupees(2_400), ME, four.associateWith { rupees(600) }, groupId = flat, categoryId = cat("Eating out"), accountId = account.id, occurredAt = at(today.minusDays(3), 20)))
+        repo.addSharedExpense(NewSharedExpense("Wi-Fi", rupees(1_200), riya, four.associateWith { rupees(300) }, groupId = flat, categoryId = cat("Other"), occurredAt = at(today.minusDays(6), 11)))
         // Today's balance in the account, whatever the dates above added up to.
         val now = repo.snapshot.first()
         repo.updateAccount(account.copy(openingBalance = account.openingBalance + (rupees(24_000) - now.ledger.balance(account.id))))
     }
 
-    private fun shot(name: String) {
+    protected open fun shot(name: String) {
         compose.waitForIdle()
         Thread.sleep(900)
         val full = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot() ?: return
@@ -91,48 +121,55 @@ class WebsiteScreenshots : JourneyBase() {
         File(dir, "$name.png").outputStream().use { cropped.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
+    /** Opens a page by its route, so the pictures don't depend on where a button sits this month. */
+    private fun open(route: String, ready: String, name: String) {
+        withViewModel { it.requestRoute(route) }
+        compose.mainClock.advanceTimeBy(1_500)
+        waitForText(ready, substring = true)
+        shot(name)
+    }
+
     private fun tour(theme: String) {
-        shot("home-$theme")
-        // The panel stays open between passes; only open it when it's closed.
-        if (compose.onAllNodes(hasText("Day by day until payday →")).fetchSemanticsNodes().isEmpty()) compose.onNodeWithText("How?").performClick()
-        navigate { compose.onNodeWithText("Day by day until payday →").performClick() }
-        waitForText("Until payday")
-        shot("timeline-$theme")
-        navigate { compose.onNodeWithContentDescription("Back").performClick() }
-        navigate { compose.onNodeWithText("Can I afford this?").performScrollTo().performClick() }
-        waitForText("Can I afford this?")
+        val zepto = runBlocking { app.repository.snapshot.first().transactions.first { it.source == TxSource.SCAN }.id }
+        open(Routes.HOME, "Safe to spend today", "home-$theme")
+        open(Routes.TIMELINE, "Until payday", "timeline-$theme")
+        open(Routes.PLAN, "Goa trip", "plan-$theme")
+        open(Routes.REPORTS, "Reports", "insights-$theme")
+        open(Routes.ACTIVITY, "Blue Tokai", "activity-$theme")
+        open(Routes.tx(zepto), "Read from your screenshot", "detail-$theme")
+        open(Routes.BILLS, "Netflix", "bills-$theme")
+        open(Routes.GOALS, "Goa trip", "goals-$theme")
+        open(Routes.SPLIT, "Riya", "split-$theme")
+        withViewModel { it.requestRoute(Routes.AFFORD) }
+        compose.mainClock.advanceTimeBy(1_500)
+        waitForText("more than today's safe amount", substring = true)
+        compose.onNodeWithText("more than today's safe amount", substring = true).performScrollTo()
         shot("afford-$theme")
-        navigate { compose.onNodeWithContentDescription("Back").performClick() }
-        navigate { tab("Plan").performClick() }
-        waitForText("left of ₹15,000", substring = true)
-        shot("plan-$theme")
-        navigate { tab("Money").performClick() }
-        navigate { compose.onNodeWithText("See reports →").performClick() }
-        waitForText("Daily average")
-        shot("insights-$theme")
-        navigate { tab("Money").performClick() }
-        waitForText("See reports →")
-        shot("activity-$theme")
-        navigate { compose.onAllNodesWithText("Zepto").onFirst().performClick() }
-        waitForText("Read from your screenshot")
-        shot("detail-$theme")
-        navigate { compose.onNodeWithContentDescription("Back").performClick() }
-        navigate { tab("Today").performClick() }
-        compose.waitUntilAtLeastOneExists(hasText("Safe to spend today"), 10_000)
     }
 
     @Test fun captureWebsiteScreens() {
-        assumeTrue("Run with -e screenshots true", InstrumentationRegistry.getArguments().getString("screenshots") == "true")
+        assumeTrue("Only when asked for", wanted)
         seed()
         runBlocking { app.settings.setThemeMode(ThemeMode.LIGHT) }
         launchHome()
         tour("light")
+        add("light")
         runBlocking { app.settings.setThemeMode(ThemeMode.DARK) }
         compose.waitForIdle()
         Thread.sleep(800)
         tour("dark")
+        add("dark")
+    }
+
+    private fun add(theme: String) {
+        withViewModel { it.requestRoute(Routes.HOME) }
+        compose.mainClock.advanceTimeBy(1_500)
+        waitForText("Safe to spend today")
         navigate { compose.onNodeWithContentDescription("Add an expense").performClick() }
-        waitForText("Expense")
-        shot("add-dark")
+        waitForText("Add a note, like lunch with Riya")
+        listOf("2", "4", "0").forEach { compose.onNodeWithText(it).performClick() }
+        compose.onNode(hasText("Uber") and hasClickAction()).performClick()
+        shot("add-$theme")
+        navigate { compose.onNodeWithContentDescription("Close").performClick() }
     }
 }
