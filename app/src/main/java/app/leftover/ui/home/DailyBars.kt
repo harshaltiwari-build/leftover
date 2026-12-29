@@ -37,10 +37,10 @@ import app.leftover.ui.theme.rememberHaptics
 /**
  * What went out each day of this cycle, growing up from a dashed line: today's bar solid, days with nothing left as
  * dashes. With balances hidden only the line shows, since the shape alone gives spending away. Dragging along it picks a
- * day (counted from 0) and ticks at each one; a tap opens the reports.
+ * day (counted from 0) and ticks at each one; a tap opens the reports. A cycle that's [over] has no today to light up.
  */
 @Composable
-fun DailyBars(pace: SpendingPace, cycle: PayCycle, hidden: Boolean, onOpen: () -> Unit, modifier: Modifier = Modifier, picked: Int? = null, onPick: (Int) -> Unit = {}) {
+fun DailyBars(pace: SpendingPace, cycle: PayCycle, hidden: Boolean, onOpen: () -> Unit, modifier: Modifier = Modifier, picked: Int? = null, over: Boolean = false, onPick: (Int) -> Unit = {}) {
     val c = Leftover.colors
     val grow = rememberGrow(900, delayMs = 220)
     val measurer = rememberTextMeasurer()
@@ -53,7 +53,7 @@ fun DailyBars(pace: SpendingPace, cycle: PayCycle, hidden: Boolean, onOpen: () -
     val haptics = rememberHaptics()
     val at by rememberUpdatedState(picked)
     val pick by rememberUpdatedState(onPick)
-    val said = if (hidden) "Daily spending, hidden" else "Daily spending. ${Money.format(pace.spent)} so far this cycle"
+    val said = if (hidden) "Daily spending, hidden" else "Daily spending. ${Money.format(pace.spent)} ${if (over) "in all" else "so far this cycle"}"
     Spacer(
         modifier.fillMaxWidth().height(92.dp)
             .then(if (hidden) Modifier else Modifier.pointerInput(pace.totalDays, pace.day) {
@@ -78,7 +78,7 @@ fun DailyBars(pace: SpendingPace, cycle: PayCycle, hidden: Boolean, onOpen: () -
                     } else {
                         val full = (base * spent / top).coerceAtLeast(bar)
                         val height = (full * Motion.barProgress(grow.value, i, pace.day)).coerceAtLeast(dash)
-                        drawRoundRect(if (i == (picked ?: (pace.day - 1))) c.lime else c.ink.copy(alpha = if (picked == null) 0.5f else 0.3f), Offset(x, base - height), Size(bar, height), CornerRadius(minOf(bar, height) / 2))
+                        drawRoundRect(if (i == (picked ?: if (over) -1 else pace.day - 1)) c.lime else c.ink.copy(alpha = if (picked == null) 0.5f else 0.3f), Offset(x, base - height), Size(bar, height), CornerRadius(minOf(bar, height) / 2))
                     }
                 }
                 marks.forEach { (day, label) ->

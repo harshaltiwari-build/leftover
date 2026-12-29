@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import app.leftover.domain.Mood
+import app.leftover.domain.Scene
 import app.leftover.ui.theme.Buzz
 import app.leftover.ui.theme.rememberHaptics
 import app.leftover.ui.theme.rememberReduceMotion
@@ -37,8 +38,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-private val DEEPEST = 136.dp
-private val TALL = 120.dp
+private val DEEPEST = 158.dp
+private val TALL = 142.dp
 private const val AWAKE = 0.34f
 
 /** Where the character waits after you let go, and for how long. */
@@ -104,9 +105,9 @@ fun rememberPeek(): Peek {
 
 /** The room a pull opens above the sheet, and the character that looks over its edge. It's only for fun, so a screen reader skips it. */
 @Composable
-fun PeekRoom(peek: Peek) {
+fun PeekRoom(peek: Peek, scene: Scene? = null) {
     val still = rememberReduceMotion()
-    val buddy = LocalBuddy.current.peeking
+    val buddy = LocalBuddy.current.peekingAt(scene)
     Box(
         Modifier.fillMaxWidth().layout { measurable, limits ->
             val high = peek.pulled.roundToInt()

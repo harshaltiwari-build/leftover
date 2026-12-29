@@ -130,7 +130,7 @@ fun ActivityScreen(
     val spentLabel = if (cyclesBack == 0) "Spent this cycle" else "Spent ${UiFormat.cycle(cycle)}"
     val spentAll = remember(ledger, cycle) { ledger.totalSpent(cycle) }
     app.leftover.ui.components.InkListPage(
-        end = "That's every entry here",
+        end = "That's every entry here", scene = app.leftover.domain.Scene.MONEY,
         pinned = { c -> Text(spentLabel, style = Type.small, color = c.muted, modifier = Modifier.travels(Travels.LABEL)); Amount(spentAll, hidden, Type.h2, Modifier.travels(Travels.NUMBER), color = c.heroNumber) },
         head = { c ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -307,7 +307,7 @@ private val side = Modifier.padding(horizontal = 20.dp)
 
 /** A small round arrow beside the number, to page through cycles. */
 @Composable
-private fun CycleArrow(name: String, back: Boolean, enabled: Boolean, onClick: () -> Unit) {
+internal fun CycleArrow(name: String, back: Boolean, enabled: Boolean, onClick: () -> Unit) {
     val c = Leftover.colors
     Box(Modifier.size(44.dp).clip(Radius.pill).clickable(enabled = enabled, onClickLabel = name, role = Role.Button, onClick = ticking(onClick)).semantics { contentDescription = name }, contentAlignment = Alignment.Center) {
         Icon(LeftoverIcons.Chevron, null, tint = c.ink.copy(alpha = if (enabled) 1f else 0.3f), modifier = Modifier.size(18.dp).graphicsLayer { if (back) rotationZ = 180f })
@@ -417,7 +417,7 @@ private fun FiltersSheet(
 
 /** Jump to an earlier pay cycle, by the month it starts in, with what you spent in each. */
 @Composable
-private fun CycleSheet(open: Boolean, snapshot: Snapshot, back: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit) = WindowSheet(open, onDismiss) {
+internal fun CycleSheet(open: Boolean, snapshot: Snapshot, back: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit) = WindowSheet(open, onDismiss) {
     val c = Leftover.colors
     val now = snapshot.cycle
     val payday = snapshot.settings.paydayDay

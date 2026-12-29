@@ -100,7 +100,7 @@ fun SettleScreen(
     if (person != null && recorded != null) {
         Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding().navigationBarsPadding().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.weight(1f))
-        if (app.leftover.ui.components.LocalBuddy.current.keeping != null) app.leftover.ui.components.SceneBuddy(Scene.SETTLED, 132.dp)
+        if (app.leftover.ui.components.LocalBuddy.current.keeping != null) app.leftover.ui.components.SceneBuddy(Scene.SETTLED, 152.dp)
         else Box(Modifier.size(84.dp).clip(Radius.xl).background(c.lime), contentAlignment = Alignment.Center) {
             Icon(LeftoverIcons.Check, null, tint = c.onLime, modifier = Modifier.size(40.dp))
         }
@@ -152,9 +152,10 @@ fun SettleScreen(
     val upiDraftError = if (upiDraft.isNotBlank() && !UpiLink.isValidId(upiDraft)) "That doesn't look like a UPI id, for example name@bank" else null
 
     Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding().imePadding().navigationBarsPadding().padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         BackButton(onClose, "Close", close = true)
-        Text("Settle up", style = Type.h2, color = c.ink)
+        Text("Settle up", style = Type.h2, color = c.ink, modifier = Modifier.weight(1f))
+        app.leftover.ui.components.TitleBuddy(app.leftover.domain.Scene.SETTLING)
     }
         Column(Modifier.weight(1f).padding(top = 12.dp).verticalScroll(rememberScrollState()).padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             HeroCard(spacing = 0.dp) { c ->

@@ -105,13 +105,14 @@ fun PlanScaffold(title: String = "Plan", current: String, onSelectTab: (String) 
     val name = when (current) { Routes.PLAN -> title; Routes.GOALS -> "Goals"; else -> "Recurring" }
     app.leftover.ui.components.InkPage(
         onBack = if (current == Routes.PLAN) null else ({ onSelectTab(Routes.PLAN) }),
-        pinned = { c -> Text(name, style = Type.title, color = c.ink, modifier = Modifier.travels(Travels.LABEL)) }, spacing = 20.dp, peek = current == Routes.PLAN, end = "That's your whole plan".takeIf { current == Routes.PLAN },
+        pinned = { c -> Text(name, style = Type.title, color = c.ink, modifier = Modifier.travels(Travels.LABEL)) }, spacing = 20.dp, peek = current == Routes.PLAN, scene = app.leftover.domain.Scene.PLAN, end = "That's your whole plan".takeIf { current == Routes.PLAN },
         head = { c ->
             // Plan is one page; Goals and Bills open from it as full lists with a way back.
-            if (current == Routes.PLAN) Box(Modifier.heightIn(min = 44.dp), contentAlignment = Alignment.CenterStart) { app.leftover.ui.components.InkTitle(name) }
+            if (current == Routes.PLAN) Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f)) { app.leftover.ui.components.InkTitle(name) }; app.leftover.ui.components.TitleBuddy(app.leftover.domain.Scene.PLAN) }
             else Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 BackButton({ onSelectTab(Routes.PLAN) })
                 Text(name, style = Type.h2, color = c.ink, modifier = Modifier.weight(1f).travelsAsTitle())
+                app.leftover.ui.components.TitleBuddy(if (current == Routes.GOALS) app.leftover.domain.Scene.ALL_GOALS else app.leftover.domain.Scene.RECURRING)
                 action?.invoke()
             }
             // The page's one big number.
@@ -286,7 +287,7 @@ fun BudgetsScreen(snapshot: Snapshot, onSelectTab: (String) -> Unit, onOpenEmi: 
 
         PlanSection("Goals", "All goals", { onSelectTab(Routes.GOALS) }) {
             if (snapshot.goals.isEmpty()) Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                app.leftover.ui.components.SceneBuddy(app.leftover.domain.Scene.GOALS, 64.dp)
+                app.leftover.ui.components.SceneBuddy(app.leftover.domain.Scene.GOALS, 84.dp)
                 Text("Nothing saved for yet. A trip, a phone or an emergency fund, set aside each payday.", style = Type.caption, color = c.muted, modifier = Modifier.weight(1f))
             }
             snapshot.goals.take(3).forEachIndexed { i, goal ->
@@ -393,7 +394,8 @@ fun EditLimitsScreen(snapshot: Snapshot, onClose: () -> Unit, onSave: (List<Cate
     Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding().imePadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         BackButton(onClose, "Close", close = true)
-        Text("Budget limits", style = Type.h2, color = c.ink)
+        Text("Budget limits", style = Type.h2, color = c.ink, modifier = Modifier.weight(1f))
+        app.leftover.ui.components.TitleBuddy(app.leftover.domain.Scene.LIMITS)
     }
     Column(Modifier.padding(horizontal = 20.dp)) {
         HeroCard(spacing = 10.dp) { c ->

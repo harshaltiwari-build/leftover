@@ -24,6 +24,9 @@ data class SpendingPace(val now: List<Paise>, val before: List<Paise>, val total
             return SpendingPace(cumulative(ledger, ledger.cycle).take(today), cumulative(ledger, previous), ledger.cycle.totalDays)
         }
 
+        /** A cycle that's over, all of its days. */
+        fun of(ledger: Ledger, cycle: PayCycle): SpendingPace = SpendingPace(cumulative(ledger, cycle), cumulative(ledger, cycle.previous()), cycle.totalDays)
+
         private fun cumulative(ledger: Ledger, cycle: PayCycle): List<Paise> {
             val perDay = LongArray(cycle.totalDays)
             for (tx in ledger.transactions) {

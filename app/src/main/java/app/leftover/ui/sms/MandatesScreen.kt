@@ -41,7 +41,7 @@ fun MandatesScreen(snapshot: Snapshot, onBack: () -> Unit, onTrack: (MandateEnti
     val tracked = snapshot.mandates.filter { it.status == MandateStatus.TRACKED }
     val ignored = snapshot.mandates.filter { it.status == MandateStatus.IGNORED }
 
-    app.leftover.ui.components.SheetPage({ app.leftover.ui.components.PageHead("UPI AutoPay", onBack, scene = app.leftover.domain.Scene.BANK_TEXTS) }) {
+    app.leftover.ui.components.SheetPage({ app.leftover.ui.components.PageHead("UPI AutoPay", onBack, scene = app.leftover.domain.Scene.AUTOPAY) }) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp).padding(top = 20.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Column(Modifier.fillMaxWidth().clip(Radius.md).background(c.lavender).padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Recurring debits find their way in quietly", style = Type.bodyExtra, color = c.lavenderInk)

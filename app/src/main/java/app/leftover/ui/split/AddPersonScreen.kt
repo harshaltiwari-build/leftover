@@ -40,9 +40,10 @@ fun AddPersonScreen(onClose: () -> Unit, onSave: (name: String, upiId: String?) 
     val upiError = if (upi.isNotBlank() && !UpiLink.isValidId(upi.trim())) "That doesn't look like a UPI id, for example name@bank" else null
 
     Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding().imePadding().navigationBarsPadding().padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         BackButton(onClose, "Close", close = true)
-        Text("Add a friend", style = Type.h2, color = c.ink)
+        Text("Add a friend", style = Type.h2, color = c.ink, modifier = Modifier.weight(1f))
+        app.leftover.ui.components.TitleBuddy(app.leftover.domain.Scene.NEW_FRIEND)
     }
         Column(Modifier.weight(1f).padding(top = 12.dp).verticalScroll(rememberScrollState()).padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {

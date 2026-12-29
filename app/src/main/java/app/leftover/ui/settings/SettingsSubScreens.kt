@@ -86,7 +86,7 @@ fun MoneyRhythmScreen(
     var income by rememberSaveable(s.usualIncome) { mutableStateOf(if (s.usualIncome > 0) (s.usualIncome / 100).toString() else "") }
     val typed = income.toLongOrNull()?.let(::rupees) ?: 0L
     val types = listOf("Salary", "Pocket money", "Freelance", "A mix")
-    SubPage("Payday and income", onBack, "Your cycle, and what Left to spend is worked out from.") {
+    SubPage("Payday and income", onBack, "Your cycle, and what Left to spend is worked out from.", Scene.PAYDAY) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SectionLabel("Payday")
             Card(padding = PaddingValues(vertical = 16.dp)) { PaydayPicker(s.paydayDay, snapshot.today, side = 16.dp, onSetPayday) }
@@ -174,7 +174,7 @@ fun AppearanceScreen(
 ) {
     val c = Leftover.colors
     val s = snapshot.settings
-    SubPage("Colours", onBack) {
+    SubPage("Colours", onBack, scene = Scene.COLOURS) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SectionLabel("Theme")
             Card(padding = PaddingValues(16.dp)) {
@@ -280,7 +280,7 @@ private fun Perm(title: String, detail: String, status: String, good: Boolean) {
 @Composable
 fun AboutScreen(onBack: () -> Unit) {
     val c = Leftover.colors
-    SubPage("About Leftover", onBack) {
+    SubPage("About Leftover", onBack, scene = Scene.ABOUT) {
         Card(padding = PaddingValues(16.dp)) {
             Text("Leftover ${BuildConfig.VERSION_NAME}", style = Type.title, color = c.ink)
             Text("A money app for knowing what's safe to spend. Built for people who earn once a month and want it to last.", style = Type.caption, color = c.muted, modifier = Modifier.padding(top = 6.dp))

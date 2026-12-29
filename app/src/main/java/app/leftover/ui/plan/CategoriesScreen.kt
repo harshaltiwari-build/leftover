@@ -81,7 +81,7 @@ fun CategoriesScreen(snapshot: Snapshot, onBack: () -> Unit, onUpdate: (Category
 
     Box(Modifier.fillMaxSize()) {
         TitledPage(
-            "Categories", onBack, action = { IconTile(LeftoverIcons.Plus, { adding = true }, "New category", filled = true) },
+            "Categories", onBack, scene = app.leftover.domain.Scene.CATEGORIES, action = { IconTile(LeftoverIcons.Plus, { adding = true }, "New category", filled = true) },
             head = { Segmented(listOf("Expense", "Income"), if (income) "Income" else "Expense", { income = it == "Income"; query = "" }, Modifier.padding(top = 14.dp).width(248.dp)) },
         ) {
             SearchPill(query, { query = it }, "Find a category or brand")

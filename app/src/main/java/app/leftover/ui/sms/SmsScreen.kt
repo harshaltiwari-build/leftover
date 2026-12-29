@@ -163,7 +163,7 @@ fun SmsScreen(
             Text("Leftover reads bank texts on this phone, even when the app is closed. The texts themselves are never saved and never leave the phone.", style = Type.caption, color = c.muted)
             LButton("Agree and turn on", ::turnOn, modifier = Modifier.padding(top = 4.dp))
             LButton("Not now", onBack, kind = ButtonKind.Quiet, height = 44.dp)
-        }), spacing = 22.dp,
+        }), spacing = 22.dp, scene = Scene.BANK_SMS,
     ) {
             if (!on) SmsIntro()
             if (snapshot.settings.smsCatchUpSince > 0) {

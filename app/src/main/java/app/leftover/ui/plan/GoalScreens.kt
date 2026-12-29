@@ -241,6 +241,7 @@ fun GoalDetailScreen(
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             BackButton(onBack)
+            app.leftover.ui.components.TitleBuddy(app.leftover.domain.Scene.GOAL)
             Text(
                 if (changingCover) "Done" else "Change colour", style = Type.captionBold, color = c.ink,
                 modifier = Modifier.heightIn(min = 44.dp).clip(Radius.pill).border(1.dp, c.ink, Radius.pill).clickable(role = Role.Button) { changingCover = !changingCover }.padding(horizontal = 16.dp, vertical = 12.dp),
@@ -348,7 +349,7 @@ fun GoalDetailScreen(
             if (progress.saved >= goal.target) Card { app.leftover.ui.components.SceneHint(app.leftover.domain.Scene.GOAL_REACHED, "Every rupee of it is set aside.", title = "You did it") }
             SectionLabel("History")
             Card(padding = PaddingValues(horizontal = 16.dp, vertical = 2.dp)) {
-                if (history.isEmpty()) app.leftover.ui.components.SceneHint(app.leftover.domain.Scene.GOAL_JUST_SET, "No money moved yet. Add some to get started.", size = 72.dp)
+                if (history.isEmpty()) app.leftover.ui.components.SceneHint(app.leftover.domain.Scene.GOAL_JUST_SET, "No money moved yet. Add some to get started.", size = 96.dp)
                 history.forEachIndexed { index, tx ->
                     if (index > 0) Divider()
                     Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -418,7 +419,7 @@ fun AddGoalScreen(snapshot: Snapshot, onClose: () -> Unit, onSave: (GoalEntity) 
 
     Box(Modifier.fillMaxSize()) {
         SheetPage({
-            PageHead(listOf("What are you saving for?", "How much does it cost?", "By when?")[step], ::back) {
+            PageHead(listOf("What are you saving for?", "How much does it cost?", "By when?")[step], ::back, scene = app.leftover.domain.Scene.NEW_GOAL) {
                 Row(Modifier.fillMaxWidth().padding(top = 16.dp).semantics { contentDescription = "Step ${step + 1} of 3" }, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     val c = Leftover.colors
                     repeat(3) { Box(Modifier.weight(1f).height(4.dp).clip(Radius.pill).background(if (it <= step) c.lime else c.track)) }

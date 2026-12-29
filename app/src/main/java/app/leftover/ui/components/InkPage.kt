@@ -102,7 +102,7 @@ object InkTops {
 @Composable
 fun InkPage(
     pinned: @Composable ColumnScope.(LeftoverColors) -> Unit, head: @Composable ColumnScope.(LeftoverColors) -> Unit, scroll: ScrollState = rememberScrollState(),
-    sheet: Modifier = Modifier, spacing: Dp = 24.dp, bottom: Dp = 140.dp, footer: (@Composable () -> Unit)? = null, peek: Boolean = false, end: String? = null, refresh: Any? = Unit, onBack: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit,
+    sheet: Modifier = Modifier, spacing: Dp = 24.dp, bottom: Dp = 140.dp, footer: (@Composable () -> Unit)? = null, peek: Boolean = false, end: String? = null, refresh: Any? = Unit, onBack: (() -> Unit)? = null, scene: Scene? = null, content: @Composable ColumnScope.() -> Unit,
 ) {
     InkTops.Here()
     val pull = rememberPeek()
@@ -123,7 +123,7 @@ fun InkPage(
         InkGround()
         Column(Modifier.fillMaxSize().imePadding().verticalScroll(scroll)) {
             InkHead(done, distance, big, small, { headHeight = it }, head)
-            if (peek) PeekRoom(pull)
+            if (peek) PeekRoom(pull, scene)
             val bar = with(LocalDensity.current) { bottom.roundToPx() } + if (footer == null) WindowInsets.navigationBars.getBottom(LocalDensity.current) else 0
             Layout(
                 {
@@ -131,7 +131,7 @@ fun InkPage(
                         Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = bottom).then(if (footer == null) Modifier.navigationBarsPadding() else Modifier).refreshes(refresh),
                         verticalArrangement = Arrangement.spacedBy(spacing), content = content,
                     )
-                    if (end != null) PageEnd(end, done)
+                    if (end != null) PageEnd(end, scene, done)
                 },
                 // The sheet runs on past its content, so a short page is pale to the bottom.
                 sheet.fillMaxWidth().drawBehind { drawRoundRect(c.ground, size = Size(size.width, size.height + 3000.dp.toPx()), cornerRadius = CornerRadius(CORNER.toPx())) },
@@ -152,7 +152,7 @@ fun InkPage(
 /** An [InkPage] whose sheet is a long list. Items lay themselves out edge to edge, so each adds its own side padding. */
 @Composable
 fun InkListPage(
-    pinned: @Composable ColumnScope.(LeftoverColors) -> Unit, head: @Composable ColumnScope.(LeftoverColors) -> Unit, state: LazyListState = rememberLazyListState(), end: String? = null, content: LazyListScope.() -> Unit,
+    pinned: @Composable ColumnScope.(LeftoverColors) -> Unit, head: @Composable ColumnScope.(LeftoverColors) -> Unit, state: LazyListState = rememberLazyListState(), end: String? = null, scene: Scene? = null, content: LazyListScope.() -> Unit,
 ) {
     InkTops.Here()
     val pull = rememberPeek()
@@ -185,13 +185,13 @@ fun InkListPage(
     Box(Modifier.fillMaxSize().nestedScroll(pull)) {
         if (allSheet) Box(Modifier.fillMaxSize().background(c.ground)) else InkGround()
         LazyColumn(Modifier.fillMaxSize(), state, contentPadding = PaddingValues(bottom = 140.dp)) {
-            item(key = "ink-head") { Column { InkHead(done, distance, big, small, { headHeight = it }, head); PeekRoom(pull) } }
+            item(key = "ink-head") { Column { InkHead(done, distance, big, small, { headHeight = it }, head); PeekRoom(pull, scene) } }
             item(key = "ink-sheet") {
                 Spacer(Modifier.fillMaxWidth().height(18.dp).drawBehind { drawRoundRect(c.ground, size = Size(size.width, size.height + 3000.dp.toPx()), cornerRadius = CornerRadius(CORNER.toPx())) })
             }
             content()
             item(key = "ink-end") {
-                Layout({ if (end != null) PageEnd(end, done) }, Modifier.fillMaxWidth()) { parts, limits ->
+                Layout({ if (end != null) PageEnd(end, scene, done) }, Modifier.fillMaxWidth()) { parts, limits ->
                     val note = parts.firstOrNull()?.measure(limits.copy(minHeight = 0))?.takeIf { it.height <= spare }
                     layout(limits.maxWidth, spare) { note?.place(0, (spare - note.height) / 2) }
                 }
@@ -203,8 +203,8 @@ fun InkListPage(
 
 /** What's left under a short page once its head has folded: someone asleep, and a word to say that's all there is. It fades in as the head goes. */
 @Composable
-private fun PageEnd(text: String, done: () -> Float) = Column(Modifier.fillMaxWidth().graphicsLayer { alpha = ((done() - 0.3f) / 0.7f).coerceIn(0f, 1f) }.padding(horizontal = 24.dp, vertical = 8.dp), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
-    SceneBuddy(Scene.PAGE_END, 64.dp)
+private fun PageEnd(text: String, scene: Scene?, done: () -> Float) = Column(Modifier.fillMaxWidth().graphicsLayer { alpha = ((done() - 0.3f) / 0.7f).coerceIn(0f, 1f) }.padding(horizontal = 24.dp, vertical = 8.dp), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
+    LocalBuddy.current.let { if (scene == null) it.keeping else it.at(scene) }?.let { BuddyView(it, 96.dp, mood = Mood.ASLEEP) }
     Text(text, style = Type.caption, color = Leftover.colors.muted, textAlign = TextAlign.Center)
 }
 

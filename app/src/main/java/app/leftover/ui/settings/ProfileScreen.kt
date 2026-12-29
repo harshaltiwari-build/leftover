@@ -121,7 +121,7 @@ fun ProfileScreen(snapshot: Snapshot, actions: ProfileActions) {
 
     var draft by remember(s.name) { mutableStateOf(s.name) }
 
-    TitledPage("You", actions.onBack, "Your photo, name and numbers. All of it stays on this phone.", spacing = 24.dp) {
+    TitledPage("You", actions.onBack, "Your photo, name and numbers. All of it stays on this phone.", spacing = 24.dp, scene = app.leftover.domain.Scene.PROFILE) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 PhotoEditor(name, s.profilePhoto, actions)
                 LabeledField("Your name", draft, "Shown on Today", { draft = it.take(24) }, KeyboardType.Text, capitalize = true)

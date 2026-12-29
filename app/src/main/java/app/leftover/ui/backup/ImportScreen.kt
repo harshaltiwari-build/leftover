@@ -142,7 +142,7 @@ fun ImportScreen(
             val doneCount = done
             if (doneCount != null) {
                 Card(padding = PaddingValues(20.dp)) {
-                    app.leftover.ui.components.SceneBuddy(app.leftover.domain.Scene.HISTORY_IN, 92.dp)
+                    app.leftover.ui.components.SceneBuddy(app.leftover.domain.Scene.HISTORY_IN, 108.dp)
                     Text(doneCount.first, style = Type.title, color = c.ink)
                     Text(doneCount.second, style = Type.caption, color = c.muted)
                 }

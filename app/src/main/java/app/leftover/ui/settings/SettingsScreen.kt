@@ -136,7 +136,7 @@ fun SettingsScreen(snapshot: Snapshot, actions: SettingsActions) {
     var payday by rememberSaveable { mutableStateOf(false) }
     Box(Modifier.fillMaxSize()) {
     SheetPage({
-        PageHead("Settings", actions.onBack, folds = {
+        PageHead("Settings", actions.onBack, scene = app.leftover.domain.Scene.SETTINGS, folds = {
             val c = Leftover.colors
             Row(
                 Modifier.fillMaxWidth().padding(top = 12.dp).clip(Radius.lg).clickable(role = Role.Button, onClickLabel = "Edit your profile", onClick = actions.onOpenProfile).padding(vertical = 4.dp),
@@ -284,7 +284,7 @@ fun LockScreen(
     if (settingPin) PinSetupDialog(onSet = { pin -> onSetPin(pin) { settingPin = false } }, onCancel = { settingPin = false })
     confirmWithPin?.let { then -> PinConfirmDialog(onCheck = onCheckPin, onConfirmed = { confirmWithPin = null; then() }, onCancel = { confirmWithPin = null }) }
 
-    TitledPage("App lock", onBack, "Keep your numbers to yourself.") {
+    TitledPage("App lock", onBack, "Keep your numbers to yourself.", scene = app.leftover.domain.Scene.APP_LOCK) {
         Column {
             PlainToggle(LeftoverIcons.Lock, "Lock Leftover", if (s.hasPin) "Asks for your Leftover PIN when you open the app." else "Asks for your fingerprint, face or screen lock when you open the app.", s.appLock, ::toggleLock)
             Divider(Modifier.padding(start = 38.dp))

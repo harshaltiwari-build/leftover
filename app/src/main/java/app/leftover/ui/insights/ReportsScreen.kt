@@ -91,12 +91,13 @@ fun ReportsScreen(snapshot: Snapshot, onBack: () -> Unit, onOpenRecap: () -> Uni
 
     app.leftover.ui.components.InkPage(
         onBack = onBack,
-        peek = true, refresh = span,
+        peek = true, refresh = span, scene = app.leftover.domain.Scene.REPORTS,
         pinned = { c -> Text("Spent, ${span.label()}", style = Type.small, color = c.muted, modifier = Modifier.travels(Travels.LABEL)); Text(Money.display(report.spent, hidden), style = Type.h2, color = c.heroNumber, modifier = Modifier.travels(Travels.NUMBER)) },
         head = { c ->
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             app.leftover.ui.components.BackButton(onBack)
             Text("Reports", style = Type.h2, color = c.ink, modifier = Modifier.weight(1f))
+            app.leftover.ui.components.TitleBuddy(app.leftover.domain.Scene.REPORTS)
             // A recap of a cycle with nothing in it would be five empty cards.
             if (snapshot.ledger.totalSpent(snapshot.cycle.previous()) > 0) Text(
                 "${snapshot.cycle.previous().start.month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH)} recap", style = Type.captionBold, color = c.ink,
@@ -118,7 +119,7 @@ fun ReportsScreen(snapshot: Snapshot, onBack: () -> Unit, onOpenRecap: () -> Uni
 
             val now = preset == RangePreset.THIS_CYCLE
             if (report.categories.isEmpty()) app.leftover.ui.components.Section {
-                app.leftover.ui.components.SceneBuddy(app.leftover.domain.Scene.NOTHING_SPENT, 92.dp)
+                app.leftover.ui.components.SceneBuddy(app.leftover.domain.Scene.NOTHING_SPENT, 108.dp)
                 Text("Nothing spent on these dates", style = Type.title, color = c.ink)
                 Text("Try other dates above, or pick your own with the calendar.", style = Type.caption, color = c.muted, modifier = Modifier.padding(top = 4.dp))
             } else WhereItWent(snapshot, report, hidden, now)
@@ -323,7 +324,7 @@ private fun FeelingCard(r: RangeReport, hidden: Boolean) {
     val colors = mapOf(TxFeeling.NEEDED to c.ink, TxFeeling.WORTH_IT to c.second, TxFeeling.REGRET to c.ember, null to c.ink.copy(alpha = 0.18f))
     val total = r.feelings.values.sum().coerceAtLeast(1L).toFloat()
     app.leftover.ui.components.Section {
-        if (r.regret == 0L) app.leftover.ui.components.SceneBuddy(app.leftover.domain.Scene.NO_REGRETS, 64.dp)
+        if (r.regret == 0L) app.leftover.ui.components.SceneBuddy(app.leftover.domain.Scene.NO_REGRETS, 84.dp)
         Text(
             when {
                 r.regret == 0L -> "No regrets in this period."

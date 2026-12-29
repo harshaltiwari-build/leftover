@@ -90,6 +90,7 @@ fun CashScreen(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 BackButton(onBack)
                 Text(wallet.name, style = Type.h2, color = c.ink, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f).semantics { heading() }.travelsAsTitle())
+                app.leftover.ui.components.TitleBuddy(app.leftover.domain.Scene.CASH)
             }
             Text("Cash in hand, by your entries", style = Type.caption, color = c.onHeroMuted, modifier = Modifier.padding(top = 14.dp, bottom = 6.dp))
             RollingAmount(expected, hidden, Type.display48, color = c.heroNumber)

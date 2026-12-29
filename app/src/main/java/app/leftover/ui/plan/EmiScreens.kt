@@ -133,9 +133,10 @@ fun AddEmiScreen(snapshot: Snapshot, onClose: () -> Unit, onSave: (EmiEntity) ->
     val valid = name.isNotBlank() && monthlyPaise > 0 && total in 1..360 && done in 0 until total.coerceAtLeast(1) && day in 1..31 && (rate.isBlank() || ratePercent != null)
 
     Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding().imePadding().navigationBarsPadding().padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         BackButton(onClose, "Close", close = true)
-        Text("Add an EMI or loan", style = Type.h2, color = c.ink)
+        Text("Add an EMI or loan", style = Type.h2, color = c.ink, modifier = Modifier.weight(1f))
+        app.leftover.ui.components.TitleBuddy(app.leftover.domain.Scene.EMI)
     }
         Column(Modifier.weight(1f).padding(top = 12.dp).verticalScroll(rememberScrollState()).padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             LabeledField("What is it?", name, "Phone EMI", { name = it.take(30) }, KeyboardType.Text, capitalize = true)
@@ -193,6 +194,7 @@ fun EmiDetailScreen(snapshot: Snapshot, id: Long, onBack: () -> Unit, onMarkPaid
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             BackButton(onBack)
             Text(emi.name, style = Type.h2, color = c.ink, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f).semantics { heading() }.travelsAsTitle())
+            app.leftover.ui.components.TitleBuddy(app.leftover.domain.Scene.EMI)
         }
         Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Still to pay", style = Type.caption, color = c.onHeroMuted)

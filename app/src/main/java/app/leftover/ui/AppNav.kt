@@ -328,6 +328,7 @@ fun AppNav(viewModel: AppViewModel) {
                         onDeleteTemplate = viewModel::deleteTemplate,
                         onOpenVoice = { nav.navigate(Routes.VOICE) { popUpTo(Routes.ADD_PATTERN) { inclusive = true } } },
                         onOpenImport = { nav.navigate(Routes.IMPORT_CSV) { popUpTo(Routes.ADD_PATTERN) { inclusive = true } } },
+                        onAddAccount = { nav.navigate(Routes.addAccount()) },
                     )
                     }
                 }
