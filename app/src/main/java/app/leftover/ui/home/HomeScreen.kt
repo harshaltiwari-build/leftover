@@ -19,8 +19,6 @@ import app.leftover.ui.theme.land
 import app.leftover.ui.theme.Motion
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.draw.rotate
 import androidx.compose.runtime.key
 import androidx.compose.runtime.LaunchedEffect
@@ -61,6 +59,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -95,6 +94,7 @@ import app.leftover.ui.theme.Leftover
 import app.leftover.ui.theme.LeftoverIcons
 import app.leftover.ui.theme.Radius
 import app.leftover.ui.theme.Type
+import app.leftover.ui.theme.ticking
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
@@ -133,15 +133,22 @@ fun HomeScreen(
     val scroll = rememberScrollState()
     val arrive = rememberGrow(ARRIVE_MS, easing = Motion.settle)
 
+    val pace = remember(ledger) { SpendingPace.of(ledger) }
+    // A day picked by dragging along the chart: its spending takes the headline's place, and its entries come first.
+    var dragged by rememberSaveable(snapshot.cycle.start.toString()) { mutableStateOf<Int?>(null) }
+    val picked = dragged?.takeIf { !hidden && !noBalance && it < pace.day }
+    val pickedDay = picked?.let { PickedDay(snapshot.cycle.start.plusDays(it.toLong()), pace.daily[it]) }
+    androidx.activity.compose.BackHandler(enabled = picked != null) { dragged = null }
+
     app.leftover.ui.components.InkPage(
-        pinned = { PinnedAmount(hero, left, hidden) }, scroll = scroll, peek = true,
+        pinned = { PinnedAmount(hero, left, hidden, pickedDay) }, scroll = scroll, peek = true,
         // The rest comes up a little after the headline.
         sheet = Modifier.graphicsLayer { translationY = (1f - arrive.value) * 56.dp.toPx() },
         head = {
             Header(snapshot, onToggleHide, onOpenProfile, onOpenReminders)
             Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Headline(
-                    snapshot, left, hidden, showHow, onToggleHow = { showHow = !showHow }, hero = hero,
+                    snapshot, left, hidden, showHow, onToggleHow = { showHow = !showHow }, hero = hero, day = pickedDay, onWholeCycle = { dragged = null },
                     onHeroAction = {
                         when (hero.kind) {
                             app.leftover.domain.HeroKind.NO_BALANCE -> onAddBalance()
@@ -151,11 +158,12 @@ fun HomeScreen(
                         }
                     },
                 )
-                if (!noBalance) DailyBars(remember(ledger) { SpendingPace.of(ledger) }, snapshot.cycle, hidden, onOpenInsights)
+                if (!noBalance) DailyBars(pace, snapshot.cycle, hidden, onOpenInsights, picked = picked, onPick = { dragged = it })
             }
         },
     ) {
         if (!noBalance) CycleStats(snapshot, left, hidden)
+        if (pickedDay != null) DayEntries(snapshot, pickedDay.date, hidden, onOpenActivity, onOpenTransaction)
         AnimatedVisibility(
             showHow, enter = fadeIn(tween(Motion.ENTER_MS)) + expandVertically(tween(Motion.ENTER_MS, easing = Motion.settle)),
             exit = fadeOut(tween(120)) + shrinkVertically(tween(Motion.ENTER_MS, easing = Motion.settle)),
@@ -209,7 +217,7 @@ fun HomeScreen(
                 app.leftover.domain.NeedKind.OWED -> onOpenSplit()
             }
         }
-        Recent(snapshot, hidden, onOpenActivity, onOpenTransaction)
+        if (pickedDay == null) Recent(snapshot, hidden, onOpenActivity, onOpenTransaction)
         if (!noBalance) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(11.dp)) {
             ActionTile("Can I afford this?", LeftoverIcons.Tag, "lavender", Modifier.weight(1f), onOpenAfford)
             ActionTile("Day by day", LeftoverIcons.Calendar, "mint", Modifier.weight(1f), onOpenTimeline)
@@ -259,9 +267,12 @@ private fun ActionTile(label: String, icon: ImageVector, tint: String, modifier:
 /** How long the page takes to come up when the app opens. */
 private const val ARRIVE_MS = 520
 
-/** The headline: what's left, big, on the page's ink card. */
+/** A day picked on the chart, and what went out on it. */
+private data class PickedDay(val date: java.time.LocalDate, val spent: Long)
+
+/** The headline: what's left, big, on the page's ink card. While a [day] is picked it's that day instead, in the same room, so the chart stays under the finger. */
 @Composable
-private fun Headline(snapshot: Snapshot, left: LeftToSpend, hidden: Boolean, showHow: Boolean, onToggleHow: () -> Unit, hero: app.leftover.domain.HeroState, onHeroAction: () -> Unit) {
+private fun Headline(snapshot: Snapshot, left: LeftToSpend, hidden: Boolean, showHow: Boolean, onToggleHow: () -> Unit, hero: app.leftover.domain.HeroState, day: PickedDay?, onWholeCycle: () -> Unit, onHeroAction: () -> Unit) {
     val c = Leftover.colors
     val ledger = snapshot.ledger
     val cycle = snapshot.cycle
@@ -270,43 +281,53 @@ private fun Headline(snapshot: Snapshot, left: LeftToSpend, hidden: Boolean, sho
     val over = hero.kind == app.leftover.domain.HeroKind.OVER
     Column(Modifier.tipSpot("left").fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(hero.title, style = Type.body, color = c.muted, modifier = Modifier.travels(Travels.LABEL))
+            Text(day?.let { pickedName.format(it.date) } ?: hero.title, style = Type.body, color = c.muted, modifier = Modifier.travels(Travels.LABEL))
             Text("${left.daysUntilPayday} ${if (left.daysUntilPayday == 1) "day" else "days"} · ${UiFormat.dayMonth(cycle.nextPayday)}", style = Type.caption, color = c.muted)
         }
         if (hero.kind != app.leftover.domain.HeroKind.NO_BALANCE) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             // Over until payday shows by how much, in the warm colour; the title already says it's over.
-            RollingAmount(if (over) -left.left else left.left, hidden, Type.display48, Modifier.weight(1f), if (over) c.emberText else c.heroNumber)
+            RollingAmount(day?.spent ?: if (over) -left.left else left.left, hidden, Type.display48, Modifier.weight(1f), if (day != null) c.ink else if (over) c.emberText else c.heroNumber)
             val turn = animateFloatAsState(if (showHow) 180f else 0f, tween(Motion.ENTER_MS, easing = Motion.settle), label = "how")
             Row(
-                Modifier.height(44.dp).clip(Radius.pill).background(c.ink.copy(alpha = 0.07f)).clickable(role = Role.Button, onClick = onToggleHow).padding(horizontal = 14.dp),
+                Modifier.height(44.dp).clip(Radius.pill).background(c.ink.copy(alpha = 0.07f)).clickable(role = Role.Button, onClick = if (day != null) ticking(onWholeCycle) else onToggleHow).padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Text("How?", style = Type.captionBold, color = c.ink)
-                Icon(LeftoverIcons.ChevronDown, null, tint = c.ink, modifier = Modifier.size(14.dp).graphicsLayer { rotationZ = turn.value })
+                Text(if (day != null) "Whole cycle" else "How?", style = Type.captionBold, color = c.ink)
+                if (day != null) Icon(LeftoverIcons.Close, null, tint = c.ink, modifier = Modifier.size(14.dp))
+                else Icon(LeftoverIcons.ChevronDown, null, tint = c.ink, modifier = Modifier.size(14.dp).graphicsLayer { rotationZ = turn.value })
             }
         }
-        hero.line?.let { Text(it, style = Type.caption, color = c.muted) }
+        // These are about the whole cycle, so they wait out of sight while a day is picked.
+        val waits = if (day != null) Modifier.graphicsLayer { alpha = 0f }.clearAndSetSemantics {} else Modifier
+        hero.line?.let { Text(it, style = Type.caption, color = c.muted, modifier = waits) }
         hero.action?.let { label ->
             Text(
                 label, style = Type.captionBold, color = c.onLime,
-                modifier = Modifier.padding(top = 4.dp).clip(Radius.pill).background(c.lime).clickable(role = Role.Button, onClick = onHeroAction).heightIn(min = 44.dp).wrapContentHeight().padding(horizontal = 18.dp),
+                modifier = waits.padding(top = 4.dp).clip(Radius.pill).background(c.lime).clickable(enabled = day == null, role = Role.Button, onClick = onHeroAction).heightIn(min = 44.dp).wrapContentHeight().padding(horizontal = 18.dp),
             )
         }
         if (spentBefore > 0 && !hidden) {
             val less = spentNow <= spentBefore
             Text(
                 "${if (less) "↓" else "↑"} ${Money.format(kotlin.math.abs(spentBefore - spentNow))} ${if (less) "less" else "more"} spent than last cycle by today",
-                style = Type.small, color = c.muted,
+                style = Type.small, color = c.muted, modifier = waits,
             )
         }
     }
 }
 
+private val pickedName = DateTimeFormatter.ofPattern("'Spent on' EEE, d MMM", java.util.Locale.ENGLISH)
+
 /** Once the headline has scrolled away, a small copy stays at the top. */
 @Composable
-private fun PinnedAmount(hero: app.leftover.domain.HeroState, left: LeftToSpend, hidden: Boolean) {
+private fun PinnedAmount(hero: app.leftover.domain.HeroState, left: LeftToSpend, hidden: Boolean, day: PickedDay?) {
     val c = Leftover.colors
     val over = hero.kind == app.leftover.domain.HeroKind.OVER
+    if (day != null) {
+        Text(pickedName.format(day.date), style = Type.small, color = c.muted, modifier = Modifier.travels(Travels.LABEL))
+        Amount(day.spent, hidden, Type.h2, Modifier.travels(Travels.NUMBER), color = c.ink)
+        return
+    }
     Text(hero.title, style = Type.small, color = c.muted, modifier = Modifier.travels(Travels.LABEL))
     if (hero.kind != app.leftover.domain.HeroKind.NO_BALANCE) Amount(if (over) -left.left else left.left, hidden, Type.h2, Modifier.travels(Travels.NUMBER), color = if (over) c.emberText else c.heroNumber)
 }
@@ -369,7 +390,7 @@ private const val STAMP_MS = 1100L
 @Composable
 private fun DidYouPay(bill: app.leftover.data.db.BillEntity, due: java.time.LocalDate, today: java.time.LocalDate, hidden: Boolean, open: Boolean, paid: Boolean, onPaid: () -> Unit, onNotYet: () -> Unit) {
     val c = Leftover.colors
-    val haptics = LocalHapticFeedback.current
+    val haptics = app.leftover.ui.theme.rememberHaptics()
     Card(shape = Radius.lg, padding = PaddingValues(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             app.leftover.ui.plan.BillPicture(bill.name, bill.icon, 44.dp)
@@ -387,7 +408,7 @@ private fun DidYouPay(bill: app.leftover.data.db.BillEntity, due: java.time.Loca
         }
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            app.leftover.ui.components.LButton("Yes, paid", { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onPaid() }, enabled = open, modifier = Modifier.weight(1f), height = 44.dp, icon = LeftoverIcons.Check)
+            app.leftover.ui.components.LButton("Yes, paid", { haptics.play(app.leftover.ui.theme.Buzz.DONE); onPaid() }, enabled = open, modifier = Modifier.weight(1f), height = 44.dp, icon = LeftoverIcons.Check)
             app.leftover.ui.components.LButton("Not yet", onNotYet, enabled = open, modifier = Modifier.weight(1f), kind = app.leftover.ui.components.ButtonKind.Outline, height = 44.dp)
         }
     }
@@ -450,7 +471,7 @@ private fun SectionHead(title: String, extra: String?, action: String, onAction:
             Text(title, style = Type.title, color = c.ink)
             if (extra != null) Text("  · $extra", style = Type.captionBold, color = c.muted, modifier = Modifier.padding(bottom = 2.dp))
         }
-        Text(action, style = Type.captionBold, color = c.positive, modifier = Modifier.clip(Radius.sm).clickable(role = Role.Button, onClick = onAction).padding(8.dp))
+        Text(action, style = Type.captionBold, color = c.muted, modifier = Modifier.clip(Radius.sm).clickable(role = Role.Button, onClick = onAction).padding(8.dp))
     }
 }
 
@@ -567,6 +588,21 @@ private fun Legend(textColor: Color) {
                 Box(Modifier.size(8.dp).clip(Radius.xs).background(color))
                 Text(name, style = Type.small, color = textColor)
             }
+        }
+    }
+}
+
+/** What was saved on the day picked on the chart. */
+@Composable
+private fun DayEntries(snapshot: Snapshot, date: java.time.LocalDate, hidden: Boolean, onSeeAll: () -> Unit, onOpen: (Long) -> Unit) {
+    val c = Leftover.colors
+    val entries = remember(snapshot.transactions, date) { snapshot.transactions.filter { UiFormat.date(it) == date } }
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        SectionHead(UiFormat.dayMonth(date), if (entries.isEmpty()) null else UiFormat.count(entries.size, "entry", "entries"), "See all", onSeeAll)
+        if (entries.isEmpty()) Text("Nothing saved on this day", style = Type.body, color = c.muted, modifier = Modifier.padding(vertical = 8.dp))
+        entries.forEachIndexed { index, tx ->
+            if (index > 0) Divider(Modifier.padding(start = 52.dp))
+            TransactionRow(tx, snapshot.ledger, hidden, inset = 0.dp, day = false) { onOpen(tx.id) }
         }
     }
 }

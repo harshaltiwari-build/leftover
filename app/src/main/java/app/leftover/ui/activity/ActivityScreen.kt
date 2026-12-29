@@ -80,6 +80,7 @@ import app.leftover.ui.components.Divider
 import app.leftover.ui.components.IconTile
 import app.leftover.ui.home.TransactionRow
 import app.leftover.ui.theme.Leftover
+import app.leftover.ui.theme.ticking
 import app.leftover.ui.theme.LeftoverIcons
 import app.leftover.ui.theme.Radius
 import app.leftover.ui.theme.Type
@@ -305,7 +306,7 @@ private val side = Modifier.padding(horizontal = 20.dp)
 @Composable
 private fun CycleArrow(name: String, back: Boolean, enabled: Boolean, onClick: () -> Unit) {
     val c = Leftover.colors
-    Box(Modifier.size(44.dp).clip(Radius.pill).clickable(enabled = enabled, onClickLabel = name, role = Role.Button, onClick = onClick).semantics { contentDescription = name }, contentAlignment = Alignment.Center) {
+    Box(Modifier.size(44.dp).clip(Radius.pill).clickable(enabled = enabled, onClickLabel = name, role = Role.Button, onClick = ticking(onClick)).semantics { contentDescription = name }, contentAlignment = Alignment.Center) {
         Icon(LeftoverIcons.Chevron, null, tint = c.ink.copy(alpha = if (enabled) 1f else 0.3f), modifier = Modifier.size(18.dp).graphicsLayer { if (back) rotationZ = 180f })
     }
 }

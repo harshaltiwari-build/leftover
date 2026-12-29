@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import app.leftover.domain.AmountCalculator
 import app.leftover.domain.KeypadInput
 import app.leftover.ui.theme.Leftover
+import app.leftover.ui.theme.ticking
 import app.leftover.ui.theme.LeftoverIcons
 import app.leftover.ui.theme.Radius
 import app.leftover.ui.theme.Type
@@ -81,7 +82,7 @@ private fun Key(key: String, height: Dp, onKey: (String) -> Unit, modifier: Modi
     val patch = animateFloatAsState(if (pressed) 0.10f else 0f, tween(if (pressed) 40 else 260), label = "key")
     Box(
         modifier.height(height).padding(2.dp).clip(Radius.md).drawBehind { drawRect(c.ink, alpha = patch.value) }
-            .clickable(press, indication = null, enabled = enabled, role = Role.Button) { onKey(key) }
+            .clickable(press, indication = null, enabled = enabled, role = Role.Button, onClick = ticking { onKey(key) })
             .semantics { contentDescription = when (key) { KeypadInput.DELETE -> "Delete digit"; KeypadInput.POINT -> "Point"; else -> operatorNames[key] ?: key } },
         contentAlignment = Alignment.Center,
     ) {

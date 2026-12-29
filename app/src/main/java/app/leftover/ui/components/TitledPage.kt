@@ -66,6 +66,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.leftover.ui.theme.CategoryPalette
 import app.leftover.ui.theme.Leftover
+import app.leftover.ui.theme.Buzz
+import app.leftover.ui.theme.rememberHaptics
 import app.leftover.ui.theme.LeftoverIcons
 import app.leftover.ui.theme.OnTop
 import app.leftover.ui.theme.Radius
@@ -254,8 +256,9 @@ fun PlainRow(
 @Composable
 fun PlainToggle(icon: ImageVector, title: String, helper: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
     val c = Leftover.colors
+    val haptics = rememberHaptics()
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 60.dp).toggleable(checked, role = Role.Switch, onValueChange = onChange).padding(vertical = 10.dp),
+        Modifier.fillMaxWidth().heightIn(min = 60.dp).toggleable(checked, role = Role.Switch, onValueChange = { haptics.play(Buzz.TICK); onChange(it) }).padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         FeatureIcon(icon, c.ink, 22.dp)

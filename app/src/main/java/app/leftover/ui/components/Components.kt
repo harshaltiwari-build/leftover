@@ -90,6 +90,9 @@ import app.leftover.domain.Money
 import app.leftover.domain.Paise
 import app.leftover.ui.theme.CategoryPalette
 import app.leftover.ui.theme.Leftover
+import app.leftover.ui.theme.ticking
+import app.leftover.ui.theme.Buzz
+import app.leftover.ui.theme.rememberHaptics
 import app.leftover.ui.theme.LeftoverIcons
 import app.leftover.ui.theme.Radius
 import app.leftover.ui.theme.Type
@@ -212,6 +215,7 @@ fun Chip(
     role: Role = Role.RadioButton,
 ) {
     val c = Leftover.colors
+    val tapped = ticking(onClick)
     val bg by animateColorAsState(if (selected) c.chipSelected else c.track, label = "chip-bg")
     val fg = if (selected) c.onChipSelected else c.ink
     Row(
@@ -219,7 +223,7 @@ fun Chip(
             .heightIn(min = 44.dp)
             .clip(Radius.pill)
             .background(bg)
-            .let { if (onLongClick != null) it.combinedClickable(role = role, onClick = onClick, onLongClick = onLongClick).semantics { this.selected = selected } else it.selectable(selected, role, onClick) }
+            .let { if (onLongClick != null) it.combinedClickable(role = role, onClick = tapped, onLongClick = onLongClick).semantics { this.selected = selected } else it.selectable(selected, role, tapped) }
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp, if (center) Alignment.CenterHorizontally else Alignment.Start),
@@ -258,7 +262,7 @@ fun Segmented(options: List<String>, selected: String, onSelect: (String) -> Uni
                     .weight(1f)
                     .fillMaxHeight()
                     .clip(inner)
-                    .selectable(on, Role.RadioButton) { onSelect(option) }
+                    .selectable(on, Role.RadioButton, ticking { onSelect(option) })
                     .padding(horizontal = if (options.size > 3) 1.dp else 2.dp, vertical = 6.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -271,6 +275,7 @@ fun Segmented(options: List<String>, selected: String, onSelect: (String) -> Uni
 @Composable
 fun LSwitch(checked: Boolean, onChange: (Boolean) -> Unit, label: String, decorative: Boolean = false) {
     val c = Leftover.colors
+    val flip = ticking { onChange(!checked) }
     val track by animateColorAsState(if (checked) c.chipSelected else if (c.isDark) Color(0xFF6B7262) else Color(0xFF8A8F7F), label = "switch-track")
     // Ink with a lime knob when it's on; in the dark, the other way round.
     val knob by animateColorAsState(if (checked) (if (c.isDark) c.onLime else c.lime) else Color.White, label = "switch-knob-colour")
@@ -280,7 +285,7 @@ fun LSwitch(checked: Boolean, onChange: (Boolean) -> Unit, label: String, decora
             .size(width = 52.dp, height = 44.dp)
             .let {
                 if (decorative) it.clearAndSetSemantics {}
-                else it.clickable(role = Role.Switch) { onChange(!checked) }.semantics {
+                else it.clickable(role = Role.Switch, onClick = flip).semantics {
                     contentDescription = label
                     toggleableState = if (checked) ToggleableState.On else ToggleableState.Off
                 }
@@ -295,9 +300,10 @@ fun LSwitch(checked: Boolean, onChange: (Boolean) -> Unit, label: String, decora
 
 @Composable
 fun ToggleRow(title: String, subtitle: String?, checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    val haptics = rememberHaptics()
     Row(
         modifier = modifier.fillMaxWidth().heightIn(min = 58.dp)
-            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
+            .toggleable(value = checked, role = Role.Switch, onValueChange = { haptics.play(Buzz.TICK); onChange(it) })
             .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
