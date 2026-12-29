@@ -1,5 +1,6 @@
 package app.leftover.ui.components
 
+import app.leftover.domain.Mood
 import app.leftover.ui.theme.LeftoverIcons
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.size

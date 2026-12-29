@@ -43,6 +43,7 @@ class PickAccountJourneyTest : JourneyBase() {
         waitForText("Add an account")
         pressBack()
         waitForText("Add a note, like lunch with Riya")
-        assertTrue("what was typed", shows("₹7") || compose.onAllNodes(hasContentDescription("₹7", substring = true)).fetchSemanticsNodes().isNotEmpty())
+        // The amount, and the key it was typed with.
+        assertTrue("what was typed", compose.onAllNodes(hasText("7")).fetchSemanticsNodes().size == 2)
     }
 }

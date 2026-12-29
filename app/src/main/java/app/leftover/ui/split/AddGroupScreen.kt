@@ -1,5 +1,6 @@
 package app.leftover.ui.split
 
+import androidx.compose.foundation.layout.fillMaxWidth
 import app.leftover.ui.UiFormat
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.PaddingValues

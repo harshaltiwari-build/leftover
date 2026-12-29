@@ -1,5 +1,6 @@
 package app.leftover.ui.add
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.semantics.stateDescription
 import app.leftover.data.db.CategoryEntity
