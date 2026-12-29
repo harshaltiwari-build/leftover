@@ -151,6 +151,7 @@ Opening animation, onboarding, Home, Quick add, Activity, Accounts, Budgets, Goa
 - [x] **Cycle switch** (payday / weekly / monthly) on Budgets: count categories by pay cycle, by week (Monday to Sunday) or by calendar month. Limits stay per pay cycle and are scaled to the days shown; the choice is remembered.
 - [ ] **A linked goal** on trip screens.
 - [x] **Bill-reminder widget**: a "Bills due" home-screen widget lists the next unpaid bills, overdue first, with what's due this week; tapping opens Bills.
+- [x] **Widgets that save on the home screen**: *Number pad* and *Tap and save* add an expense without opening the app, with Undo. An *Add bar* for a quick add or voice, real logos on *Quick log*, a bar for each day on *Left to spend*, and Figtree in all of them.
 - [ ] Lock-screen widgets.
 - [x] Remind a friend: Leftover writes the message and opens WhatsApp or another app; you choose the chat and send it. It still can't contact anyone itself.
 

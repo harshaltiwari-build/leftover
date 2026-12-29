@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.ImageProvider
@@ -26,9 +25,6 @@ import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
-import androidx.glance.text.FontWeight
-import androidx.glance.text.Text
-import androidx.glance.text.TextStyle
 import app.leftover.LeftoverApp
 import app.leftover.R
 import app.leftover.domain.Money
@@ -54,40 +50,41 @@ class BillsWidgetReceiver : GlanceAppWidgetReceiver() {
 }
 
 @Composable
-private fun BillsContent(model: BillsWidgetModel) {
+internal fun BillsContent(model: BillsWidgetModel) {
     val context = LocalContext.current
     val openBills = actionStartActivity(Widgets.open(context, "bills"))
     val root = GlanceModifier.fillMaxSize().background(ImageProvider(R.drawable.widget_bg)).padding(14.dp).clickable(openBills)
     if (!model.ready) {
         Box(root, contentAlignment = Alignment.Center) {
-            Text("Open Leftover to set up", style = TextStyle(color = WidgetColors.ink, fontSize = 14.sp, fontWeight = FontWeight.Bold))
+            Words("Open Leftover to set up", 14, WidgetColors.ink, bold = true)
         }
         return
     }
+    val room = LocalSize.current.width.value.toInt() - 28
     val rows = if (LocalSize.current.height >= 200.dp) 4 else 2
     Column(root) {
-        Text("Bills due", style = TextStyle(color = WidgetColors.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold))
+        Words("Bills due", 12, WidgetColors.muted, bold = true)
         if (model.lines.isEmpty()) {
             Spacer(GlanceModifier.height(6.dp))
-            Text("Nothing due soon", style = TextStyle(color = WidgetColors.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold))
-            Text("Add bills in Plan › Bills", style = TextStyle(color = WidgetColors.muted, fontSize = 12.sp))
+            Words("Nothing due soon", 16, WidgetColors.ink, bold = true)
+            Words("Add bills in Plan › Bills", 12, WidgetColors.muted)
             return@Column
         }
-        Text(
+        Words(
             if (model.dueThisWeek > 0) "${Money.display(model.dueThisWeek, model.hidden)} this week" else "None this week",
-            style = TextStyle(color = WidgetColors.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold),
+            18, WidgetColors.ink, bold = true, maxWidthDp = room,
         )
         Spacer(GlanceModifier.height(6.dp))
         model.lines.take(rows).forEach { line ->
             Row(GlanceModifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(GlanceModifier.defaultWeight()) {
-                    Text(line.name, style = TextStyle(color = WidgetColors.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold), maxLines = 1)
-                    Text(line.whenText, style = TextStyle(color = if (line.daysAway <= 1) WidgetColors.ember else WidgetColors.muted, fontSize = 12.sp, fontWeight = if (line.daysAway <= 1) FontWeight.Bold else FontWeight.Normal))
+                    Words(line.name, 13, WidgetColors.ink, bold = true, maxWidthDp = room - 74)
+                    Words(line.whenText, 12, if (line.daysAway <= 1) WidgetColors.ember else WidgetColors.muted, bold = line.daysAway <= 1, maxWidthDp = room - 74)
                 }
-                Text(Money.display(line.amount, model.hidden), style = TextStyle(color = WidgetColors.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold))
+                Words(Money.display(line.amount, model.hidden), 13, WidgetColors.ink, bold = true)
             }
         }
         val more = model.total - minOf(rows, model.lines.size)
-        if (more > 0) Text("+$more more", style = TextStyle(color = WidgetColors.muted, fontSize = 12.sp))
+        if (more > 0) Words("+$more more", 12, WidgetColors.muted)
     }
 }

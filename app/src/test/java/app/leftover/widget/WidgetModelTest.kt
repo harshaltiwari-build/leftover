@@ -51,6 +51,15 @@ class WidgetModelTest {
         assertEquals(1L, QuickPresets.from(ledger(spend(20, 1, 1), spend(20, 2, 1))).single().accountId)
     }
 
+    @Test fun `each day of the cycle has its own bar`() {
+        val cycle = PayCycle.forPayday(28, today)
+        val days = WidgetModel.daily(listOf(spend(120, 0, 1), spend(30, 0, 2), spend(50, 2, 1), spend(999, 60, 1)), cycle)
+        val now = cycle.dayOfCycle(today) - 1
+        assertEquals(cycle.totalDays, days.size)
+        assertEquals(listOf(rupees(50), 0L, rupees(150)), days.subList(now - 2, now + 1))
+        assertEquals(rupees(200), days.sum())
+    }
+
     @Test fun `the widget shows safe today, and nothing when balances are hidden`() {
         val l = ledger(spend(120, 0, 1))
         val shown = WidgetModel.safeLine(l, hidden = false)

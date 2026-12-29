@@ -69,7 +69,7 @@ fun EntryTile(title: String?, iconKey: String, colorKey: String, modifier: Modif
 private val HOW_PAID = setOf("paytm", "phonepe", "googlepay", "cred", "hdfcbank", "icicibank", "axisbank", "sbi", "kotak", "indusind", "idfcfirst", "hsbc", "americanexpress")
 
 /** A name on up to three short lines: "Country / Delight", and long joined ones where the capitals are: "Jio / Hotstar". */
-private fun nameLines(name: String): List<String> =
+internal fun nameLines(name: String): List<String> =
     (if (' ' !in name && name.length >= 9) name.split(Regex("(?<=[a-z])(?=[A-Z])")) else name.split(' ')).take(3)
 
 /** [emoji] when this phone's font can draw it. Older phones lack the newest ones and would show an empty box. */

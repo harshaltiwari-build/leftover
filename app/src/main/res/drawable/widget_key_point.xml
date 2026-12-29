@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "." in Figtree SemiBold: home-screen widgets can't use the app's own font for text. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="28dp" android:height="28dp" android:viewportWidth="28" android:viewportHeight="28">
+    <path android:fillColor="#FF000000" android:pathData="M14.01 22.85Q13.3 22.85 12.8 22.35Q12.29 21.84 12.29 21.14Q12.29 20.44 12.8 19.93Q13.3 19.43 14.01 19.43Q14.71 19.43 15.21 19.93Q15.72 20.44 15.72 21.14Q15.72 21.84 15.21 22.35Q14.71 22.85 14.01 22.85Z" />
+</vector>

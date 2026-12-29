@@ -9,9 +9,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -28,6 +31,7 @@ import app.leftover.data.Accent
 import app.leftover.data.ThemeMode
 import app.leftover.ui.Routes
 import app.leftover.ui.add.QuickAddScreen
+import app.leftover.ui.add.VoiceScreen
 import app.leftover.widget.WidgetIntents
 import app.leftover.ui.theme.LeftoverTheme
 import kotlinx.coroutines.flow.SharingStarted
@@ -39,8 +43,10 @@ import kotlinx.coroutines.launch
  * the home screen. The whole app never opens. With app lock on the widget opens the app instead, so this never
  * shows anything a lock should cover.
  */
-class QuickEntryActivity : ComponentActivity() {
+open class QuickEntryActivity : ComponentActivity() {
     companion object { const val KIND = "kind" }
+
+    protected open val voice = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -61,15 +67,25 @@ class QuickEntryActivity : ComponentActivity() {
                     if (!data.settings.onboarded || data.settings.appLock) {
                         // Not set up yet, or locked since the widget was drawn: hand over to the app.
                         LaunchedEffect(Unit) {
-                            startActivity(WidgetIntents.openApp(this@QuickEntryActivity, Routes.add(kind)))
+                            startActivity(WidgetIntents.openApp(this@QuickEntryActivity, if (voice) "voice" else Routes.add(kind)))
                             finish()
                         }
                         return@Box
                     }
                     Box(
                         Modifier.fillMaxWidth().fillMaxHeight(0.94f).clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                            .clickable(remember { MutableInteractionSource() }, indication = null) {},
+                            .clickable(remember { MutableInteractionSource() }, indication = null) {}
+                            // The sheet starts below the status bar, so its page needn't leave room for it.
+                            .consumeWindowInsets(WindowInsets.statusBars),
                     ) {
+                        if (voice) {
+                            VoiceScreen(
+                                snapshot = data, listen = true, onClose = { finish() },
+                                onUndo = { ids -> lifecycleScope.launch { app.repository.deleteTransactions(ids) } },
+                                onSave = { txs, saved -> lifecycleScope.launch { saved(app.repository.addTransactions(txs)) } },
+                            )
+                            return@Box
+                        }
                         QuickAddScreen(
                             initialKind = kind,
                             snapshot = data,
@@ -92,4 +108,9 @@ class QuickEntryActivity : ComponentActivity() {
             }
         }
     }
+}
+
+/** The same sheet for speaking an entry. Its own activity because asking for the microphone needs one that stays in history. */
+class VoiceEntryActivity : QuickEntryActivity() {
+    override val voice = true
 }

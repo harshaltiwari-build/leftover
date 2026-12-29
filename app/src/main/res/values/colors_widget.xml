@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Home-screen widgets: the same ink, paper and lime as WidgetColors. -->
+    <color name="widget_ink">#20251B</color>
+    <color name="widget_muted">#5E6357</color>
+    <color name="widget_key">#FFFFFF</color>
+    <color name="widget_tile">#ECECE3</color>
+    <color name="widget_on_ink">#F8F8F2</color>
+    <color name="widget_ripple">#1F20251B</color>
+    <color name="widget_lime">#D6F478</color>
+    <color name="widget_lavender">#C9BEFA</color>
+    <color name="widget_dark">#20251B</color>
+</resources>

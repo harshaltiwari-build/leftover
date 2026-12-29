@@ -1,12 +1,14 @@
 package app.leftover.widget
 
 import android.content.Context
+import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
+import androidx.glance.ColorFilter
+import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
@@ -22,16 +24,15 @@ import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
+import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
+import androidx.glance.layout.size
 import androidx.glance.layout.width
-import androidx.glance.text.FontWeight
-import androidx.glance.text.Text
-import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import app.leftover.R
 import app.leftover.domain.Money
@@ -43,7 +44,7 @@ import app.leftover.ui.Routes
  * Amounts follow the in-app "Hide balances" setting.
  */
 class LeftoverWidget : GlanceAppWidget() {
-    override val sizeMode = SizeMode.Responsive(setOf(Small, Medium, Large))
+    override val sizeMode = SizeMode.Responsive(setOf(Small, Low, LowWide, Medium, MediumWide, Chart, Large, Full))
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val model = Widgets.model(context)
@@ -52,8 +53,13 @@ class LeftoverWidget : GlanceAppWidget() {
 
     companion object {
         val Small = DpSize(110.dp, 110.dp)
-        val Medium = DpSize(250.dp, 110.dp)
+        val Low = DpSize(250.dp, 110.dp)
+        val LowWide = DpSize(300.dp, 110.dp)
+        val Medium = DpSize(250.dp, 126.dp)
+        val MediumWide = DpSize(300.dp, 126.dp)
+        val Chart = DpSize(250.dp, 190.dp)
         val Large = DpSize(250.dp, 250.dp)
+        val Full = DpSize(250.dp, 340.dp)
     }
 }
 
@@ -62,7 +68,7 @@ class LeftoverWidgetReceiver : GlanceAppWidgetReceiver() {
 }
 
 @Composable
-private fun LeftContent(model: WidgetModel) {
+internal fun LeftContent(model: WidgetModel) {
     val context = LocalContext.current
     val size = LocalSize.current
     val openHome = actionStartActivity(Widgets.open(context, Routes.HOME))
@@ -70,7 +76,7 @@ private fun LeftContent(model: WidgetModel) {
 
     if (!model.ready) {
         Box(root.clickable(openHome), contentAlignment = Alignment.Center) {
-            Text("Open Leftover to set up", style = TextStyle(color = WidgetColors.ink, fontSize = 14.sp, fontWeight = FontWeight.Bold))
+            Words("Open Leftover to set up", 14, WidgetColors.ink, bold = true)
         }
         return
     }
@@ -78,18 +84,23 @@ private fun LeftContent(model: WidgetModel) {
     val addExpense = actionStartActivity(Widgets.add(context, "Expense", model.locked))
     val addIncome = actionStartActivity(Widgets.add(context, "Income", model.locked))
     val wide = size.width >= 220.dp
+    // Too low for two buttons, or a fourth line.
+    val low = size.height < 126.dp
     val tall = size.height >= 220.dp
+    val chart = wide && model.days.isNotEmpty() && (size.height >= 330.dp || (!tall && size.height >= 180.dp))
 
     Column(root) {
         if (wide) {
             Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(GlanceModifier.defaultWeight().clickable(openHome)) { Summary(model) }
+                Column(GlanceModifier.defaultWeight().clickable(openHome)) { Summary(model, short = low || (chart && !tall), beside = !tall && !chart) }
                 Spacer(GlanceModifier.width(10.dp))
-                if (!tall) {
+                if (!tall && !chart) {
                     Column(GlanceModifier.width(112.dp)) {
                         Pill("− Expense", R.drawable.widget_btn_primary, WidgetColors.onPrimary, addExpense)
-                        Spacer(GlanceModifier.height(8.dp))
-                        Pill("+ Income", R.drawable.widget_btn_quiet, WidgetColors.ink, addIncome)
+                        if (!low) {
+                            Spacer(GlanceModifier.height(8.dp))
+                            Pill("+ Income", R.drawable.widget_btn_quiet, WidgetColors.ink, addIncome)
+                        }
                     }
                 }
             }
@@ -98,28 +109,43 @@ private fun LeftContent(model: WidgetModel) {
             Pill("+ Add", R.drawable.widget_btn_primary, WidgetColors.onPrimary, addExpense)
         }
 
+        if (chart) {
+            Spacer(GlanceModifier.height(8.dp))
+            DayBars(model)
+        }
+        if (chart && !tall) {
+            Spacer(GlanceModifier.defaultWeight())
+            Row(GlanceModifier.fillMaxWidth()) {
+                Pill("+ Add", R.drawable.widget_btn_primary, WidgetColors.onPrimary, addExpense, GlanceModifier.defaultWeight())
+                Spacer(GlanceModifier.width(8.dp))
+                Pill("Say it", R.drawable.widget_btn_quiet, WidgetColors.ink, actionStartActivity(Widgets.say(context, model.locked)), GlanceModifier.defaultWeight())
+            }
+        }
         if (tall) {
             Spacer(GlanceModifier.height(10.dp))
-            model.budgets.forEach { line ->
-                Row(GlanceModifier.fillMaxWidth()) {
-                    Text(line.name, style = TextStyle(color = WidgetColors.ink, fontSize = 12.sp, fontWeight = FontWeight.Bold), modifier = GlanceModifier.defaultWeight())
-                    val over = line.spent > line.limit
-                    Text(
-                        if (model.hidden) Money.HIDDEN else if (over) "${Money.format(line.spent - line.limit)} over" else "${Money.format(line.limit - line.spent)} left",
-                        style = TextStyle(color = if (over) WidgetColors.ember else WidgetColors.ink, fontSize = 12.sp, fontWeight = FontWeight.Bold),
+            // Each in a column of its own: a widget's column shows ten things at most and drops the rest.
+            model.budgets.take(if (chart) 3 else 2).forEach { line ->
+                Column(GlanceModifier.fillMaxWidth()) {
+                    Row(GlanceModifier.fillMaxWidth()) {
+                        Box(GlanceModifier.defaultWeight()) { Words(line.name, 12, WidgetColors.ink, bold = true, maxWidthDp = 130) }
+                        val over = line.spent > line.limit
+                        Words(
+                            if (model.hidden) Money.HIDDEN else if (over) "${Money.format(line.spent - line.limit)} over" else "${Money.format(line.limit - line.spent)} left",
+                            12, if (over) WidgetColors.ember else WidgetColors.ink, bold = true,
+                        )
+                    }
+                    Spacer(GlanceModifier.height(3.dp))
+                    LinearProgressIndicator(
+                        progress = (line.spent.toFloat() / line.limit).coerceIn(0f, 1f), modifier = GlanceModifier.fillMaxWidth().height(6.dp),
+                        color = if (line.spent > line.limit) WidgetColors.ember else WidgetColors.ink, backgroundColor = WidgetColors.track,
                     )
+                    Spacer(GlanceModifier.height(8.dp))
                 }
-                Spacer(GlanceModifier.height(3.dp))
-                LinearProgressIndicator(
-                    progress = (line.spent.toFloat() / line.limit).coerceIn(0f, 1f), modifier = GlanceModifier.fillMaxWidth().height(6.dp),
-                    color = if (line.spent > line.limit) WidgetColors.ember else WidgetColors.ink, backgroundColor = WidgetColors.track,
-                )
-                Spacer(GlanceModifier.height(8.dp))
             }
             model.last?.let { last ->
                 Row(GlanceModifier.fillMaxWidth()) {
-                    Text("Last: ${last.title}", style = TextStyle(color = WidgetColors.muted, fontSize = 12.sp), modifier = GlanceModifier.defaultWeight())
-                    Text(Money.display(last.amount, model.hidden, signed = true), style = TextStyle(color = WidgetColors.ink, fontSize = 12.sp, fontWeight = FontWeight.Bold))
+                    Box(GlanceModifier.defaultWeight()) { Words("Last: ${last.title}", 12, WidgetColors.muted, maxWidthDp = 140) }
+                    Words(Money.display(last.amount, model.hidden, signed = true), 12, WidgetColors.ink, bold = true)
                 }
             }
             Spacer(GlanceModifier.defaultWeight())
@@ -133,24 +159,40 @@ private fun LeftContent(model: WidgetModel) {
 }
 
 @Composable
-private fun Summary(model: WidgetModel) {
-    Text("Left to spend", style = TextStyle(color = WidgetColors.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold))
-    Text(Money.display(model.left, model.hidden), style = TextStyle(color = WidgetColors.ink, fontSize = 30.sp, fontWeight = FontWeight.Bold))
-    Text(
-        model.safe.ifEmpty { if (model.hidden) "Hidden · tap to open" else "${model.daysToPayday} ${if (model.daysToPayday == 1) "day" else "days"} to payday" },
-        style = TextStyle(color = WidgetColors.muted, fontSize = 12.sp),
+private fun Summary(model: WidgetModel, short: Boolean = false, beside: Boolean = false) {
+    // The edges, and the buttons when they're beside it.
+    val room = LocalSize.current.width.value.toInt() - 28 - if (beside) 122 else 0
+    Words("Left to spend", 12, WidgetColors.muted, bold = true)
+    Words(Money.display(model.left, model.hidden), 30, WidgetColors.ink, bold = true, maxWidthDp = room)
+    Words(
+        model.safe.removeSuffix(if (room < 130) " today" else "").ifEmpty { if (model.hidden) "Hidden · tap to open" else "${model.daysToPayday} ${if (model.daysToPayday == 1) "day" else "days"} to payday" },
+        12, WidgetColors.muted, maxWidthDp = room,
     )
-    if (!model.hidden && model.todaySpent > 0) {
-        Text("Today ${Money.format(model.todaySpent)} spent", style = TextStyle(color = WidgetColors.ink, fontSize = 12.sp, fontWeight = FontWeight.Bold))
+    if (!short && !model.hidden && model.todaySpent > 0) {
+        Words("Today ${Money.format(model.todaySpent)} spent", 12, WidgetColors.ink, bold = true, maxWidthDp = room)
     }
 }
 
 @Composable
-internal fun Pill(label: String, background: Int, textColor: ColorProvider, action: Action, modifier: GlanceModifier = GlanceModifier.fillMaxWidth()) {
+internal fun Pill(label: String, background: Int, textColor: ColorProvider, action: Action, modifier: GlanceModifier = GlanceModifier.fillMaxWidth(), picture: Bitmap? = null, maxWidthDp: Int = 130) {
     Box(
         modifier.height(44.dp).background(ImageProvider(background)).clickable(action),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, style = TextStyle(color = textColor, fontSize = 13.sp, fontWeight = FontWeight.Bold))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (picture != null) {
+                Image(ImageProvider(picture), null, GlanceModifier.size(26.dp))
+                Spacer(GlanceModifier.width(8.dp))
+            }
+            Words(label, 13, textColor, bold = true, maxWidthDp = maxWidthDp)
+        }
     }
+}
+
+/** What you spent on each day of the cycle, today picked out, and dots for the days to come. */
+@Composable
+private fun DayBars(model: WidgetModel) = Box(GlanceModifier.fillMaxWidth().height(40.dp)) {
+    val drawn = GlanceModifier.fillMaxSize()
+    Image(ImageProvider(WidgetPictures.bars(model.days, model.today, only = false)), "Your spending day by day", drawn, ContentScale.FillBounds, ColorFilter.tint(WidgetColors.muted))
+    Image(ImageProvider(WidgetPictures.bars(model.days, model.today, only = true)), null, drawn, ContentScale.FillBounds, ColorFilter.tint(WidgetColors.positive))
 }

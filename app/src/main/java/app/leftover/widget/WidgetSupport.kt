@@ -37,10 +37,16 @@ internal object Widgets {
         else Intent(context, app.leftover.QuickEntryActivity::class.java).putExtra(app.leftover.QuickEntryActivity.KIND, kind)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
 
+    /** The same sheet, listening. */
+    fun say(context: Context, locked: Boolean): Intent =
+        if (locked) open(context, "voice")
+        else Intent(context, app.leftover.VoiceEntryActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+
     suspend fun refreshAll(context: Context) {
         LeftoverWidget().updateAll(context)
         QuickLogWidget().updateAll(context)
         BillsWidget().updateAll(context)
+        EntryPads.draw(context)
     }
 
     suspend fun model(context: Context): WidgetModel {
@@ -52,7 +58,7 @@ internal object Widgets {
 /** The last entry logged from a widget, so a short-lived "Undo" can be offered. */
 object LastLogged {
     private const val FILE = "widget_state"
-    private const val FRESH_MILLIS = 10 * 60 * 1000L
+    internal const val FRESH_MILLIS = 10 * 60 * 1000L
 
     data class Entry(val id: Long, val label: String, val amount: Long, val at: Long)
 
