@@ -104,6 +104,7 @@ fun PlanScaffold(title: String = "Plan", current: String, onSelectTab: (String) 
     androidx.activity.compose.BackHandler(enabled = current != Routes.PLAN) { onSelectTab(Routes.PLAN) }
     val name = when (current) { Routes.PLAN -> title; Routes.GOALS -> "Goals"; else -> "Recurring" }
     app.leftover.ui.components.InkPage(
+        onBack = if (current == Routes.PLAN) null else ({ onSelectTab(Routes.PLAN) }),
         pinned = { c -> Text(name, style = Type.title, color = c.ink, modifier = Modifier.travels(Travels.LABEL)) }, spacing = 20.dp, peek = current == Routes.PLAN, end = "That's your whole plan".takeIf { current == Routes.PLAN },
         head = { c ->
             // Plan is one page; Goals and Bills open from it as full lists with a way back.

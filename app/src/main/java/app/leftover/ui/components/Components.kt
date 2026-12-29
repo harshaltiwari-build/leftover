@@ -459,6 +459,8 @@ fun LabeledField(
     password: Boolean = false,
 ) {
     val c = Leftover.colors
+    // Rupees get their commas as you type.
+    val rupees = prefix == "₹"
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionLabel(label)
         Row(
@@ -470,11 +472,11 @@ fun LabeledField(
                 Spacer(Modifier.width(6.dp))
             }
             Box(Modifier.weight(1f)) {
-                if (value.isEmpty()) Text(hint, style = Type.bodyStrong, color = c.subtle)
+                if (value.isEmpty()) Text(if (rupees && hint.length > 3 && hint.all(Char::isDigit)) app.leftover.domain.AccountForm.grouped(hint) else hint, style = Type.bodyStrong, color = c.subtle)
                 BasicTextField(
                     value, onChange, textStyle = Type.bodyStrong.copy(color = c.ink), cursorBrush = SolidColor(c.ink), singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else keyboard, capitalization = if (capitalize) KeyboardCapitalization.Words else KeyboardCapitalization.None),
-                    visualTransformation = if (password) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
+                    visualTransformation = if (password) androidx.compose.ui.text.input.PasswordVisualTransformation() else if (rupees && value.all(Char::isDigit)) GroupedAmount else androidx.compose.ui.text.input.VisualTransformation.None,
                     // Screen readers announce the field by its label, not just "edit box".
                     modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
                 )

@@ -90,6 +90,8 @@ data class Toast(
     val revertTags: Set<Long>? = null,
     /** Several entries added together; Undo removes them all. */
     val undoTransactionIds: List<Long> = emptyList(),
+    /** A bill or an EMI as it was before it was marked paid. */
+    val unpaidBill: BillEntity? = null, val unpaidEmi: EmiEntity? = null,
 )
 
 /** The single view model for the app: it exposes one [Snapshot] and funnels every write through the repository. */
@@ -141,6 +143,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (id != null) run { repository.deleteTransaction(id) }
         current?.undoTransactionIds?.takeIf { it.isNotEmpty() }?.let { ids -> run { repository.deleteTransactions(ids) } }
         current?.revert?.let { before -> run { repository.revertTransaction(before); current.revertTags?.let { repository.setTransactionTags(before.id, it) } } }
+        current?.unpaidBill?.let { run { repository.saveBill(it) } }
+        current?.unpaidEmi?.let { run { repository.updateEmi(it) } }
         val back = current?.restore
         if (back != null) run {
             repository.restoreTransaction(back, current.restoreTags, current.restoreHistory)
@@ -151,7 +155,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun deleteWithUndo(tx: TransactionEntity, tags: Set<Long>) = run {
         val history = repository.historyOf(tx.id)
         repository.deleteTransaction(tx.id)
-        showToast(Toast("Deleted", (tx.merchant.ifBlank { tx.note }.ifBlank { "Entry" }) + " · balances updated", restore = tx, restoreTags = tags, restoreHistory = history))
+        showToast(Toast("Deleted", (tx.merchant.ifBlank { tx.note }.ifBlank { snapshot.value?.categories?.firstOrNull { it.id == tx.categoryId }?.name ?: "Entry" }) + " · balances updated", restore = tx, restoreTags = tags, restoreHistory = history))
     }
 
     private var draft: EntryDraft? = null
@@ -338,7 +342,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun saveBill(bill: BillEntity) = run { repository.saveBill(bill) }
-    fun markBillPaid(bill: BillEntity, due: LocalDate, fromAccountId: Long) = run { repository.markBillPaid(bill, due, fromAccountId) }
+    fun markBillPaid(bill: BillEntity, due: LocalDate, fromAccountId: Long) = run {
+        val entry = repository.markBillPaid(bill, due, fromAccountId)
+        showToast(Toast("Paid ${Money.format(bill.amount)}", "${bill.name} · added to your entries", undoTransactionId = entry, unpaidBill = bill))
+    }
     fun addPerson(name: String, upiId: String?) = run {
         val taken = snapshot.value?.shared?.people?.size ?: 0
         repository.addPerson(name, upiId, PersonColors[taken % PersonColors.size])
@@ -596,7 +603,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun deleteEmi(emi: EmiEntity) = run { repository.updateEmi(emi.copy(archived = true)) }
     fun markEmiPaid(emi: EmiEntity, due: LocalDate, fallbackAccount: Long?) = run {
         val account = emi.accountId ?: fallbackAccount ?: return@run
-        repository.markEmiPaid(emi, due, account)
+        val entry = repository.markEmiPaid(emi, due, account)
+        showToast(Toast("Paid ${Money.format(emi.monthlyAmount)}", "${emi.name} · added to your entries", undoTransactionId = entry, unpaidEmi = emi))
     }
 
 

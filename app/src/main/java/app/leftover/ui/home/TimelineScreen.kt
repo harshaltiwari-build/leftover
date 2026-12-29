@@ -48,6 +48,7 @@ fun TimelineScreen(snapshot: Snapshot, onBack: () -> Unit) {
     val timeline = remember(snapshot.ledger, snapshot.settings.usualIncome) { MoneyTimeline.build(snapshot.ledger, snapshot.settings.usualIncome) }
     val today = snapshot.today
     app.leftover.ui.components.InkPage(
+        onBack = onBack,
         pinned = { c -> Text("Until payday", style = Type.title, color = c.ink, maxLines = 1, modifier = Modifier.travels(Travels.LABEL)) }, bottom = 40.dp, spacing = 20.dp,
         head = { c ->
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {

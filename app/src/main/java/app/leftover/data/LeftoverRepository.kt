@@ -862,8 +862,8 @@ class LeftoverRepository(private val db: LeftoverDatabase, private val settingsR
     suspend fun addEmi(emi: EmiEntity): Long = db.emis().insert(emi)
     suspend fun updateEmi(emi: EmiEntity) = db.emis().update(emi)
 
-    /** Records one instalment as an expense and moves the EMI on a month. The last one finishes the plan. */
-    suspend fun markEmiPaid(emi: EmiEntity, dueDate: LocalDate, fromAccountId: Long) = db.withTransaction {
+    /** Records one instalment as an expense and moves the EMI on a month. The last one finishes the plan. Returns the id of that expense. */
+    suspend fun markEmiPaid(emi: EmiEntity, dueDate: LocalDate, fromAccountId: Long): Long = db.withTransaction {
         val paid = emi.paidMonths + 1
         db.emis().update(emi.copy(paidMonths = paid, paidThroughEpochDay = dueDate.toEpochDay(), archived = paid >= emi.totalMonths))
         addTransaction(TransactionEntity(type = TxType.EXPENSE, amount = emi.monthlyAmount, accountId = fromAccountId, merchant = emi.name, note = "EMI ${paid} of ${emi.totalMonths}", occurredAt = System.currentTimeMillis()))

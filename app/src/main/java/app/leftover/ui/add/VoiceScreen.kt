@@ -261,9 +261,12 @@ fun VoiceScreen(snapshot: Snapshot, onClose: () -> Unit, onUndo: (List<Long>) ->
     } else drafts?.let { found ->
         SpokenReview(
             snapshot, heard!!, found, { drafts = ArrayList(it); note = null }, onSave = { txs, said ->
-                val words = heard.orEmpty()
-                onSave(txs) { ids -> saved = ArrayList(listOf(SavedSay(ids, said.title, said.subtitle)) + saved) }
-                lastHeard = words; startOver()
+                // A second tap before the page has cleared would add them again.
+                if (drafts != null) {
+                    val words = heard.orEmpty()
+                    onSave(txs) { ids -> saved = ArrayList(listOf(SavedSay(ids, said.title, said.subtitle)) + saved) }
+                    lastHeard = words; startOver()
+                }
             }, onDiscard = { speech.destroy(); startOver() }, above = { if (saved.isNotEmpty()) SavedList(saved, undo) }, modifier = Modifier.weight(1f),
             listening = speech.listening, hearing = speech.partial, note = note ?: speech.message?.let { if (it == SpeechController.NOT_HEARD) "Didn't catch that. Try ${if (found.size > 1) "“entry two, 150”" else "“make it 150”"} or “cash”." else it }, onSpeak = { note = null; startListening() }, onStop = speech::stop,
         )

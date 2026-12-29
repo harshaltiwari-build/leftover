@@ -118,6 +118,7 @@ fun PersonScreen(
     }.sortedByDescending { it.whenMillis }
 
     app.leftover.ui.components.InkPage(
+        onBack = onBack,
         pinned = { PinnedNumber(person.name, abs(balance), hidden, showPaise = true) }, bottom = 40.dp, spacing = 20.dp,
         head = { c ->
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {

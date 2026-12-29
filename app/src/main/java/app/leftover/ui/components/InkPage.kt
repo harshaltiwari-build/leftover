@@ -1,5 +1,14 @@
 package app.leftover.ui.components
 
+import app.leftover.ui.theme.LeftoverIcons
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.clickable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.collectLatest
 import app.leftover.ui.theme.rememberReduceMotion
@@ -88,11 +97,12 @@ object InkTops {
  * below it. Scrolling carries the sheet up over the [head], while the parts marked with [travels] shrink into [pinned], the small
  * copy that stays at the top. When [refresh] changes, the sheet's content dims and comes back. A page with an [end] folds its head
  * however little is on it, and the room that leaves underneath holds a character and those words; any other page stops where it ends.
+ * A page opened from another one keeps its way back ([onBack]) in the small copy.
  */
 @Composable
 fun InkPage(
     pinned: @Composable ColumnScope.(LeftoverColors) -> Unit, head: @Composable ColumnScope.(LeftoverColors) -> Unit, scroll: ScrollState = rememberScrollState(),
-    sheet: Modifier = Modifier, spacing: Dp = 24.dp, bottom: Dp = 140.dp, footer: (@Composable () -> Unit)? = null, peek: Boolean = false, end: String? = null, refresh: Any? = Unit, content: @Composable ColumnScope.() -> Unit,
+    sheet: Modifier = Modifier, spacing: Dp = 24.dp, bottom: Dp = 140.dp, footer: (@Composable () -> Unit)? = null, peek: Boolean = false, end: String? = null, refresh: Any? = Unit, onBack: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit,
 ) {
     InkTops.Here()
     val pull = rememberPeek()
@@ -133,7 +143,7 @@ fun InkPage(
                 layout(whole.width, high) { whole.place(0, 0); note?.place(0, whole.height - bar + (spare - note.height) / 2) }
             }
         }
-        InkPin(done, big, small, { pinHeight = it }, pinned)
+        InkPin(done, big, small, { pinHeight = it }, pinned, onBack)
     }
     if (footer != null) Box(Modifier.navigationBarsPadding()) { footer() }
     }
@@ -240,10 +250,12 @@ private fun InkHead(done: () -> Float, distance: () -> Float, big: InkPlaces, sm
 
 /** The small copy at the top. It's for the eye only, so a screen reader doesn't hear the number twice. */
 @Composable
-private fun InkPin(done: () -> Float, big: InkPlaces, small: InkPlaces, onHeight: (Int) -> Unit, pinned: @Composable ColumnScope.(LeftoverColors) -> Unit) = OnTop {
+private fun InkPin(done: () -> Float, big: InkPlaces, small: InkPlaces, onHeight: (Int) -> Unit, pinned: @Composable ColumnScope.(LeftoverColors) -> Unit, onBack: (() -> Unit)? = null) = OnTop {
     val c = Leftover.colors
+    // Until the copy shows, the arrow in the page's own head is the one to touch.
+    val folded by remember { derivedStateOf { done() >= 1f } }
     val clock = WindowInsets.statusBars.getTop(LocalDensity.current).toFloat()
-    Column(
+    Row(
         Modifier.fillMaxWidth().onSizeChanged { onHeight(it.height) }
             .drawBehind {
                 // Nothing on the page slides under the phone's clock.
@@ -260,6 +272,13 @@ private fun InkPin(done: () -> Float, big: InkPlaces, small: InkPlaces, onHeight
                 val travelling = small.at.keys.any { it in big.at }
                 alpha = if (travelling) (if (done() >= 1f) 1f else 0f) else ((done() - HEAD_GONE) / (1f - HEAD_GONE)).coerceIn(0f, 1f)
             }
-            .travelRoot(small).statusBarsPadding().padding(horizontal = 20.dp).padding(top = 6.dp, bottom = 10.dp).clearAndSetSemantics {},
-    ) { CompositionLocalProvider(LocalInkPlaces provides small) { pinned(c) } }
+            .travelRoot(small).statusBarsPadding().padding(horizontal = 20.dp).padding(top = 6.dp, bottom = 10.dp).clearAndSetSemantics {}.height(IntrinsicSize.Min),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (onBack != null) Box(
+            Modifier.fillMaxHeight().width(36.dp).then(if (folded) Modifier.clickable(remember { MutableInteractionSource() }, null, onClick = onBack) else Modifier),
+            contentAlignment = Alignment.CenterStart,
+        ) { Icon(LeftoverIcons.Back, null, tint = c.ink, modifier = Modifier.size(22.dp)) }
+        Column(Modifier.weight(1f)) { CompositionLocalProvider(LocalInkPlaces provides small) { pinned(c) } }
+    }
 }

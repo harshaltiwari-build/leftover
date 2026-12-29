@@ -21,8 +21,9 @@ class SpokenEntriesJourneyTest : JourneyBase() {
     @Test fun twoEntriesFromOneSentence() {
         launchHome()
         withViewModel { it.requestRoute(Routes.VOICE) }
-        waitForText("Dinner 840, auto 120")
-        compose.onNodeWithText("Dinner 840, auto 120").performScrollTo().performClick()
+        waitForText("Or type an entry")
+        compose.onNodeWithContentDescription("Type an entry").performTextInput("Dinner 840, auto 120")
+        compose.onNodeWithContentDescription("Understand it").performClick()
         waitForText("Save 2 entries")
         // Unticking one leaves it out; ticking brings it back.
         compose.onNodeWithContentDescription("Keep Auto", ignoreCase = true).performClick()

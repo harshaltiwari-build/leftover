@@ -310,6 +310,7 @@ fun GoalDetailScreen(
     }
 
     app.leftover.ui.components.InkPage(
+        onBack = onBack,
         pinned = { c ->
             Text(goal.name, style = Type.small, color = c.muted, maxLines = 1)
             Text("${Money.display(progress.saved, hidden)} of ${Money.display(progress.target, hidden)}", style = Type.title, color = c.heroNumber, maxLines = 1)

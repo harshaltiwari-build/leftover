@@ -49,3 +49,25 @@ class EditBillJourneyTest : JourneyBase() {
         until { bills().isEmpty() }
     }
 }
+
+/** Marking a bill paid adds it to your entries; Undo takes that back, and the bill is due again. */
+@RunWith(AndroidJUnit4::class)
+class PayABillJourneyTest : JourneyBase() {
+    private fun now() = runBlocking { app.repository.snapshot.first() }
+
+    @Test fun payingCanBeUndone() {
+        val today = java.time.LocalDate.now()
+        runBlocking { app.repository.saveBill(BillEntity(name = "Netflix", amount = rupees(499), dueDay = today.dayOfMonth, icon = "play", categoryId = now().categories.first { it.name == "Eating out" }.id)) }
+        val bill = now().bills.single()
+        launchHome()
+        withViewModel { it.requestRoute(Routes.BILLS) }
+        waitForText("Mark as paid")
+        compose.onNodeWithText("Mark as paid").performScrollTo().performClick()
+        until { now().transactions.size == 1 }
+        assertEquals(rupees(499) to bill.categoryId, now().transactions.single().let { it.amount to it.categoryId })
+        assertEquals(today.toEpochDay(), now().bills.single().paidThroughEpochDay)
+        waitForText("Paid ₹499")
+        compose.onNodeWithText("Undo").performClick()
+        until { now().transactions.isEmpty() && now().bills.single() == bill }
+    }
+}

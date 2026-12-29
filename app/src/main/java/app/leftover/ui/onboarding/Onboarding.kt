@@ -280,6 +280,7 @@ private fun AmountField(value: String, onChange: (String) -> Unit, modifier: Mod
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             cursorBrush = SolidColor(c.ink),
             singleLine = true,
+            visualTransformation = app.leftover.ui.components.GroupedAmount,
             modifier = Modifier.fillMaxWidth(),
         )
     }

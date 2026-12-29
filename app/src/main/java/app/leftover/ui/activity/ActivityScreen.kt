@@ -357,7 +357,7 @@ private fun FiltersSheet(
         }
     }) {
         SheetTitle("Filters", onClose)
-        app.leftover.ui.components.Segmented(ActivityGroup.main.map { it.label }, kind.label, { label -> kind = ActivityGroup.main.first { it.label == label } }, Modifier.padding(top = 14.dp), round = true)
+        app.leftover.ui.components.Segmented(ActivityGroup.main.map { it.label }, kind.label, { label -> kind = ActivityGroup.main.first { it.label == label } }, Modifier.padding(top = 14.dp), round = true, style = Type.captionBold)
         Column(Modifier.padding(top = 22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val days = draft.days(snapshot.cycle, snapshot.today) ?: within?.let { it.start..it.end }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

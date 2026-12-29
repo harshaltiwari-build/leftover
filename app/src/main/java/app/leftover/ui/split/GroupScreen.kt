@@ -126,6 +126,7 @@ fun GroupScreen(
     var pickingDates by rememberSaveable { mutableStateOf(false) }
 
     app.leftover.ui.components.InkPage(
+        onBack = onBack,
         pinned = { PinnedNumber(group.name, abs(yours), hidden, showPaise = true) }, bottom = 24.dp, spacing = 20.dp, footer = { LButton("Add an expense", onSplitBill, modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 16.dp), icon = LeftoverIcons.Plus) },
         head = { c ->
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {

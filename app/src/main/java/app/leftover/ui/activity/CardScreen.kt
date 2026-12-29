@@ -80,6 +80,7 @@ fun CardScreen(snapshot: Snapshot, id: Long, onBack: () -> Unit, onSave: (Accoun
     val valid = statement.isBlank() == (statementDay == null) && due.isBlank() == (dueDay == null) && (statementDay == null || dueDay != null)
 
     app.leftover.ui.components.InkPage(
+        onBack = onBack,
         pinned = { PinnedNumber(card.name, owed, hidden) }, bottom = 40.dp, spacing = 16.dp,
         head = { c ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

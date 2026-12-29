@@ -87,6 +87,36 @@ class RepositoryIntegrationTest {
         assertEquals(rupees(9_500), back.ledger.leftToSpend.left)
     }
 
+    @Test fun `an entry keeps its history through undo, delete and a backup`() = runBlocking {
+        val id = repo.addTransaction(TransactionEntity(type = TxType.EXPENSE, amount = rupees(30), accountId = account(), categoryId = food(), merchant = "Chai", occurredAt = now()))
+        suspend fun entry() = repo.snapshot.first().transactions.single { it.id == id }
+        suspend fun said() = repo.historyOf(id).map { Triple(it.what, it.was, it.now) }
+        val first = entry()
+        repo.updateTransaction(first.copy(amount = rupees(300)))
+        val changed = listOf(Triple("Amount", "₹30", "₹300"))
+        assertEquals(changed, said())
+
+        // Undoing something its history doesn't show leaves the history alone; undoing what it does takes that back out.
+        repo.updateTransaction(entry().copy(excludeFromBudgets = true))
+        repo.revertTransaction(first.copy(amount = rupees(300)))
+        assertEquals(changed, said())
+        repo.updateTransaction(entry().copy(note = "two cups"))
+        repo.revertTransaction(first.copy(amount = rupees(300)))
+        assertEquals(changed, said())
+
+        val whole = entry(); val history = repo.historyOf(id)
+        repo.deleteTransaction(id)
+        assertTrue(repo.historyOf(id).isEmpty())
+        repo.restoreTransaction(whole, emptySet(), history)
+        assertEquals(changed, said())
+
+        val file = repo.exportBackup()
+        repo.deleteEverything()
+        repo.restoreBackup(app.leftover.data.BackupCodec.decode(file))
+        assertEquals(changed, said())
+        assertEquals(whole, entry())
+    }
+
     @Test fun `feeling and receipt are stored with the entry`() = runBlocking {
         val id = repo.addTransaction(TransactionEntity(type = TxType.EXPENSE, amount = rupees(612), accountId = account(), categoryId = food(), occurredAt = now()))
         val tx = repo.snapshot.first().transactions.single { it.id == id }

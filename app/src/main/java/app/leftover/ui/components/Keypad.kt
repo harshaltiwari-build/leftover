@@ -116,7 +116,7 @@ fun AmountDisplay(digits: String, modifier: Modifier = Modifier, sign: String = 
             }
             if (!empty) caret()
         }
-        if (sum.isNotEmpty()) Text(if (digits.isEmpty()) "=" else "= ₹${KeypadInput.display(digits)}", style = Type.title, color = c.muted, maxLines = 1)
+        if (sum.isNotEmpty()) Text(if (digits.isEmpty()) "" else "= ₹${KeypadInput.display(digits)}", style = Type.title, color = c.muted, maxLines = 1)
     }
 }
 

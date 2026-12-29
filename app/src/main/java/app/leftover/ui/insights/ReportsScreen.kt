@@ -90,6 +90,7 @@ fun ReportsScreen(snapshot: Snapshot, onBack: () -> Unit, onOpenRecap: () -> Uni
     }
 
     app.leftover.ui.components.InkPage(
+        onBack = onBack,
         peek = true, refresh = span,
         pinned = { c -> Text("Spent, ${span.label()}", style = Type.small, color = c.muted, modifier = Modifier.travels(Travels.LABEL)); Text(Money.display(report.spent, hidden), style = Type.h2, color = c.heroNumber, modifier = Modifier.travels(Travels.NUMBER)) },
         head = { c ->

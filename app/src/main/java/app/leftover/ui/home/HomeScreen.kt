@@ -246,7 +246,7 @@ private fun Header(snapshot: Snapshot, onToggleHide: () -> Unit, onOpenProfile: 
         IconTile(if (hidden) LeftoverIcons.EyeOff else LeftoverIcons.Eye, onToggleHide, if (hidden) "Show balances" else "Hide balances")
         val dueSoon = snapshot.bills.count { snapshot.ledger.billNextDue(it) <= snapshot.today.plusDays(2) }
         Box {
-            IconTile(LeftoverIcons.Bell, onOpenReminders, if (dueSoon > 0) "Reminders, $dueSoon bills due soon" else "Reminders")
+            IconTile(LeftoverIcons.Bell, onOpenReminders, if (dueSoon > 0) "Reminders, ${app.leftover.ui.UiFormat.count(dueSoon, "bill")} due soon" else "Reminders")
             if (dueSoon > 0) Box(Modifier.align(Alignment.TopEnd).padding(top = 9.dp, end = 10.dp).size(9.dp).clip(Radius.pill).background(c.ember))
         }
     }

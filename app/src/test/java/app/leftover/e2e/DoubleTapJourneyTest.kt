@@ -45,3 +45,23 @@ class DoubleTapJourneyTest : JourneyBase() {
         assertEquals(listOf("Riya"), snapshot().shared.people.map { it.name })
     }
 }
+
+/** The same, when the second tap lands before the phone has drawn anything new. */
+@RunWith(AndroidJUnit4::class)
+class FasterDoubleTapJourneyTest : JourneyBase() {
+    @Test fun aTapBeforeThePageIsRedrawnCountsOnce() {
+        launchHome()
+        navigate { compose.onNodeWithContentDescription("Add an expense").performClick() }
+        waitForText("Add a note, like lunch with Riya")
+        compose.onNodeWithContentDescription("7").performClick()
+        compose.onNodeWithText("Eating out").performClick()
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithText("Save ₹7 · Eating out").performTouchInput { repeat(3) { down(center); up() } }
+        compose.mainClock.autoAdvance = true
+        compose.mainClock.advanceTimeBy(2_000)
+        until { runBlocking { app.repository.snapshot.first() }.transactions.isNotEmpty() }
+        compose.onNodeWithContentDescription("Your profile").assertExists()
+        assertEquals(1, runBlocking { app.repository.snapshot.first() }.transactions.count { it.type == TxType.EXPENSE })
+    }
+}

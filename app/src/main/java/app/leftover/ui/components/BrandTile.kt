@@ -95,8 +95,10 @@ fun WordIcon(text: String, size: Dp, otherwise: @Composable () -> Unit = {}) {
 fun rememberLogos(names: List<String>): List<Brand> {
     val context = LocalContext.current.applicationContext
     val brands = remember(names) { names.mapNotNull { Brands.find(it) }.distinctBy { it.key } }
-    val shown by produceState(brands.filter { it.bundled || AppIcons.ready.containsKey(it.app.orEmpty()) }, brands) {
-        value = withContext(Dispatchers.IO) { brands.filter { it.bundled || (it.app != null && AppIcons.load(context, it.app) != null) } }
+    val shown by androidx.compose.runtime.key(brands) {
+        produceState(brands.filter { it.bundled || AppIcons.ready.containsKey(it.app.orEmpty()) }) {
+            value = withContext(Dispatchers.IO) { brands.filter { it.bundled || (it.app != null && AppIcons.load(context, it.app) != null) } }
+        }
     }
     return shown
 }
@@ -121,6 +123,12 @@ fun LogoRow(brands: List<Brand>, size: Dp, limit: Int, modifier: Modifier = Modi
  */
 @Composable
 fun BrandTile(brand: Brand, modifier: Modifier = Modifier, size: Dp = 40.dp) {
+    // Each brand gets a tile of its own: when a list moves up, the icon already loaded here belongs to the one that left.
+    androidx.compose.runtime.key(brand.key) { LogoTile(brand, modifier, size) }
+}
+
+@Composable
+private fun LogoTile(brand: Brand, modifier: Modifier, size: Dp) {
     val context = LocalContext.current.applicationContext
     val installed by produceState(brand.app?.let(AppIcons.ready::get), brand) {
         if (value == null && brand.app != null) value = withContext(Dispatchers.IO) { AppIcons.load(context, brand.app) }

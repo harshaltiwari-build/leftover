@@ -157,7 +157,7 @@ fun TransactionDetailScreen(
                     Text(UiFormat.title(tx, ledger), style = Type.h1, color = c.ink, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     BackButton(onBack, "Close", close = true)
                 }
-                snapshot.categories.firstOrNull { it.id == tx.categoryId }?.let { Text(it.name, style = Type.body, color = c.muted) }
+                snapshot.categories.firstOrNull { it.id == tx.categoryId }?.name?.takeIf { it != UiFormat.title(tx, ledger) }?.let { Text(it, style = Type.body, color = c.muted) }
                 Amount(UiFormat.signed(tx), hidden, Type.display48, color = c.ink, signed = tx.type != TxType.TRANSFER)
                 if (tx.source == app.leftover.data.db.TxSource.SCAN) {
                     Text("From a screenshot", style = Type.smallBold, color = c.lavenderInk, modifier = Modifier.clip(Radius.pill).background(c.lavender).padding(horizontal = 10.dp, vertical = 5.dp))
