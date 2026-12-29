@@ -339,7 +339,7 @@ internal object EntryPads {
         val hint = if (income && !face.shape.mini) R.string.widget_income_hint else face.shape.hint
         val then = if (face.shape.mini) R.string.widget_mini_next else if (income) R.string.widget_income_where else R.string.widget_where
         val words = if (status == R.string.widget_not_saved) status else if (typed.isEmpty()) status ?: hint else then
-        views.setWords(context, R.id.status, context.getString(words), 12, 500, if (face.shape.mini) (face.wide - 130).coerceAtLeast(60) else face.wide - 34)
+        views.setWords(context, R.id.status, context.getString(words), 12, 500, if (face.shape.mini) (face.wide - 130).coerceAtLeast(60) else face.wide - 56)
         if (face.shape.mini) {
             views.setViewVisibility(R.id.next, if (typed.isEmpty()) View.GONE else View.VISIBLE)
             views.setViewVisibility(R.id.steps, View.VISIBLE)
