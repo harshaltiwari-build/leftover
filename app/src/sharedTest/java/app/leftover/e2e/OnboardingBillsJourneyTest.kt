@@ -72,7 +72,7 @@ class OnboardingBillsJourneyTest : JourneyBase() {
         waitForText("Go to home")
         navigate { compose.onNodeWithText("Go to home").performClick() }
         // Home explains itself the first time.
-        waitForText("What's left to spend")
+        waitForText("What's left until payday")
         navigate { compose.onNodeWithText("Skip").performClick() }
         compose.waitUntilAtLeastOneExists(hasContentDescription("Your profile"), 20_000)
 

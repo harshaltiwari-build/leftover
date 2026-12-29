@@ -79,7 +79,7 @@ import kotlinx.coroutines.launch
 private class TourPage(val buddy: Buddy, val title: String, val text: String, val show: @Composable ColumnScope.(progress: () -> Float) -> Unit)
 
 private val tour = listOf(
-    TourPage(Buddy.DABBA, "Know what's really left", "Your balance isn't what you can spend. Leftover sets aside bills and savings first, and shows what's left until payday.") { LeftDemo(it) },
+    TourPage(Buddy.DABBA, "See where it goes", "Everything you've spent, day by day. Below it is what's left until payday, once bills and savings are set aside.") { SpentDemo(it) },
     TourPage(Buddy.CUTTING, "Add it in seconds", "Type it, say it, or share a payment screenshot. Leftover picks the category and the logo.") { AddDemo(it) },
     TourPage(Buddy.GHADI, "Nothing sneaks up on you", "Rent, recharges and EMIs show up before they're due, and goals grow a little every payday.") { ComingDemo(it) },
     TourPage(Buddy.NOTE, "Split without the chasing", "Leftover remembers who owes whom. Friends don't need the app: they scan a UPI QR and it's settled.") { SplitDemo(it) },
@@ -179,20 +179,20 @@ private fun DemoRow(title: String, sub: String?, value: String, modifier: Modifi
 }
 
 @Composable
-private fun LeftDemo(progress: () -> Float) {
+private fun SpentDemo(progress: () -> Float) {
     val c = Leftover.colors
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf(Triple("In your accounts", "₹45,000", LeftoverIcons.Bank), Triple("Rent and bills", "− ₹12,600", LeftoverIcons.Home), Triple("For your goals", "− ₹3,000", LeftoverIcons.Target)).forEachIndexed { i, (name, value, icon) ->
-            Row(Modifier.comes(progress, i).fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Icon(icon, null, tint = c.muted, modifier = Modifier.size(20.dp))
-                Text(name, style = Type.body, color = c.muted, modifier = Modifier.weight(1f))
-                Text(value, style = Type.bodyExtra, color = c.ink)
-            }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.comes(progress, 0)) {
+            Text("Spent this cycle", style = Type.body, color = c.muted)
+            Text("₹8,740", style = Type.display48, color = c.heroNumber)
         }
-        Box(Modifier.comes(progress, 3).fillMaxWidth().height(1.dp).background(c.ink.copy(alpha = 0.18f)))
-        Column(Modifier.comes(progress, 4)) {
-            Text("Left to spend", style = Type.body, color = c.muted)
-            Text("₹29,400", style = Type.display48, color = c.heroNumber)
+        Row(Modifier.comes(progress, 1).fillMaxWidth().height(64.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
+            val days = listOf(0.2f, 0.45f, 0.1f, 0.35f, 0.25f, 0.6f, 0.15f, 1f, 0.5f, 0.4f, 0.3f, 0.55f, 0.35f, 0.45f)
+            days.forEachIndexed { i, share -> Box(Modifier.weight(1f).height((64 * share).dp).clip(Radius.pill).background(if (i == days.lastIndex) c.lime else c.ink.copy(alpha = 0.45f))) }
+        }
+        Row(Modifier.comes(progress, 3).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Left until payday", style = Type.body, color = c.muted, modifier = Modifier.weight(1f))
+            Text("₹12,471", style = Type.title, color = c.ink)
         }
     }
 }

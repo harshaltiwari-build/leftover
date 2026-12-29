@@ -234,7 +234,7 @@ private fun Lockup(t: Float, showWelcome: Boolean, maxWidth: Dp, maxHeight: Dp) 
     if (!showWelcome || t < T.GLIDE_START) {
         val tagAlpha = seg(t, T.TAGLINE_IN, T.TAGLINE_IN + 0.5f) * (1f - seg(t, T.TAGLINE_OUT, T.TAGLINE_OUT + 0.25f))
         Text(
-            "Know what you can spend.",
+            "Know where your money goes.",
             style = Type.title,
             color = c.muted,
             textAlign = TextAlign.Center,
@@ -297,7 +297,7 @@ fun WelcomeContent(progress: (Int) -> Float, enabled: Boolean, restoreError: Str
             },
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text("Know what you can spend.", style = Type.display36, color = c.ink)
+            Text("Know where your money goes.", style = Type.display36, color = c.ink)
             Text("Track it in seconds. Save for the things that matter. No bank login needed to start.", style = Type.body, color = c.muted)
         }
 
@@ -335,14 +335,13 @@ private fun WelcomeHeroCard(modifier: Modifier = Modifier) {
             .padding(22.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text("Left to spend · 3 days to payday", style = Type.caption, color = Color(0xFFB9BDB0))
-        Text("₹4,280", style = Type.display48, color = Color(0xFFD6F478))
-        Row(Modifier.fillMaxWidth().height(10.dp).clip(Radius.pill), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            listOf(0.46f to 0xFF6B7064, 0.14f to 0xFFE4DDFB, 0.14f to 0xFFB9BDB0, 0.26f to 0xFFD6F478).forEach { (weight, color) ->
-                Box(Modifier.weight(weight).height(10.dp).background(Color(color)))
-            }
+        Text("Spent this cycle", style = Type.caption, color = Color(0xFFB9BDB0))
+        Text("₹8,740", style = Type.display48, color = Color(0xFFD6F478))
+        Row(Modifier.fillMaxWidth().height(36.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.Bottom) {
+            val days = listOf(0.2f, 0.45f, 0.15f, 0.35f, 0.25f, 0.6f, 0.2f, 1f, 0.5f, 0.4f, 0.3f, 0.55f)
+            days.forEachIndexed { i, share -> Box(Modifier.weight(1f).height((36 * share).dp).clip(Radius.pill).background(if (i == days.lastIndex) Color(0xFFD6F478) else Color(0xFF6B7064))) }
         }
-        Text("About ₹1,426 a day", style = Type.caption, color = Color(0xFFB9BDB0))
+        Text("₹4,280 left", style = Type.caption, color = Color(0xFFB9BDB0))
     }
 }
 

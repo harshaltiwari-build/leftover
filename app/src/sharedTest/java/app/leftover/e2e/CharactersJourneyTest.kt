@@ -52,7 +52,7 @@ class CharactersJourneyTest : JourneyBase() {
         pressBack()
         waitForText("How Leftover works")
         navigate { compose.onNodeWithText("How Leftover works").performScrollTo().performClick() }
-        waitForText("Know what's really left")
+        waitForText("See where it goes")
         navigate { compose.onNodeWithText("Skip").performClick() }
         waitForText(TipPage.TODAY.tips.first().title)
         navigate { compose.onNodeWithText("Skip").performClick() }

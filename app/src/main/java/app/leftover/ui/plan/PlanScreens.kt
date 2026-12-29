@@ -162,19 +162,19 @@ private fun BudgetForm(snapshot: Snapshot, first: Boolean, hidden: Boolean, onSe
     }
 }
 
-/** What's left of the spending budget: the number, how far along it is, and one line about the pace. */
+/** What's gone from the spending budget: the number, how far along it is, and one line about what's left. */
 @Composable
 private fun BudgetHeadline(budget: MonthlyBudget, daysLeft: Int, hidden: Boolean, onChange: () -> Unit) {
     val c = Leftover.colors
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        RollingAmount(budget.left, hidden, Type.display48, Modifier.weight(1f), if (budget.left < 0) c.emberText else c.heroNumber)
+        RollingAmount(budget.spent, hidden, Type.display48, Modifier.weight(1f), if (budget.left < 0) c.emberText else c.heroNumber)
         Box(
             Modifier.heightIn(min = 44.dp).clip(Radius.pill).background(c.ink.copy(alpha = 0.07f)).clickable(role = Role.Button, onClickLabel = "Change the spending budget", onClick = onChange).padding(horizontal = 16.dp),
             contentAlignment = Alignment.Center,
         ) { Text("Change", style = Type.captionBold, color = c.ink) }
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text("left of ${Money.display(budget.budget, hidden)}", style = Type.body, color = c.muted)
+        Text("spent of ${Money.display(budget.budget, hidden)}", style = Type.body, color = c.muted)
         Text("${UiFormat.count(daysLeft, "day")} left", style = Type.caption, color = c.muted)
     }
     Box(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp), contentAlignment = Alignment.CenterStart) {
@@ -186,7 +186,7 @@ private fun BudgetHeadline(budget: MonthlyBudget, daysLeft: Int, hidden: Boolean
     Text(
         when {
             budget.left < 0 -> if (hidden) "Over budget this cycle." else "${Money.format(-budget.left)} over budget this cycle."
-            fine -> if (hidden) "On pace." else "On pace. About ${Money.format(budget.perDayLeft)} a day is free until payday."
+            fine -> if (hidden) "On pace." else "${Money.format(budget.left)} left, about ${Money.format(budget.perDayLeft)} a day until payday."
             else -> if (hidden) "Ahead of pace: worth easing off." else "At this pace you'd finish about ${Money.format(budget.projectedOver)} over. ${Money.format(budget.perDayLeft)} a day holds it."
         },
         style = Type.caption, color = if (fine) c.muted else c.emberText,
@@ -245,7 +245,13 @@ fun BudgetsScreen(snapshot: Snapshot, onSelectTab: (String) -> Unit, onOpenEmi: 
     var changing by rememberSaveable { mutableStateOf(false) }
     PlanScaffold(
         current = Routes.PLAN, onSelectTab = onSelectTab,
-        headline = budget?.let { { BudgetHeadline(it, daysLeft, hidden) { changing = !changing } } },
+        headline = {
+            if (budget != null) BudgetHeadline(budget, daysLeft, hidden) { changing = !changing }
+            else {
+                RollingAmount(remember(ledger) { ledger.totalSpent(cycle) }, hidden, Type.display48, Modifier.fillMaxWidth(), c.heroNumber)
+                Text("spent this cycle", style = Type.body, color = c.muted)
+            }
+        },
     ) {
         val view = snapshot.settings.budgetView
         val period = app.leftover.domain.BudgetPeriod.of(view, snapshot.today, cycle)

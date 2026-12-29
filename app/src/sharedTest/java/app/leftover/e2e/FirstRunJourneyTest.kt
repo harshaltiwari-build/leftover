@@ -30,7 +30,7 @@ class FirstRunJourneyTest : JourneyBase() {
         launchApp()
         waitForText("Get started")
         navigate { compose.onNodeWithText("Get started").performClick() }
-        listOf("Know what's really left", "Add it in seconds", "Nothing sneaks up on you", "Split without the chasing").forEach {
+        listOf("See where it goes", "Add it in seconds", "Nothing sneaks up on you", "Split without the chasing").forEach {
             waitForText(it)
             navigate { compose.onNodeWithText("Next").performClick() }
         }

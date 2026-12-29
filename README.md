@@ -2,7 +2,7 @@
   <img src="docs/brand/logo.png" alt="Leftover" width="420">
 </p>
 
-<p align="center"><b>Know what you can spend. Track it quickly. Save for what matters.</b></p>
+<p align="center"><b>Know where your money goes. Track it quickly. Save for what matters.</b></p>
 
 <p align="center"><a href="https://harshaltiwari-build.github.io/leftover/">Website</a> · <a href="https://github.com/harshaltiwari-build/leftover/releases/latest">Download for Android</a></p>
 
