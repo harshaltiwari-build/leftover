@@ -46,9 +46,9 @@ class QuickLogWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val widget = GlanceAppWidgetManager(context).getAppWidgetId(id)
-        suspend fun load() = Widgets.model(context) to LastLogged.fresh(context)
-        val first = load()
-        provideContent { UpToDate(first, ::load) { (model, logged) -> QuickLogContent(model, logged, widget) } }
+        val latest = Latest { Widgets.model(context) to LastLogged.fresh(context) }
+        val first = latest.at(Widgets.changes.value.data)
+        provideContent { UpToDate(first, latest) { (model, logged) -> QuickLogContent(model, logged, widget) } }
     }
 }
 

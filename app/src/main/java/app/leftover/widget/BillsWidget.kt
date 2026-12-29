@@ -44,9 +44,9 @@ class BillsWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val app = context.applicationContext as LeftoverApp
-        suspend fun load() = BillsWidgetModel.from(app.repository.currentSnapshot()) to LastLogged.fresh(context)?.takeIf { it.bill >= 0 }
-        val first = load()
-        provideContent { UpToDate(first, ::load) { (model, paid) -> BillsContent(model, paid) } }
+        val latest = Latest { BillsWidgetModel.from(app.repository.currentSnapshot()) to LastLogged.fresh(context)?.takeIf { it.bill >= 0 } }
+        val first = latest.at(Widgets.changes.value.data)
+        provideContent { UpToDate(first, latest) { (model, paid) -> BillsContent(model, paid) } }
     }
 }
 

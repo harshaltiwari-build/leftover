@@ -8,6 +8,8 @@ import android.util.SizeF
 import android.view.View
 import android.view.ViewGroup
 import android.widget.RemoteViews
+import androidx.glance.GlanceId
+import androidx.glance.action.actionParametersOf
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.leftover.LeftoverApp
@@ -19,6 +21,13 @@ import app.leftover.data.db.TxSource
 import app.leftover.data.db.TxType
 import app.leftover.domain.KeypadInput
 import app.leftover.domain.rupees
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -146,8 +155,8 @@ class EntryPadTest {
         until("the save") { entries().singleOrNull()?.amount == rupees(42) }
         until("every layout again") { ShownShapes.get(context, id) == null }
         val tap = place(PadKind.TAP, drawn = 288)
-        tap(tap, R.id.add_50)
-        until("the taller layout") { ShownShapes.get(context, tap) == PadShape.STEPS_TALL }
+        // The save above may still redraw everything after a tap. The next tap picks the layout again.
+        until("the taller layout") { tap(tap, R.id.add_50); ShownShapes.get(context, tap) == PadShape.STEPS_TALL }
     }
 
     @Test fun `the add bar goes from amounts to places in one row, and saves`() {
@@ -208,6 +217,26 @@ class EntryPadTest {
         val undone = app.repository.currentSnapshot()
         assertEquals(had, undone.transactions.size)
         assertEquals(line.due, undone.ledger.billNextDue(undone.bills.single { it.id == line.id }))
+    }
+
+    @Test fun `a double tap on a saved button logs it once, and a later tap logs it again`() = runBlocking {
+        val account = app.repository.currentSnapshot().accounts.first().id
+        val pressed = actionParametersOf(WidgetKeys.amount to 5_000L, WidgetKeys.account to account, WidgetKeys.label to "Coffee", WidgetKeys.merchant to "Coffee")
+        // Not a real widget: the button doesn't look at which it is.
+        val nowhere = object : GlanceId {}
+        listOf(launch(Dispatchers.Default) { LogPresetAction().onAction(context, nowhere, pressed) }, launch(Dispatchers.Default) { LogPresetAction().onAction(context, nowhere, pressed) }).joinAll()
+        assertEquals(1, entries().size)
+        LastLogged.save(context, LastLogged.fresh(context)!!.let { it.copy(at = it.at - 2_000) })
+        LogPresetAction().onAction(context, nowhere, pressed)
+        assertEquals(2, entries().size)
+    }
+
+    @Test fun `all sizes of a widget share one read for each change`() = runBlocking {
+        val reads = AtomicInteger()
+        val latest = Latest { delay(20); reads.incrementAndGet() }
+        assertEquals(listOf(1), List(15) { async(Dispatchers.Default) { latest.at(1) } }.awaitAll().distinct())
+        assertEquals(2, latest.at(2))
+        assertEquals(2, reads.get())
     }
 
     @Test fun `keys pressed before the first one is drawn are all kept, in order`() {

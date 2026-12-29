@@ -24,6 +24,7 @@ import app.leftover.domain.Money
 import app.leftover.ui.Routes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 private val digits = mapOf(
@@ -174,7 +175,13 @@ internal object Flipped {
 
     fun any(context: Context): Boolean = prefs(context).all.isNotEmpty()
 
-    fun close(context: Context, ids: Collection<Int>? = null) = prefs(context).edit().apply { if (ids == null) clear() else ids.forEach { remove("$it") } }.apply()
+    /** Closes the pads on [ids], or all of them, and has those widgets draw what they usually show. */
+    fun close(context: Context, ids: Collection<Int>? = null) {
+        val open = prefs(context).all.keys.filter { ids == null || it.toIntOrNull() in ids }
+        if (open.isEmpty()) return
+        prefs(context).edit().apply { open.forEach(::remove) }.apply()
+        Widgets.changes.update { it.copy(closed = it.closed + 1) }
+    }
 
     /** The tap that opens a pad on widget [id]. */
     fun intent(context: Context, id: Int, income: Boolean): Intent = EntryPads.intent(context, "open", id, "income" to "$income")

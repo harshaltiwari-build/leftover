@@ -15,8 +15,12 @@ import androidx.glance.color.ColorProvider
 import app.leftover.LeftoverApp
 import app.leftover.MainActivity
 import app.leftover.ui.DeepLinks
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** Colours for the widgets: one value for light and one for dark, chosen by the system. */
 internal object WidgetColors {
@@ -28,12 +32,20 @@ internal object WidgetColors {
     val positive = ColorProvider(day = Color(0xFF3F5A0B), night = Color(0xFFC5E86B))
 }
 
-/** Shows what [load] finds, and again after each of [Widgets.changes]. [first] is what it found before drawing began. */
+/** What a widget shows, read once for each change. A widget is drawn at up to 16 sizes, and each asks for it. */
+internal class Latest<T>(private val load: suspend () -> T) {
+    private val one = Mutex()
+    private var found: Pair<Int, T>? = null
+
+    suspend fun at(change: Int): T = one.withLock { (found?.takeIf { it.first == change } ?: (change to load()).also { found = it }).second }
+}
+
+/** Shows [first], and what [latest] finds after each of [Widgets.changes]. */
 @Composable
-internal fun <T> UpToDate(first: T, load: suspend () -> T, content: @Composable (T) -> Unit) {
+internal fun <T> UpToDate(first: T, latest: Latest<T>, content: @Composable (T) -> Unit) {
     val now by Widgets.changes.collectAsState()
     val began = remember { now }
-    val shown by produceState(began to first, now) { if (now != began) value = now to load() }
+    val shown by produceState(began.closed to first, now) { if (now != began) value = now.closed to latest.at(now.data) }
     // A new key draws it even when nothing in it changed, to take the place of a pad.
     key(shown.first) { content(shown.second) }
 }
@@ -49,17 +61,23 @@ internal object Widgets {
         Intent(Intent.ACTION_VIEW, Uri.parse(DeepLinks.uri(route)), context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
 
-    /** Goes up by one each time what widgets show may have changed. A widget that's still awake only draws again when it sees this. */
-    val changes = MutableStateFlow(0)
+    /** [data] goes up each time what widgets show may have changed, and [closed] each time a pad is put away. */
+    data class Change(val data: Int = 0, val closed: Int = 0)
+
+    /** A widget that's still awake only draws again when it sees this change. */
+    val changes = MutableStateFlow(Change())
 
     /** Draws every widget again. One that was being added on goes back to what it usually shows. */
     suspend fun refreshAll(context: Context) {
         Flipped.close(context)
-        changes.update { it + 1 }
-        LeftoverWidget().updateAll(context)
-        QuickLogWidget().updateAll(context)
-        BillsWidget().updateAll(context)
-        EntryPads.draw(context)
+        changes.update { it.copy(data = it.data + 1) }
+        // At the same time: starting to draw each one takes a while.
+        coroutineScope {
+            launch { EntryPads.draw(context) }
+            launch { LeftoverWidget().updateAll(context) }
+            launch { QuickLogWidget().updateAll(context) }
+            launch { BillsWidget().updateAll(context) }
+        }
     }
 
     suspend fun model(context: Context): WidgetModel {
