@@ -2,6 +2,7 @@ package app.leftover.widget
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
@@ -36,7 +37,8 @@ import app.leftover.ui.Routes
  * user just sees "+ Other". After a tap the widget offers a real Undo for ten minutes.
  */
 class QuickLogWidget : GlanceAppWidget() {
-    override val sizeMode = SizeMode.Exact
+    // A size for each button more. Not the size the home screen says, which can be less than it draws. Android takes 16 at most.
+    override val sizeMode = SizeMode.Responsive((1..7).flatMap { slots -> listOf(110.dp, 200.dp).map { DpSize(it, heightFor(slots)) } }.toSet())
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val model = Widgets.model(context)
@@ -44,6 +46,9 @@ class QuickLogWidget : GlanceAppWidget() {
         provideContent { QuickLogContent(model, logged) }
     }
 }
+
+/** The title takes about 24 dp, the edges 24, and each button 50 with its gap. */
+internal fun heightFor(slots: Int) = 48.dp + 50.dp * slots
 
 class QuickLogWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = QuickLogWidget()
@@ -62,7 +67,7 @@ internal fun QuickLogContent(model: WidgetModel, logged: LastLogged.Entry?) {
         return
     }
 
-    // Each button needs about 44 dp plus spacing; the title takes ~24 dp, and Undo a row of its own. Always keep room for "+ Other".
+    // Undo takes a row of its own. Always keep room for "+ Other".
     val slots = (((size.height - 24.dp - 24.dp) / 50.dp).toInt() - if (logged != null) 1 else 0).coerceAtLeast(1)
     val presets = model.presets.take((slots - 1).coerceAtLeast(0))
 

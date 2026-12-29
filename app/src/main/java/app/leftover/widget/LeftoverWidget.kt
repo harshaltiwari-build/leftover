@@ -44,7 +44,7 @@ import app.leftover.ui.Routes
  * Amounts follow the in-app "Hide balances" setting.
  */
 class LeftoverWidget : GlanceAppWidget() {
-    override val sizeMode = SizeMode.Responsive(setOf(Tiny, Slim, Small, Low, LowWide, Medium, MediumWide, Chart, Large, Larger, Full))
+    override val sizeMode = SizeMode.Responsive(setOf(Tiny, Slim, Small, Low, LowWide, Medium, MediumWide, Chart, Large, Long, Larger, Full))
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val model = Widgets.model(context)
@@ -61,6 +61,7 @@ class LeftoverWidget : GlanceAppWidget() {
         val MediumWide = DpSize(300.dp, 126.dp)
         val Chart = DpSize(250.dp, 190.dp)
         val Large = DpSize(250.dp, 250.dp)
+        val Long = DpSize(250.dp, 268.dp)
         val Larger = DpSize(250.dp, 298.dp)
         val Full = DpSize(250.dp, 340.dp)
     }
@@ -90,7 +91,9 @@ internal fun LeftContent(model: WidgetModel) {
     // Too low for two buttons, or a fourth line.
     val low = size.height < 126.dp
     val tall = size.height >= 220.dp
-    val chart = wide && model.days.isNotEmpty() && (size.height >= 298.dp || (!tall && size.height >= 180.dp))
+    val budgets = model.budgets.take(if (size.height >= 330.dp) 3 else 2)
+    // Under it when tall: 33 dp for each budget, and 232 for the rest with the chart.
+    val chart = wide && model.days.isNotEmpty() && (if (tall) size.height >= 232.dp + 33.dp * budgets.size else size.height >= 180.dp)
 
     if (size.height < 110.dp) {
         // One row of the home screen: the number, and a way to add beside it.
@@ -140,7 +143,7 @@ internal fun LeftContent(model: WidgetModel) {
         if (tall) {
             Spacer(GlanceModifier.height(10.dp))
             // Each in a column of its own: a widget's column shows ten things at most and drops the rest.
-            model.budgets.take(if (size.height >= 330.dp) 3 else 2).forEach { line ->
+            budgets.forEach { line ->
                 Column(GlanceModifier.fillMaxWidth()) {
                     Row(GlanceModifier.fillMaxWidth()) {
                         Box(GlanceModifier.defaultWeight()) { Words(line.name, 12, WidgetColors.ink, bold = true, maxWidthDp = 130) }

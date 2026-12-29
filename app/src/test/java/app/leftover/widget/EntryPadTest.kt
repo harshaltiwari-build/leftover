@@ -4,6 +4,7 @@ import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.util.SizeF
 import android.view.View
 import android.view.ViewGroup
 import android.widget.RemoteViews
@@ -33,6 +34,8 @@ import org.robolectric.annotation.Implements
 import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowAppWidgetManager
 import org.robolectric.shadows.ShadowLooper
+import org.robolectric.util.ReflectionHelpers
+import org.robolectric.util.ReflectionHelpers.ClassParameter
 
 /**
  * Robolectric leaves out redrawing part of a widget; a phone draws the part over what's there. And like a home screen, this
@@ -41,8 +44,22 @@ import org.robolectric.shadows.ShadowLooper
 @Implements(AppWidgetManager::class)
 class RedrawsParts : ShadowAppWidgetManager() {
     private val main = Handler(Looper.getMainLooper())
-    @Implementation protected fun partiallyUpdateAppWidget(id: Int, views: RemoteViews) = updateAppWidget(id, views)
-    @Implementation override fun updateAppWidget(id: Int, views: RemoteViews) { main.post { super.updateAppWidget(id, views) } }
+    private val whole = java.util.concurrent.ConcurrentHashMap<Int, RemoteViews>()
+    @Implementation protected fun partiallyUpdateAppWidget(id: Int, views: RemoteViews) {
+        check(sizes(whole[id]) == null) { "Android can't redraw a part of a widget that holds every layout" }
+        main.post { super.updateAppWidget(id, views) }
+    }
+    @Implementation override fun updateAppWidget(id: Int, views: RemoteViews) { whole[id] = views; main.post { super.updateAppWidget(id, picked(views)) } }
+
+    /** As Android does: by the size the widget is drawn at, whatever the home screen said it would be. */
+    private fun picked(views: RemoteViews): RemoteViews =
+        ReflectionHelpers.callInstanceMethod(views, "getRemoteViewsToApply", ClassParameter.from(Context::class.java, ApplicationProvider.getApplicationContext()), ClassParameter.from(SizeF::class.java, SizeF(300f, drawnHeight)))
+
+    private fun sizes(views: RemoteViews?): List<*>? = views?.let { ReflectionHelpers.getField(it, "mSizedRemoteViews") }
+
+    companion object {
+        var drawnHeight = 380f
+    }
 }
 
 /** The widgets that save on the home screen, tapped as a person would: nothing here opens the app. */
@@ -57,14 +74,15 @@ class EntryPadTest {
         app.repository.deleteEverything()
         app.repository.completeOnboarding(OnboardingAnswers(null, null, "Salary", rupees(48_000), 5, rupees(22_000), emptyList()))
         LastLogged.clear(context)
+        RedrawsParts.drawnHeight = 380f
     }
 
     @After fun nothingOpened() = assertNull("A tap on the widget opened something", shadowOf(app).nextStartedActivity)
 
-    private fun place(kind: PadKind): Int = widgets.createWidget(kind.receiver, kind.shape(kind.usualHeight).layout).also { draw() }
+    private fun place(kind: PadKind, drawn: Int = kind.usualHeight): Int { RedrawsParts.drawnHeight = drawn.toFloat(); return widgets.createWidget(kind.receiver, kind.shape(drawn).layout).also { draw() } }
     private fun draw() = runBlocking { EntryPads.draw(context); ShadowLooper.idleMainLooper() }
     private fun view(id: Int): View = widgets.getViewFor(id)
-    private fun tap(id: Int, vararg views: Int) = views.forEach { view(id).findViewById<View>(it).performClick(); ShadowLooper.idleMainLooper() }
+    private fun tap(id: Int, vararg views: Int) = views.forEach { view(id).findViewById<View>(it).performClick(); ShadowLooper.idleMainLooper(); until("the key") { TypedAmounts.get(context, id).let { it.isEmpty() || amount(id) == "₹" + KeypadInput.display(it) } } }
     private fun tiles(id: Int) = view(id).findViewById<ViewGroup>(R.id.tiles).let { group -> List(group.childCount) { group.getChildAt(it) } }
     private fun tapTile(id: Int, name: String) { tiles(id).first { it.contentDescription == "Save to $name" }.performClick(); ShadowLooper.idleMainLooper() }
     private fun amount(id: Int) = view(id).findViewById<View>(R.id.amount).contentDescription.toString()
@@ -94,6 +112,7 @@ class EntryPadTest {
     @Test fun `a place without an amount asks for one and saves nothing`() {
         val id = place(PadKind.PAD)
         tapTile(id, firstTile(id))
+        until("the question") { text(id, R.id.status) == "Type an amount first" }
         assertEquals("Type an amount first", text(id, R.id.status))
         assertTrue(entries().isEmpty())
     }
@@ -109,6 +128,30 @@ class EntryPadTest {
         until("the save") { entries().size == 1 }
         assertEquals(rupees(500), entries().single().amount)
         until("the saved strip") { savedShows(id) }
+    }
+
+    /** Found on the phone: the home screen said 228 dp and drew 288.8, so the number pad had no numbers. */
+    @Test fun `the layout fits what's drawn, not what the home screen says`() {
+        val id = place(PadKind.PAD, drawn = 288)
+        AppWidgetManager.getInstance(context).updateAppWidgetOptions(id, android.os.Bundle().apply { putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 228); putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 312) })
+        draw()
+        tap(id, R.id.key_4, R.id.key_2)
+        assertEquals("₹42", amount(id))
+        until("one layout while typing") { ShownShapes.get(context, id) == PadShape.SHORT }
+        tapTile(id, firstTile(id))
+        until("the save") { entries().singleOrNull()?.amount == rupees(42) }
+        until("every layout again") { ShownShapes.get(context, id) == null }
+        val tap = place(PadKind.TAP, drawn = 288)
+        tap(tap, R.id.add_50)
+        until("the taller layout") { ShownShapes.get(context, tap) == PadShape.STEPS_TALL }
+    }
+
+    @Test fun `keys pressed before the first one is drawn are all kept, in order`() {
+        val id = place(PadKind.PAD)
+        val keys = view(id).let { v -> listOf(R.id.key_1, R.id.key_2, R.id.key_3).map { v.findViewById<View>(it) } }
+        keys.forEach { it.performClick() }
+        until("all three") { ShadowLooper.idleMainLooper(); amount(id) == "₹123" }
+        assertEquals("123", TypedAmounts.get(context, id))
     }
 
     @Test fun `typing again after a save starts a new amount`() {

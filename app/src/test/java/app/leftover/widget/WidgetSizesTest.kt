@@ -52,6 +52,18 @@ class WidgetSizesTest {
         shows(words(LeftoverWidget.Full) { LeftContent(full) }, "Eating out", "Shopping", "Groceries", "Last: Uber", "Expense", "Income")
     }
 
+    /** Found on the phone: with no budgets, half the widget was empty. */
+    @Test fun `left to spend fills its room with the chart when there are no budgets`() {
+        val chart = "Your spending day by day"
+        shows(words(LeftoverWidget.Large) { LeftContent(full.copy(budgets = emptyList())) }, chart, "Last: Uber", "Expense")
+        shows(words(LeftoverWidget.Long) { LeftContent(full.copy(budgets = full.budgets.take(1))) }, chart, "Eating out", "Last: Uber", "Expense")
+        assertTrue(chart !in words(LeftoverWidget.Large) { LeftContent(full) })
+    }
+
+    @Test fun `quick log has a size for each button more`() {
+        (1..5).forEach { slots -> shows(words(DpSize(200.dp, heightFor(slots))) { QuickLogContent(full, null) }, "+ Other", *full.presets.take(slots - 1).map { it.label }.toTypedArray()) }
+    }
+
     @Test fun `an amount too long for its space gets smaller, and is never cut`() {
         val short = WidgetText.picture(context, "₹12", 30, 700, 100)
         val long = WidgetText.picture(context, "₹12,34,567.50", 30, 700, 100)
@@ -95,7 +107,7 @@ class WidgetSizesTest {
         val density = context.resources.displayMetrics.density
         val pad = PadModel(true, false, List(9) { app.leftover.domain.CategoryPick(app.leftover.data.db.CategoryEntity(it + 1L, "Place $it", "food", "sky", app.leftover.data.db.CategoryKind.EXPENSE)) })
         PadKind.entries.forEach { kind ->
-            listOf(200, 230, 270, 290, 305, 340, 380, 457, 600).forEach { tall ->
+            listOf(200, 230, 270, 280, 288, 305, 340, 380, 457, 600).forEach { tall ->
                 val view = EntryPads.views(context, kind, 80, pad, 298, null, tall).apply(context, FrameLayout(context))
                 view.measure(View.MeasureSpec.makeMeasureSpec((298 * density).toInt(), View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec((tall * density).toInt(), View.MeasureSpec.EXACTLY))
                 view.layout(0, 0, view.measuredWidth, view.measuredHeight)
