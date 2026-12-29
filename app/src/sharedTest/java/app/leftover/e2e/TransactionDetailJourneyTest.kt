@@ -33,7 +33,7 @@ class TransactionDetailJourneyTest : JourneyBase() {
             )
         }
         launchHome()
-        navigate { compose.onNodeWithText("Activity").performClick() }
+        navigate { tab("Money").performClick() }
         waitForText("Zepto")
         navigate { compose.onAllNodesWithText("Zepto", substring = true).onFirst().performClick() }
         waitForText("Read from your screenshot")

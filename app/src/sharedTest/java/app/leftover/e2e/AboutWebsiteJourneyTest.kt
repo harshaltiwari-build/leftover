@@ -18,7 +18,6 @@ class AboutWebsiteJourneyTest : JourneyBase() {
     @Test fun aboutShowsTheWebsite() {
         launchHome()
         navigate { compose.onNodeWithContentDescription("Your profile").performClick() }
-        navigate { compose.onNodeWithContentDescription("Settings").performClick() }
         navigate { compose.onNodeWithText("About Leftover").performScrollTo().performClick() }
         compose.waitUntilAtLeastOneExists(hasText("Website and updates"), 10_000)
         compose.onNodeWithText("harshaltiwari-build.github.io/leftover", substring = true).assertExists()

@@ -48,6 +48,8 @@ data class SharedExpenseEntity(
     /** The transaction that moved your money, when you paid. Null when a friend paid. */
     val transactionId: Long? = null,
     val note: String = "",
+    /** The [ImportEntity] this bill came in with, if any. */
+    val importId: Long? = null,
 )
 
 /** What one participant owes toward a [SharedExpenseEntity]. [personId] 0 is your own share. */
@@ -71,4 +73,10 @@ data class SettlementEntity(
     val groupId: Long? = null,
     val transactionId: Long? = null,
     val note: String = "",
-)
+    /** Ids of the shared bills this payment was for, separated by commas. Empty when none were picked. */
+    @androidx.room.ColumnInfo(defaultValue = "") val covers: String = "",
+    /** The [ImportEntity] this payment came in with, if any. */
+    val importId: Long? = null,
+) {
+    val coveredIds: Set<Long> get() = covers.split(',').mapNotNull { it.trim().toLongOrNull() }.toSet()
+}

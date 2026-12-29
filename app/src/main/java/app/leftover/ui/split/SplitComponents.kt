@@ -10,7 +10,6 @@ import app.leftover.data.db.PersonEntity
 import app.leftover.domain.Money
 import app.leftover.domain.Paise
 import app.leftover.ui.components.Avatar
-import app.leftover.ui.theme.CategoryPalette
 import app.leftover.ui.theme.Leftover
 import app.leftover.ui.theme.LeftoverIcons
 import kotlin.math.abs
@@ -18,12 +17,12 @@ import kotlin.math.abs
 /** Colours handed to new friends in turn, so people are easy to tell apart without photos. */
 val PersonColors = listOf("sky", "mint", "peach", "lavender", "rose", "butter", "pistachio")
 
-/** A friend's coloured initial, or the lime "Y" when [person] is null (you). */
+/** A friend's initial, or a filled "Y" when [person] is null (you). */
 @Composable
 fun PersonAvatar(person: PersonEntity?, modifier: Modifier = Modifier, size: Dp = 44.dp) {
     val c = Leftover.colors
-    if (person == null) Avatar("Y", c.lime, modifier, size)
-    else Avatar(person.name, CategoryPalette.of(person.color, c.isDark).bar, modifier, size)
+    if (person == null) Avatar("Y", c.lime, modifier, size, c.onLime)
+    else Avatar(person.name, c.track, modifier, size)
 }
 
 fun GroupKind.label(): String = when (this) {

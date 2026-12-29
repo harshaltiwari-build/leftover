@@ -4,10 +4,16 @@ package app.leftover.ui
 object Routes {
     const val LAUNCH = "launch"
 
+    const val ONB_TOUR = "onboarding/tour"
+    const val ONB_COMPANY = "onboarding/company"
     const val ONB_FIRST = "onboarding/first"
     const val ONB_RHYTHM = "onboarding/rhythm"
     const val ONB_BALANCE = "onboarding/balance"
     const val ONB_DONE = "onboarding/done"
+
+    /** The same tour, opened again from Settings. */
+    const val TOUR = "settings/tour"
+    const val CHARACTERS = "settings/characters"
 
     const val HOME = "home"
     const val LEFT = "home/left"
@@ -20,6 +26,10 @@ object Routes {
     const val CONFIRM_SHOT = "add/confirm"
     fun addDraft(income: Boolean) = "add?kind=${if (income) "Income" else "Expense"}&draft=true"
     const val VOICE = "voice"
+    const val VOICE_PATTERN = "voice?listen={listen}"
+
+    /** Say it, already listening: from holding Add, or a tap on a microphone. */
+    const val VOICE_LISTEN = "voice?listen=true"
     const val AFFORD = "afford"
 
     const val ACTIVITY = "activity"
@@ -41,9 +51,13 @@ object Routes {
     const val GOALS = "plan/goals"
     const val GOAL = "plan/goals/{id}"
     fun goal(id: Long) = "plan/goals/$id"
-    const val ADD_GOAL = "plan/goals/add"
+    const val ADD_GOAL = "plan/goals/add?name={name}"
+    fun addGoal(name: String? = null) = "plan/goals/add" + if (name == null) "" else "?name=$name"
     const val BILLS = "plan/bills"
-    const val ADD_BILL = "plan/bills/add"
+    const val ADD_BILL = "plan/bills/add?pick={pick}"
+
+    /** [pick] is a name from the bill catalog; without one you choose there first. */
+    fun addBill(pick: String? = null) = "plan/bills/add" + if (pick == null) "" else "?pick=${java.net.URLEncoder.encode(pick, "UTF-8").replace("+", "%20")}"
     const val TAGS = "plan/tags"
     const val TAG = "plan/tags/{id}"
     fun tag(id: Long) = "plan/tags/$id"
@@ -64,7 +78,6 @@ object Routes {
     fun group(id: Long) = "split/group/$id"
 
     const val INSIGHTS = "insights"
-    const val YOU = "you"
     const val RECAP = "insights/recap"
     const val REPORTS = "insights/reports"
     const val SETTINGS = "settings"
@@ -74,6 +87,7 @@ object Routes {
     const val RHYTHM = "settings/rhythm"
     const val APPEARANCE = "settings/appearance"
     const val PRIVACY = "settings/privacy"
+    const val LOCK = "settings/lock"
     const val ABOUT = "settings/about"
     const val DELETE = "settings/delete"
     const val BACKUP = "settings/backup"
@@ -82,5 +96,5 @@ object Routes {
     const val MANDATES = "settings/sms/mandates"
     const val RULES = "settings/sms/rules"
 
-    val withBottomBar = setOf(HOME, ACTIVITY, PLAN, GOALS, BILLS, SPLIT, INSIGHTS, YOU)
+    val withBottomBar = setOf(HOME, ACTIVITY, PLAN, SPLIT, INSIGHTS)
 }

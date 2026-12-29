@@ -41,7 +41,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import app.leftover.domain.Pin
-import app.leftover.ui.components.ButtonKind
 import app.leftover.ui.components.LButton
 import app.leftover.ui.theme.Leftover
 import app.leftover.ui.theme.LeftoverIcons
@@ -125,7 +124,7 @@ fun LockScreen(hasPin: Boolean, onTryPin: (String, (String?) -> Unit) -> Unit, o
                 Text("Nothing is shown until you unlock, not even your balance.", style = Type.caption, color = c.muted, textAlign = TextAlign.Center)
                 message?.let { Text(it, style = Type.caption, color = c.emberText, textAlign = TextAlign.Center) }
                 Spacer(Modifier.height(8.dp))
-                LButton("Unlock", onClick = ::ask, kind = ButtonKind.Lime)
+                LButton("Unlock", onClick = ::ask)
             }
         }
     }

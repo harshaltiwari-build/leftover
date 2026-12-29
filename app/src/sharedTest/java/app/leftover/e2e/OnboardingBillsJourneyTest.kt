@@ -28,8 +28,7 @@ class OnboardingBillsJourneyTest : JourneyBase() {
     @Test fun billsCanBeEditedRemovedAndAddedDuringSetup() {
         runBlocking { app.repository.deleteEverything() }
         launchApp()
-        waitForText("Get started")
-        navigate { compose.onNodeWithText("Get started").performClick() }
+        passTheTour()
         waitForText("What did you last spend on?")
         navigate { compose.onNodeWithText("Skip").performClick() }
         waitForText("What's your money rhythm?")
@@ -66,6 +65,9 @@ class OnboardingBillsJourneyTest : JourneyBase() {
         navigate { compose.onNodeWithText("Looks right").performClick() }
         waitForText("Go to home")
         navigate { compose.onNodeWithText("Go to home").performClick() }
+        // Home explains itself the first time.
+        waitForText("What's left to spend")
+        navigate { compose.onNodeWithText("Skip").performClick() }
         compose.waitUntilAtLeastOneExists(hasContentDescription("Your profile"), 20_000)
 
         val bills = runBlocking { app.repository.snapshot.first().bills }.associateBy { it.name }

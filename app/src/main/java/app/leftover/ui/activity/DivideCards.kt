@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -121,7 +120,7 @@ fun DivideCard(tx: TransactionEntity, categories: List<CategoryEntity>, hidden: 
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             LButton("Cancel", { open = false }, Modifier.weight(1f), kind = ButtonKind.Outline, height = 48.dp)
-            LButton("Divide", { onDivide(parts) }, Modifier.weight(1f), kind = ButtonKind.Lime, enabled = problem == null, height = 48.dp)
+            LButton("Divide", { onDivide(parts) }, Modifier.weight(1f), enabled = problem == null, height = 48.dp)
         }
     }
 }

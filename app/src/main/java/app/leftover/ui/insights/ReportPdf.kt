@@ -33,7 +33,7 @@ object ReportPdf {
     private val track = 0xFFF0F0E8.toInt()
 
     fun write(context: Context, ledger: Ledger, report: RangeReport, includeNotes: Boolean): File {
-        val font = runCatching { ResourcesCompat.getFont(context, R.font.manrope) }.getOrNull() ?: Typeface.SANS_SERIF
+        val font = runCatching { ResourcesCompat.getFont(context, R.font.figtree) }.getOrNull() ?: Typeface.SANS_SERIF
         val doc = PdfDocument()
         val writer = Writer(doc, font)
 

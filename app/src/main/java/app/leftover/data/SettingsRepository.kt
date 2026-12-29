@@ -18,18 +18,13 @@ private val Context.dataStore by preferencesDataStore(name = "settings")
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 /** The brand highlight colour, picked in Settings → Appearance. */
-enum class Accent(val label: String) { LIME("Sunny"), LAVENDER("Lavender"), PEACH("Peach"), SKY("Sky") }
-
-/** The app's font. Bricolage is used for big numbers and titles only, with Manrope for reading. */
-enum class AppFont(val label: String, val note: String) {
-    MANROPE("Manrope", "Clean and friendly. The default."),
-    BRICOLAGE("Bricolage", "Bold titles and numbers, Manrope for reading."),
-    JAKARTA("Jakarta", "Softer and rounder, everywhere."),
-}
+enum class Accent(val label: String) { LIME("Lime"), LAVENDER("Lavender"), PEACH("Peach"), SKY("Sky") }
 
 data class Settings(
     val onboarded: Boolean = false,
     val name: String = "",
+    /** Your own UPI id, put in reminders to friends who owe you. */
+    val upiId: String? = null,
     val paydayDay: Int = 1,
     val incomeType: String = "Salary",
     val usualIncome: Long = 0,
@@ -89,11 +84,17 @@ data class Settings(
     val accent: Accent = Accent.LIME,
     /** Day-to-day spending you mean to keep to each cycle, in paise. 0 means "add up my category limits". */
     val spendingBudget: Long = 0,
-    val font: AppFont = AppFont.MANROPE,
+    /** What you want in your accounts at the end of [yearTargetYear]; 0 is none. */
+    val yearTarget: Long = 0,
+    val yearTargetYear: Int = 0,
     /** File name of your profile photo in the app's private folder, or null for your initial. */
     val profilePhoto: String? = null,
     /** Add a clearly read, successful payment screenshot without showing the confirm screen first (with Undo). Off by default. */
     val autoSaveScreenshots: Boolean = false,
+    /** Which of Leftover's characters keeps you company, and where. */
+    val company: app.leftover.domain.BuddyChoice = app.leftover.domain.BuddyChoice(),
+    /** Pages that still have to explain themselves, by [app.leftover.domain.TipPage] name. Filled when setup ends, or when you ask for the tips again. */
+    val tipsLeft: Set<String> = emptySet(),
 ) {
     val hasPin: Boolean get() = pinHash != null && pinSalt != null
     val backupProtected: Boolean get() = backupSalt != null && backupWrappedKey != null
@@ -103,11 +104,13 @@ class SettingsRepository(private val context: Context) {
     companion object {
         /** ₹1 crore: anything higher is a typo, not a budget. */
         const val MAX_BUDGET = app.leftover.domain.MonthlyBudget.MAX
+        private const val NO_BUDDY = "NONE"
     }
 
     private object Keys {
         val onboarded = booleanPreferencesKey("onboarded")
         val name = stringPreferencesKey("name")
+        val upiId = stringPreferencesKey("upi_id")
         val paydayDay = intPreferencesKey("payday_day")
         val incomeType = stringPreferencesKey("income_type")
         val usualIncome = longPreferencesKey("usual_income")
@@ -140,6 +143,11 @@ class SettingsRepository(private val context: Context) {
         val lastBackupAt = longPreferencesKey("last_backup_at")
         val lastBackupError = stringPreferencesKey("last_backup_error")
         val pureBlack = booleanPreferencesKey("pure_black")
+        val buddy = stringPreferencesKey("buddy")
+        val buddyPeeks = booleanPreferencesKey("buddy_peeks")
+        val buddyEmpty = booleanPreferencesKey("buddy_empty")
+        val buddyPicture = booleanPreferencesKey("buddy_picture")
+        val tipsLeft = stringSetPreferencesKey("tips_left")
         val dailyLog = booleanPreferencesKey("daily_log")
         val backupReminder = booleanPreferencesKey("backup_reminder")
         val pinHash = stringPreferencesKey("pin_hash")
@@ -148,7 +156,8 @@ class SettingsRepository(private val context: Context) {
         val pinLockedUntil = longPreferencesKey("pin_locked_until")
         val accent = stringPreferencesKey("accent")
         val spendingBudget = longPreferencesKey("spending_budget")
-        val font = stringPreferencesKey("font")
+        val yearTarget = longPreferencesKey("year_target")
+        val yearTargetYear = androidx.datastore.preferences.core.intPreferencesKey("year_target_year")
         val profilePhoto = stringPreferencesKey("profile_photo")
         val autoSaveScreenshots = booleanPreferencesKey("auto_save_screenshots")
     }
@@ -158,6 +167,7 @@ class SettingsRepository(private val context: Context) {
     private fun Preferences.toSettings() = Settings(
         onboarded = this[Keys.onboarded] ?: false,
         name = this[Keys.name] ?: "",
+        upiId = this[Keys.upiId],
         paydayDay = this[Keys.paydayDay] ?: 1,
         incomeType = this[Keys.incomeType] ?: "Salary",
         usualIncome = this[Keys.usualIncome] ?: 0,
@@ -189,6 +199,15 @@ class SettingsRepository(private val context: Context) {
         lastBackupAt = this[Keys.lastBackupAt] ?: 0L,
         lastBackupError = this[Keys.lastBackupError],
         pureBlack = this[Keys.pureBlack] ?: false,
+        company = app.leftover.domain.BuddyChoice(
+            buddy = when (val name = this[Keys.buddy]) {
+                null -> app.leftover.domain.Buddy.PENNY
+                NO_BUDDY -> null
+                else -> app.leftover.domain.Buddy.entries.firstOrNull { it.name == name } ?: app.leftover.domain.Buddy.PENNY
+            },
+            peeks = this[Keys.buddyPeeks] ?: true, onEmptyPages = this[Keys.buddyEmpty] ?: true, asPicture = this[Keys.buddyPicture] ?: false,
+        ),
+        tipsLeft = this[Keys.tipsLeft].orEmpty(),
         dailyLog = this[Keys.dailyLog] ?: false,
         backupReminder = this[Keys.backupReminder] ?: false,
         pinHash = this[Keys.pinHash],
@@ -196,8 +215,9 @@ class SettingsRepository(private val context: Context) {
         pinFailures = this[Keys.pinFailures] ?: 0,
         pinLockedUntil = this[Keys.pinLockedUntil] ?: 0L,
         spendingBudget = (this[Keys.spendingBudget] ?: 0L).coerceAtLeast(0),
+        yearTarget = (this[Keys.yearTarget] ?: 0L).coerceAtLeast(0),
+        yearTargetYear = this[Keys.yearTargetYear] ?: 0,
         accent = this[Keys.accent]?.let { runCatching { Accent.valueOf(it) }.getOrNull() } ?: Accent.LIME,
-        font = this[Keys.font]?.let { runCatching { AppFont.valueOf(it) }.getOrNull() } ?: AppFont.MANROPE,
         profilePhoto = this[Keys.profilePhoto]?.takeIf(ProfilePhotoStore::isSafeName),
         autoSaveScreenshots = this[Keys.autoSaveScreenshots] ?: false,
     )
@@ -215,6 +235,7 @@ class SettingsRepository(private val context: Context) {
     suspend fun restore(backup: BackupSettings) {
         context.dataStore.edit {
             it[Keys.name] = backup.name
+            if (backup.upiId == null) it.remove(Keys.upiId) else it[Keys.upiId] = backup.upiId
             it[Keys.paydayDay] = backup.paydayDay
             it[Keys.incomeType] = backup.incomeType
             it[Keys.usualIncome] = backup.usualIncome
@@ -222,6 +243,8 @@ class SettingsRepository(private val context: Context) {
             it[Keys.themeMode] = backup.themeMode.name
             it[Keys.billReminders] = backup.billReminders
             it[Keys.irregularIncome] = backup.irregularIncome
+            it[Keys.yearTarget] = backup.yearTarget
+            it[Keys.yearTargetYear] = backup.yearTargetYear
             it[Keys.voiceLanguage] = backup.voiceLanguage
             it[Keys.onboarded] = true
         }
@@ -276,10 +299,19 @@ class SettingsRepository(private val context: Context) {
     suspend fun setSmsTracking(value: Boolean) = context.dataStore.edit { it[Keys.smsTracking] = value }
     suspend fun setSmsCatchUpSince(at: Long) = context.dataStore.edit { it[Keys.smsCatchUpSince] = at }
     suspend fun setPaydayDay(value: Int) = context.dataStore.edit { it[Keys.paydayDay] = value }
+    suspend fun setUpiId(value: String?) = context.dataStore.edit { if (value == null) it.remove(Keys.upiId) else it[Keys.upiId] = value }
     suspend fun setName(value: String) = context.dataStore.edit { it[Keys.name] = value }
+    suspend fun setYearTarget(paise: Long, year: Int) = context.dataStore.edit { it[Keys.yearTarget] = paise.coerceIn(0, MAX_BUDGET * 100); it[Keys.yearTargetYear] = year }
     suspend fun setSpendingBudget(paise: Long) = context.dataStore.edit { it[Keys.spendingBudget] = paise.coerceIn(0, MAX_BUDGET) }
     suspend fun setAccent(value: Accent) = context.dataStore.edit { it[Keys.accent] = value.name }
-    suspend fun setFont(value: AppFont) = context.dataStore.edit { it[Keys.font] = value.name }
+    suspend fun setCompany(value: app.leftover.domain.BuddyChoice) = context.dataStore.edit {
+        it[Keys.buddy] = value.buddy?.name ?: NO_BUDDY
+        it[Keys.buddyPeeks] = value.peeks
+        it[Keys.buddyEmpty] = value.onEmptyPages
+        it[Keys.buddyPicture] = value.asPicture
+    }
+    suspend fun setTipsLeft(pages: Set<String>) = context.dataStore.edit { it[Keys.tipsLeft] = pages }
+    suspend fun finishTips(page: String) = context.dataStore.edit { it[Keys.tipsLeft] = it[Keys.tipsLeft].orEmpty() - page }
     suspend fun setPureBlack(value: Boolean) = context.dataStore.edit { it[Keys.pureBlack] = value }
     suspend fun setDailyLog(value: Boolean) = context.dataStore.edit { it[Keys.dailyLog] = value }
     suspend fun setBackupReminder(value: Boolean) = context.dataStore.edit { it[Keys.backupReminder] = value }

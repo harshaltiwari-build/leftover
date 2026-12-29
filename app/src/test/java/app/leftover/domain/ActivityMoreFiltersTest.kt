@@ -44,6 +44,12 @@ class ActivityMoreFiltersTest {
         assertEquals(listOf(3L), ids(MoreFilters(period = FilterPeriod.LAST_CYCLE)))
     }
 
+    @Test fun `by days you picked, both ends included, instead of the cycle`() {
+        val picked = MoreFilters(period = FilterPeriod.LAST_CYCLE, fromDay = today.minusDays(14).toEpochDay(), toDay = today.minusDays(2).toEpochDay())
+        assertEquals(listOf(2L, 4L), ids(picked))
+        assertEquals(1, picked.count)
+    }
+
     @Test fun `by amount, inclusive`() {
         assertEquals(listOf(1L, 3L), ids(MoreFilters(minRupees = 450, maxRupees = 1_200)))
         assertEquals(listOf(2L), ids(MoreFilters(maxRupees = 200)))

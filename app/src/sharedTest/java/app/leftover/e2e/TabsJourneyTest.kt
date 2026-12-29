@@ -38,15 +38,25 @@ import org.junit.runner.RunWith
 class TabsJourneyTest : JourneyBase() {
     @Test fun everyTabOpens() {
         launchHome()
-        navigate { compose.onNodeWithText("Activity").performClick() }
+        navigate { tab("Money").performClick() }
+        compose.waitUntilAtLeastOneExists(hasText("See reports →"), 10_000)
+        compose.onNodeWithContentDescription("Search entries").performClick()
         compose.waitUntilAtLeastOneExists(hasText("Search merchant, note or amount"), 10_000)
-        navigate { compose.onNodeWithText("Plan").performClick() }
+        // Found on the phone: Back while searching left Activity. It closes the search first.
+        navigate { pressBack() }
+        compose.waitUntilAtLeastOneExists(androidx.compose.ui.test.hasContentDescription("Search entries"), 10_000)
+        compose.onNodeWithText("Search merchant, note or amount").assertDoesNotExist()
+        navigate { tab("Plan").performClick() }
         compose.waitUntilAtLeastOneExists(hasText("Bills and EMIs"), 10_000)
-        navigate { compose.onNodeWithText("You").performClick() }
-        compose.waitUntilAtLeastOneExists(hasText("People and splits"), 10_000)
-        navigate { compose.onNodeWithText("Insights").performClick() }
+        navigate { tab("People").performClick() }
+        compose.waitUntilAtLeastOneExists(hasText("Split with friends"), 10_000)
+        navigate { tab("Money").performClick() }
+        navigate { compose.onNodeWithText("See reports →").performClick() }
         compose.waitUntilAtLeastOneExists(hasText("Daily average"), 10_000)
-        navigate { compose.onNodeWithText("Today").performClick() }
+        // Found on the phone: tapping Activity here did nothing. It goes back to the tab's own page.
+        navigate { tab("Money").performClick() }
+        compose.waitUntilAtLeastOneExists(hasText("See reports →"), 10_000)
+        navigate { tab("Today").performClick() }
         compose.waitUntilAtLeastOneExists(androidx.compose.ui.test.hasContentDescription("Your profile"), 10_000)
     }
 }

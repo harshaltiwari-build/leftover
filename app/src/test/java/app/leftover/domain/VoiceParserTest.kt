@@ -121,4 +121,58 @@ class VoiceParserTest {
         assertEquals(rupees(1200), parse("twelve hundred on shopping").amount)
         assertEquals(rupees(180), parse("Spent 180 on coffee today at Blue Tokai").amount)
     }
+
+    // ---- Several entries at once ----
+
+    private fun all(text: String) = VoiceParser.parseAll(text, categories).map { Triple(it.amount, it.category?.name, it.daysAgo) }
+
+    @Test fun commasSeparateEntries() {
+        assertEquals(listOf(Triple(rupees(840), "Eating out", 0), Triple(rupees(120), "Transport", 0)), all("dinner 840, auto 120"))
+    }
+
+    @Test fun andSeparatesEntriesOnlyWhenBothHaveAPrice() {
+        assertEquals(listOf(rupees(180), rupees(236)), all("spent 180 on coffee and 236 on uber").map { it.first })
+        assertEquals(1, all("spent 180 on coffee and snacks").size)
+    }
+
+    @Test fun speechWithoutCommasStillSeparates() {
+        assertEquals(listOf(Triple(rupees(840), "Eating out", 0), Triple(rupees(120), "Transport", 0)), all("dinner 840 auto 120"))
+    }
+
+    /** Found on the phone: the first word wasn't heard, and the second price disappeared into the first entry. */
+    @Test fun aPriceWithoutANameIsKeptAndAskedAbout() {
+        assertEquals(listOf(Triple(rupees(840), null, 0), Triple(rupees(120), "Transport", 0)), all("840 auto 120"))
+        assertEquals(listOf(Triple(rupees(500), null, 0), Triple(rupees(120), "Transport", 0)), all("500, auto 120"))
+        assertEquals(listOf(Triple(rupees(840), "Eating out", 0), Triple(rupees(120), "Transport", 0)), all("840 dinner 120 auto"))
+    }
+
+    @Test fun commasInsideNumbersAreNotSeparators() {
+        assertEquals(listOf(rupees(1250)), all("groceries 1,250").map { it.first })
+        assertEquals(listOf(rupees(125000), rupees(40)), all("rent 1,25,000, chai 40").map { it.first })
+    }
+
+    @Test fun aLeadingDayCoversTheRest() {
+        assertEquals(listOf(1, 1), all("yesterday dinner 840, auto 120").map { it.third })
+        assertEquals(listOf(0, 1), all("dinner 840, auto 120 yesterday").map { it.third })
+        assertEquals(listOf(1, 0), all("yesterday dinner 840, auto 120 today").map { it.third })
+    }
+
+    @Test fun quantitiesAreNotPrices() {
+        assertEquals(listOf(rupees(300)), all("2 coffees 300").map { it.first })
+        assertEquals(listOf(rupees(850)), all("Dinner 850 2 days ago").map { it.first })
+        assertEquals(listOf(rupees(850)), all("Dinner 850 two days ago").map { it.first })
+    }
+
+    @Test fun hinglishEntriesSeparateToo() {
+        assertEquals(listOf(rupees(20), rupees(500)), all("chai bees rupaye aur petrol paanch sau").map { it.first })
+    }
+
+    @Test fun anUnknownItemKeepsItsWords() {
+        assertEquals("Birthday Cake", VoiceParser.parseAll("birthday cake 600, auto 120", categories).first().merchant)
+    }
+
+    @Test fun oneSentenceIsUnchanged() {
+        for (text in listOf("Spent 180 on coffee today at Blue Tokai", "uber 236 yesterday", "Got 6,500 from client", "nonsense"))
+            assertEquals(listOf(parse(text)), VoiceParser.parseAll(text, categories))
+    }
 }

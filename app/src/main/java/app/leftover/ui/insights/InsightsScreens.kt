@@ -1,6 +1,14 @@
 package app.leftover.ui.insights
 
+import app.leftover.ui.theme.rememberGrowOnSight
+import androidx.compose.ui.graphics.drawscope.clipRect
 import android.content.Intent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -13,17 +21,19 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -35,176 +45,126 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.leftover.data.Snapshot
 import app.leftover.data.db.TxType
-import app.leftover.domain.CategorySpend
-import app.leftover.domain.InsightText
 import app.leftover.domain.CategoryDrivers
+import app.leftover.domain.CategoryPlaces
+import app.leftover.domain.CategorySpend
 import app.leftover.domain.FeeDetector
+import app.leftover.domain.InsightText
 import app.leftover.domain.Insights
 import app.leftover.domain.Money
-import app.leftover.domain.RangePreset
 import app.leftover.domain.RangeReport
-import app.leftover.ui.components.Segmented
-import androidx.compose.runtime.remember
-import androidx.compose.foundation.layout.width
 import app.leftover.domain.toLocalDate
+import app.leftover.ui.UiFormat
 import app.leftover.ui.components.BackButton
 import app.leftover.ui.components.ButtonKind
 import app.leftover.ui.components.Card
+import app.leftover.ui.components.CategoryTile
+import app.leftover.ui.components.EntryTile
 import app.leftover.ui.components.LButton
 import app.leftover.ui.components.ToggleRow
 import app.leftover.ui.theme.CategoryPalette
 import app.leftover.ui.theme.Leftover
+import app.leftover.ui.theme.LeftoverIcons
+import app.leftover.ui.theme.Motion
 import app.leftover.ui.theme.Radius
 import app.leftover.ui.theme.Type
 import java.time.format.TextStyle
 import java.util.Locale
 
+/** How this cycle is going: the pace, each budget against it, and how it compares with your usual. */
 @Composable
-fun InsightsScreen(snapshot: Snapshot, onBack: () -> Unit, onOpenRecap: () -> Unit, onOpenReports: () -> Unit) {
+internal fun CycleProgress(snapshot: Snapshot, hidden: Boolean) {
     val c = Leftover.colors
-    val hidden = snapshot.settings.hideBalances
-    val insights = Insights.build(snapshot.ledger)
-    var selected by rememberSaveable { mutableStateOf<Long?>(null) }
-
-    Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Insights", style = Type.h1, color = c.ink)
-            // A recap of a cycle with nothing in it would be five empty cards.
-            if (snapshot.ledger.totalSpent(snapshot.cycle.previous()) > 0) Text(
-                "${snapshot.cycle.previous().start.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH)} recap", style = Type.captionBold, color = c.heroNumber,
-                modifier = Modifier.clip(Radius.pill).background(c.hero).clickable(role = Role.Button, onClick = onOpenRecap).padding(horizontal = 14.dp, vertical = 12.dp),
-            )
+    val insights = remember(snapshot.ledger) { Insights.build(snapshot.ledger) }
+    BudgetVsActual(snapshot, hidden)
+    app.leftover.ui.components.Section {
+        Text(InsightText.comparison(insights.comparison, hidden), style = Type.title, color = c.ink)
+        if (insights.comparison.hasHistory && insights.averageSpent > 0 && !hidden) {
+            Spacer(Modifier.height(6.dp))
+            Text("Your usual full cycle is about ${Money.format(insights.averageSpent)}.", style = Type.caption, color = c.muted)
         }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 120.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            PeriodOverview(snapshot, hidden)
-            LinkTile("Reports", "Any dates, any category · save as PDF", onOpenReports, Modifier.fillMaxWidth())
-            Card(shape = Radius.xl, padding = PaddingValues(18.dp)) {
-                Text(InsightText.comparison(insights.comparison, hidden), style = Type.title, color = c.ink)
-                if (insights.comparison.hasHistory && insights.averageSpent > 0 && !hidden) {
-                    Spacer(Modifier.height(6.dp))
-                    Text("Your usual full cycle is about ${Money.format(insights.averageSpent)}.", style = Type.caption, color = c.muted)
-                }
-                Spacer(Modifier.height(14.dp))
-                // A line of zeros says nothing; the chart appears once two cycles have spending in them.
-                if (insights.trend.count { it.spent > 0 } >= 2) TrendChart(insights, hidden)
-                else Text("Your trend appears here after your second cycle.", style = Type.caption, color = c.muted)
-            }
+        Spacer(Modifier.height(14.dp))
+        // A line of zeros says nothing; the chart appears once two cycles have spending in them.
+        if (insights.trend.count { it.spent > 0 } >= 2) TrendChart(insights, hidden)
+        else Text("Your trend appears here after your second cycle.", style = Type.caption, color = c.muted)
+    }
+}
 
-            val (fees, feeTotal) = FeeDetector.feesIn(snapshot.transactions, snapshot.cycle)
-            if (fees.isNotEmpty()) {
-                Card(shape = Radius.xl, padding = PaddingValues(18.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Fees and charges", style = Type.title, color = c.ink)
-                        Text(Money.display(feeTotal, hidden), style = Type.bodyExtra, color = c.ink)
-                    }
-                    Text("Money that went to the bank this cycle, not to anything you bought.", style = Type.caption, color = c.muted, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
-                    fees.take(5).forEach { fee ->
-                        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(fee.merchant.ifBlank { fee.note }, style = Type.bodyStrong, color = c.ink, modifier = Modifier.weight(1f), maxLines = 1)
-                            Text(Money.display(fee.amount, hidden), style = Type.body, color = c.ink)
-                        }
-                    }
-                    Text("Worth asking the bank to waive an annual or late fee. They often do the first time.", style = Type.small, color = c.muted, modifier = Modifier.padding(top = 6.dp))
-                }
-            }
-
-            val plan = if (snapshot.settings.irregularIncome) snapshot.ledger.incomePlan else null
-            if (snapshot.settings.irregularIncome) {
-                Card(shape = Radius.xl, padding = PaddingValues(18.dp), color = c.lavender, bordered = false) {
-                    Text("Your income, smoothed", style = Type.title, color = c.lavenderInk)
-                    Spacer(Modifier.height(6.dp))
-                    if (plan == null) {
-                        Text("Log your income for a couple of cycles and Leftover will find your leanest month to plan on.", style = Type.caption, color = c.lavenderMuted)
-                    } else {
-                        Text(
-                            if (hidden) "Plan on your leanest recent month, and keep anything above it as a buffer for slow months."
-                            else "Plan on ${Money.format(plan.floor)} a cycle, your leanest of the last ${plan.cyclesUsed}. Your average is ${Money.format(plan.average)}. " +
-                                if (plan.extra > 0) "This cycle you're ${Money.format(plan.extra)} above the floor: set that aside as a buffer." else "This cycle hasn't passed the floor yet.",
-                            style = Type.caption, color = c.lavenderMuted,
-                        )
-                    }
-                }
-            }
-
-            Card(shape = Radius.xl, padding = PaddingValues(18.dp)) {
-                Text(if (hidden) "Where your money goes" else InsightText.topCategories(insights.categories, insights.spent), style = Type.title, color = c.ink)
-                Spacer(Modifier.height(4.dp))
-                Text(if (insights.categories.isEmpty()) "" else "Tap a category to see why", style = Type.small, color = c.muted)
-                Spacer(Modifier.height(10.dp))
-                val top = insights.categories.maxOfOrNull { it.spent } ?: 1L
-                insights.categories.forEach { entry ->
-                    CategoryBar(entry, top, hidden, entry.category.id == selected) { selected = if (selected == entry.category.id) null else entry.category.id }
-                }
-                val chosen = insights.categories.firstOrNull { it.category.id == selected }
-                if (chosen != null) {
-                    val count = snapshot.transactions.count { it.categoryId == chosen.category.id && snapshot.cycle.contains(it.occurredAt.toLocalDate()) }
-                    Spacer(Modifier.height(10.dp))
-                    val change = CategoryDrivers.changes(snapshot.ledger).firstOrNull { it.category.id == chosen.category.id }
-                    Text(
-                        "${chosen.category.name}: $count ${if (count == 1) "payment" else "payments"} this cycle" + (if (hidden) "." else ", ${Money.format(chosen.spent)} in total, about ${Money.format(chosen.spent / snapshot.cycle.dayOfCycle(snapshot.today))} a day.") +
-                            " " + CategoryDrivers.explain(change, hidden),
-                        style = Type.caption, color = c.lavenderInk,
-                        modifier = Modifier.fillMaxWidth().clip(Radius.md).background(c.lavender).padding(12.dp),
+/** What each category took, as a bar on its share. This cycle's open to show the places in them and why they moved. */
+@Composable
+internal fun WhereItWent(snapshot: Snapshot, report: app.leftover.domain.RangeReport, hidden: Boolean, opens: Boolean) {
+    val c = Leftover.colors
+    var selected by rememberSaveable { mutableStateOf<Long?>(null) }
+    var all by rememberSaveable { mutableStateOf(false) }
+    val top = report.categories.first().spent
+    val total = report.categories.sumOf { it.spent }.coerceAtLeast(1L)
+    app.leftover.ui.components.Section {
+        Text("Where it went", style = Type.title, color = c.ink, modifier = Modifier.padding(bottom = 6.dp))
+        report.categories.take(if (all) report.categories.size else 6).forEach { entry ->
+            val open = opens && entry.category.id == selected
+            CategoryBar(entry, top, (entry.spent * 100 / total).toInt(), hidden, open, if (opens) ({ selected = if (open) null else entry.category.id }) else null)
+            if (opens) AnimatedVisibility(open, enter = expandVertically(tween(Motion.ENTER_MS, easing = Motion.settle)) + fadeIn(tween(200)), exit = shrinkVertically(tween(220)) + fadeOut(tween(120))) {
+                Column {
+                    WentOn(snapshot, entry, hidden)
+                    val change = remember(snapshot.ledger) { CategoryDrivers.changes(snapshot.ledger) }.firstOrNull { it.category.id == entry.category.id }
+                    if (change != null) Text(
+                        CategoryDrivers.explain(change, hidden), style = Type.caption, color = c.lavenderInk,
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(Radius.md).background(c.lavender).padding(12.dp),
                     )
                 }
             }
+        }
+        if (report.categories.size > 6 && !all) Box(
+            Modifier.padding(top = 8.dp).fillMaxWidth().heightIn(min = 48.dp).clip(Radius.pill).background(c.track).clickable(role = Role.Button) { all = true }, contentAlignment = Alignment.Center,
+        ) { Text("Show all ${report.categories.size}", style = Type.captionBold, color = c.ink) }
+    }
+}
 
-            Card(shape = Radius.xl, padding = PaddingValues(18.dp)) {
-                Text(InsightText.kept(insights.keptPercent), style = Type.title, color = c.ink)
-                Spacer(Modifier.height(12.dp))
-                MoneyInOut(insights, hidden)
+/** Things only worth showing when there's something in them: what the bank took, and income that changes month to month. */
+@Composable
+internal fun CycleExtras(snapshot: Snapshot, hidden: Boolean) {
+    val c = Leftover.colors
+    val (fees, feeTotal) = FeeDetector.feesIn(snapshot.transactions, snapshot.cycle)
+    if (fees.isNotEmpty()) {
+        app.leftover.ui.components.Section {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("Fees and charges", style = Type.title, color = c.ink)
+                Text(Money.display(feeTotal, hidden), style = Type.bodyExtra, color = c.ink)
+            }
+            Text("Money that went to the bank this cycle, not to anything you bought.", style = Type.caption, color = c.muted, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
+            fees.take(5).forEach { fee ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(fee.merchant.ifBlank { fee.note }, style = Type.bodyStrong, color = c.ink, modifier = Modifier.weight(1f), maxLines = 1)
+                    Text(Money.display(fee.amount, hidden), style = Type.body, color = c.ink)
+                }
+            }
+            Text("Worth asking the bank to waive an annual or late fee. They often do the first time.", style = Type.small, color = c.muted, modifier = Modifier.padding(top = 6.dp))
+        }
+    }
+    val plan = if (snapshot.settings.irregularIncome) snapshot.ledger.incomePlan else null
+    if (snapshot.settings.irregularIncome) {
+        Card(shape = Radius.xl, padding = PaddingValues(18.dp), color = c.lavender, bordered = false) {
+            Text("Your income, smoothed", style = Type.title, color = c.lavenderInk)
+            Spacer(Modifier.height(6.dp))
+            if (plan == null) {
+                Text("Log your income for a couple of cycles and Leftover will find your leanest month to plan on.", style = Type.caption, color = c.lavenderMuted)
+            } else {
+                Text(
+                    if (hidden) "Plan on your leanest recent month, and keep anything above it as a buffer for slow months."
+                    else "Plan on ${Money.format(plan.floor)} a cycle, your leanest of the last ${plan.cyclesUsed}. Your average is ${Money.format(plan.average)}. " +
+                        if (plan.extra > 0) "This cycle you're ${Money.format(plan.extra)} above the floor: set that aside as a buffer." else "This cycle hasn't passed the floor yet.",
+                    style = Type.caption, color = c.lavenderMuted,
+                )
             }
         }
-    }
-}
-
-private enum class Period(val label: String) { WEEK("Week"), MONTH("Month"), YEAR("Year") }
-
-/** Week · Month · Year: four stat tiles for the period, and for the month, each budget against the pace of the cycle. */
-@Composable
-private fun PeriodOverview(snapshot: Snapshot, hidden: Boolean) {
-    val c = Leftover.colors
-    var period by rememberSaveable { mutableStateOf(Period.MONTH) }
-    val today = snapshot.today
-    val span = when (period) {
-        Period.WEEK -> RangePreset.LAST_7.span(today, snapshot.cycle)
-        Period.MONTH -> RangePreset.THIS_CYCLE.span(today, snapshot.cycle)
-        Period.YEAR -> RangePreset.THIS_YEAR.span(today, snapshot.cycle)
-    }
-    val r = remember(snapshot.ledger, span) { RangeReport.build(snapshot.ledger, span) }
-    Segmented(Period.entries.map { it.label }, period.label, { picked -> period = Period.entries.first { it.label == picked } })
-    val change = if (r.previousSpent > 0) ((r.spent - r.previousSpent) * 100 / r.previousSpent).toInt() else null
-    val top = r.categories.firstOrNull()
-    val since = when (period) { Period.WEEK -> "the week before"; Period.MONTH -> "the same days last cycle"; Period.YEAR -> "the same days before" }
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatTile("Spent", Money.display(r.spent, hidden), change?.let { "${if (it <= 0) "↓" else "↑"} ${kotlin.math.abs(it)}% vs $since" } ?: "Nothing to compare yet", if (change != null && change <= 0) c.positive else if (change != null) c.emberText else c.muted, Modifier.weight(1f))
-            StatTile("Daily average", Money.display(r.perDay, hidden), "Over ${r.span.days} ${if (r.span.days == 1) "day" else "days"}", c.muted, Modifier.weight(1f))
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatTile("Biggest category", top?.category?.name ?: "—", top?.let { "${it.spent * 100 / r.spent.coerceAtLeast(1)}% of spending" } ?: "No spending yet", c.muted, Modifier.weight(1f))
-            val regretCount = r.entries.count { it.feeling == app.leftover.data.db.TxFeeling.REGRET }
-            StatTile("Regrets", Money.display(r.regret, hidden), if (regretCount == 0) "Mark spends on their page" else "$regretCount ${if (regretCount == 1) "spend" else "spends"} you marked", if (r.regret > 0) c.emberText else c.muted, Modifier.weight(1f))
-        }
-    }
-    if (period == Period.MONTH) BudgetVsActual(snapshot, hidden)
-}
-
-@Composable
-private fun StatTile(label: String, value: String, note: String, noteColor: Color, modifier: Modifier = Modifier) {
-    val c = Leftover.colors
-    Card(shape = Radius.lg, padding = PaddingValues(14.dp), modifier = modifier) {
-        Text(label, style = Type.smallBold, color = c.muted)
-        Text(value, style = Type.h2, color = c.ink, maxLines = 1)
-        Text(note, style = Type.small, color = noteColor, maxLines = 2)
     }
 }
 
@@ -217,7 +177,7 @@ private fun BudgetVsActual(snapshot: Snapshot, hidden: Boolean) {
     val rows = ledger.categories.filter { it.kind == app.leftover.data.db.CategoryKind.EXPENSE && !it.hidden && (it.budgetLimit ?: 0) > 0 }
         .map { it to ledger.spent(it.id).coerceAtLeast(0) }.sortedByDescending { it.second.toFloat() / it.first.budgetLimit!! }
     if (rows.isEmpty()) return
-    Card(shape = Radius.xl, padding = PaddingValues(18.dp)) {
+    app.leftover.ui.components.Section {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("Budget vs actual", style = Type.title, color = c.ink)
             Text("${(pace * 100).toInt()}% of the cycle gone", style = Type.smallBold, color = c.muted)
@@ -228,20 +188,20 @@ private fun BudgetVsActual(snapshot: Snapshot, hidden: Boolean) {
             val used = spent.toFloat() / limit
             val (tag, bg, fg) = when {
                 spent > limit || used > pace + 0.15f -> Triple("Over pace", c.emberBg, c.emberText)
-                used > pace -> Triple("Watch", CategoryPalette.of("butter", c.isDark).tile, c.ink)
-                else -> Triple("On pace", if (c.isDark) c.surfaceAlt else Color(0xFFE3F0C9), c.positive)
+                used > pace -> Triple("Watch", c.track, c.ink)
+                else -> Triple("On pace", c.track, c.positive)
             }
-            val palette = CategoryPalette.of(cat.color, c.isDark)
+            val palette = CategoryPalette.of(cat.color)
             Column(Modifier.padding(vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Box(Modifier.size(10.dp).clip(Radius.pill).background(palette.bar))
+                    Box(Modifier.size(10.dp).clip(Radius.pill).background(palette))
                     Text(cat.name, style = Type.bodyStrong, color = c.ink, modifier = Modifier.weight(1f), maxLines = 1)
                     Text(if (hidden) Money.HIDDEN else "${Money.format(spent)} / ${Money.format(limit)}", style = Type.captionBold, color = c.ink)
                     Text(tag, style = Type.smallBold, color = fg, modifier = Modifier.clip(Radius.pill).background(bg).padding(horizontal = 8.dp, vertical = 3.dp))
                 }
                 Box(Modifier.fillMaxWidth().height(8.dp)) {
                     Box(Modifier.fillMaxWidth().height(8.dp).clip(Radius.pill).background(c.track))
-                    Box(Modifier.fillMaxWidth(used.coerceIn(0.02f, 1f)).height(8.dp).clip(Radius.pill).background(if (spent > limit) c.ember else palette.bar))
+                    Box(Modifier.fillMaxWidth(used.coerceIn(0.02f, 1f)).height(8.dp).clip(Radius.pill).background(if (spent > limit) c.ember else palette))
                     Box(Modifier.fillMaxWidth(pace.coerceIn(0f, 1f)).height(8.dp), contentAlignment = Alignment.CenterEnd) {
                         Box(Modifier.width(2.dp).height(14.dp).background(c.muted))
                     }
@@ -252,25 +212,14 @@ private fun BudgetVsActual(snapshot: Snapshot, hidden: Boolean) {
 }
 
 @Composable
-private fun LinkTile(title: String, subtitle: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val c = Leftover.colors
-    Column(
-        modifier.clip(Radius.lg).background(c.surface).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        Text("$title →", style = Type.bodyExtra, color = c.ink)
-        Text(subtitle, style = Type.small, color = c.muted, maxLines = 2)
-    }
-}
-
-@Composable
 private fun TrendChart(insights: Insights, hidden: Boolean) {
     val c = Leftover.colors
     val trend = insights.trend
+    val sight = rememberGrowOnSight(easing = Motion.settle)
     val max = (trend.maxOfOrNull { it.spent } ?: 0L).coerceAtLeast(1L).toFloat()
     val description = trend.joinToString("; ") { "${it.cycle.start.month.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)} ${if (hidden) "hidden" else Money.format(it.spent)}" }
     Column(Modifier.semantics { contentDescription = "Spending per cycle: $description" }) {
-        Canvas(Modifier.fillMaxWidth().height(110.dp)) {
+        Canvas(sight.modifier.fillMaxWidth().height(110.dp)) {
             val stepX = if (trend.size > 1) size.width / (trend.size - 1) else size.width
             val points = trend.mapIndexed { i, t -> Offset(i * stepX, size.height - 8.dp.toPx() - (t.spent / max) * (size.height - 20.dp.toPx())) }
             val path = Path().apply { points.forEachIndexed { i, p -> if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) } }
@@ -278,8 +227,10 @@ private fun TrendChart(insights: Insights, hidden: Boolean) {
                 val y = size.height - 8.dp.toPx() - (insights.averageSpent / max) * (size.height - 20.dp.toPx())
                 drawLine(c.muted, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(10f, 10f)))
             }
-            drawPath(path, c.ink, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+            val reached = size.width * sight.progress.value
+            clipRect(left = -8.dp.toPx(), right = if (sight.progress.value >= 1f) size.width + 8.dp.toPx() else reached) { drawPath(path, c.ink, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)) }
             points.forEachIndexed { i, p ->
+                if (p.x > reached) return@forEachIndexed
                 if (trend[i].isCurrent) {
                     drawCircle(c.ink, 7.dp.toPx(), p)
                     drawCircle(c.lime, 4.5.dp.toPx(), p)
@@ -300,42 +251,51 @@ private fun TrendChart(insights: Insights, hidden: Boolean) {
     }
 }
 
+/** The places one category's money went, with their logos, how often, and each one's share of the category. */
 @Composable
-private fun CategoryBar(entry: CategorySpend, top: Long, hidden: Boolean, selected: Boolean, onClick: () -> Unit) {
+private fun WentOn(snapshot: Snapshot, entry: CategorySpend, hidden: Boolean) {
     val c = Leftover.colors
-    val palette = CategoryPalette.of(entry.category.color, c.isDark)
-    Column(
-        Modifier.fillMaxWidth().clip(Radius.sm).background(if (selected) c.surfaceAlt else Color.Transparent).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 8.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(entry.category.name, style = Type.captionBold, color = c.ink)
-            Text(Money.display(entry.spent, hidden), style = Type.bodyExtra, color = c.ink)
+    val places = remember(snapshot.ledger, entry.category.id) { CategoryPlaces.of(snapshot.ledger, entry.category.id) }
+    if (places.isEmpty() || (places.size == 1 && places[0].name.isBlank())) return
+    val top = places.first().spent.coerceAtLeast(1)
+    Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 8.dp, top = 10.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        places.take(6).forEach { place ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                EntryTile(place.name, entry.category.icon, entry.category.color, size = 34.dp)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(place.name.ifBlank { "No name" }, style = Type.captionBold, color = c.ink, maxLines = 1, modifier = Modifier.weight(1f))
+                        Text(Money.display(place.spent, hidden), style = Type.captionBold, color = c.ink)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(Modifier.weight(1f)) { if (!hidden) Box(Modifier.fillMaxWidth((place.spent.toFloat() / top).coerceIn(0.03f, 1f)).height(5.dp).clip(Radius.pill).background(CategoryPalette.of(entry.category.color))) }
+                        Text(when (place.times) { 1 -> "Once"; 2 -> "Twice"; else -> "${place.times} times" }, style = Type.small, color = c.muted)
+                    }
+                }
+            }
         }
-        Box(Modifier.fillMaxWidth().height(10.dp).clip(Radius.pill).background(c.track)) {
-            Box(Modifier.fillMaxWidth((entry.spent.toFloat() / top).coerceIn(0.02f, 1f)).height(10.dp).clip(Radius.pill).background(palette.bar))
-        }
+        if (places.size > 6) Text("and ${UiFormat.count(places.size - 6, "more place")}", style = Type.small, color = c.muted)
     }
 }
 
 @Composable
-private fun MoneyInOut(insights: Insights, hidden: Boolean) {
+private fun CategoryBar(entry: CategorySpend, top: Long, percent: Int, hidden: Boolean, open: Boolean, onClick: (() -> Unit)?) {
     val c = Leftover.colors
-    val max = maxOf(insights.income, insights.spent, 1L).toFloat()
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Money in", style = Type.captionBold, color = c.ink)
-                Text(Money.display(insights.income, hidden), style = Type.bodyExtra, color = c.ink)
+    Row(
+        Modifier.fillMaxWidth().clip(Radius.sm).then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier).padding(vertical = 9.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CategoryTile(entry.category.icon, entry.category.color, size = 42.dp, name = entry.category.name)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(entry.category.name, style = Type.bodyStrong, color = c.ink, maxLines = 1)
+                if (onClick != null) Icon(LeftoverIcons.ChevronDown, null, tint = c.subtle, modifier = Modifier.size(13.dp).graphicsLayer { if (open) rotationZ = 180f })
             }
-            Box(Modifier.fillMaxWidth(insights.income / max).height(14.dp).clip(Radius.xs).background(c.lime))
+            app.leftover.ui.components.ProgressBar((entry.spent.toFloat() / top).coerceIn(0.02f, 1f), color = c.limeDeep, track = Color.Transparent, height = 5.dp)
         }
-        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Spending", style = Type.captionBold, color = c.ink)
-                Text(Money.display(insights.spent, hidden), style = Type.bodyExtra, color = c.ink)
-            }
-            Box(Modifier.fillMaxWidth((insights.spent / max).coerceAtLeast(0.01f)).height(14.dp).clip(Radius.xs).background(c.ink))
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(Money.display(entry.spent, hidden), style = Type.bodyExtra, color = c.ink)
+            Text(if (percent < 1) "Under 1%" else "$percent%", style = Type.small, color = c.muted)
         }
     }
 }
@@ -372,8 +332,8 @@ fun RecapScreen(snapshot: Snapshot, onClose: () -> Unit) {
     )
     val card = cards[index]
     val background = if (card.dark) c.hero else if (card.accent) c.lime else c.ground
-    val foreground = if (card.dark) c.onHero else c.ink
-    val numberColor = if (card.dark) c.heroNumber else c.ink
+    val foreground = if (card.dark) c.onHero else if (card.accent) c.onLime else c.ink
+    val numberColor = if (card.dark) c.heroNumber else foreground
 
     Column(Modifier.fillMaxSize().background(background).statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 20.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -425,12 +385,12 @@ fun RecapScreen(snapshot: Snapshot, onClose: () -> Unit) {
                     } else type = "text/plain"
                 }
                 context.startActivity(Intent.createChooser(intent, "Share recap"))
-            }, kind = ButtonKind.Lime)
+            })
             Spacer(Modifier.height(10.dp))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             LButton("Back", { index = (index - 1).coerceAtLeast(0) }, modifier = Modifier.weight(1f), kind = ButtonKind.Outline, enabled = index > 0, height = 52.dp)
-            LButton(if (index == cards.lastIndex) "Start over" else "Next", { index = if (index == cards.lastIndex) 0 else index + 1 }, modifier = Modifier.weight(2f), kind = if (card.dark) ButtonKind.Lime else ButtonKind.Primary, height = 52.dp)
+            LButton(if (index == cards.lastIndex) "Start over" else "Next", { index = if (index == cards.lastIndex) 0 else index + 1 }, modifier = Modifier.weight(2f), height = 52.dp)
         }
     }
 }

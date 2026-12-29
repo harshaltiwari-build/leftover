@@ -32,7 +32,7 @@ Opening animation, onboarding, Home, Quick add, Activity, Accounts, Budgets, Goa
 
 - [x] **People, groups and shared expenses**, with a *Friends owe you / You owe* summary on the new Split tab (it replaces Insights in the bottom bar; Insights is now opened from Home and Split).
 - [x] **Split a bill** equally, by exact amounts or by shares. Nothing saves until the parts add up to the total (largest-remainder rounding, so no paise are lost). Only your share counts toward your budgets, whether you or a friend paid.
-- [x] **Settle up** by opening your UPI app with the payee, amount and note filled in, then asking "Did the payment go through?". The app never assumes a payment succeeded. Cash and "paid another way" are recorded directly, and a friend paying you is recorded by hand (Android has no way to request money).
+- [x] **Settle up** with a UPI QR to save and pick in your UPI app (up to ₹2,000, UPI's limit for a saved QR) or the UPI id to copy, then asking "Did the payment go through?". The app never assumes a payment succeeded. Cash and "paid another way" are recorded directly, and a friend paying you is recorded by hand (Android has no way to request money).
 - [x] **Groups** for flatmates, trips and events: group total and your share, an optional budget for trips and events, spending by category, who owes whom, and the fewest payments to settle.
 - [x] Money friends owe you shows as *Coming back* and is **not** counted in Left to spend until they pay.
 - [x] Trip and event dates, archiving a group (v0.6), and **deleting a group**: its bills and payments stay on each friend's page, so balances never change.
@@ -51,7 +51,7 @@ Opening animation, onboarding, Home, Quick add, Activity, Accounts, Budgets, Goa
 - [ ] More bank formats. The reader is tested on common shapes only, so unfamiliar wording goes to review; reports of texts it misreads (with the numbers and names removed) are welcome.
 - [x] **Linking an account to its digits** from the account screen (Edit account → last digits), not only from the review queue.
 - [x] **Catch up after a restore or reinstall**: a restored backup remembers when it was made, and the bank texts that arrived since then are read once the SMS permission is there (automatically if it already is; otherwise a note on Home leads to it). It never reaches back before the backup, so nothing is added twice.
-- ⚠️ Google Play restricts the SMS permission and requires a permission declaration. Sideloaded / F-Droid builds are not affected.
+- ⚠️ Google Play restricts the SMS permission and requires a permission declaration. Google Play Protect can also block an app installed from a browser or file manager that asks for SMS or notification access, so a website download is affected.
 
 ## v0.5: money you owe, reminders and safety
 
@@ -89,6 +89,11 @@ Opening animation, onboarding, Home, Quick add, Activity, Accounts, Budgets, Goa
 - [x] **Accent colour and font** pickers in Settings → Appearance.
 - [x] **Profile** screen.
 - [x] **Quick add** date strip, recent categories first, safe-today impact.
+- [x] **Category picker**: a grid that opens to the brands and places in each category, search over both, more categories to add, and a new-category sheet with emoji and brand logos. Paise on the keypad and a month calendar for the date.
+- [x] **Excel export** of everything or any period: a summary, every entry, and category totals.
+- [x] **Investment and loan accounts**, counted in net worth and never in Left to spend.
+- [x] **Card cashback**: an estimate from a rate you set, and recording what arrives.
+- [x] **Which bills a repayment covers**, ticked while settling up and shown on both.
 - [x] **Plan** "spoken for" card; soft-shadow cards and a floating tab bar.
 
 ## v0.8: built test-first
@@ -104,6 +109,38 @@ Opening animation, onboarding, Home, Quick add, Activity, Accounts, Budgets, Goa
 - [x] **Instrumented journey tests** that run on the JVM and on a phone.
 - [ ] Four-question onboarding with a saving target, and a lock-screen redesign.
 
+## Next version (not released yet)
+
+- [x] **Opens about two seconds faster** from cold: the encrypted database is unlocked once instead of five times.
+- [x] **New look**: each page has one big number in lime on ink that reaches the top edge, and its details on a pale sheet with round corners below. Scrolling slides the sheet up and keeps a small copy of the number at the top. Rows sit straight on the sheet, with lighter text and round buttons. Every category and feature has its own soft tint. Lavender, peach and sky are there as accents.
+- [x] **Settings rebuilt** as tinted tiles and cards: accounts with a total you can switch (have, to spend, owe, net worth), bank SMS explained on a sample text, bills picked from a catalog, and categories as cards with what each took this cycle and the logos of its places, with one sheet to rename, restyle, hide or merge.
+- [x] **One bottom bar**: Add and voice joined side by side in the middle, with Today, Money, Plan and People around them.
+- [x] **One calendar everywhere**: swipe or tap the name to change month, a ring on today, and a first and last day on one page with a band between them, for reports, trips and filters.
+- [x] **Browse by month on Money**: arrows or a month grid with what you spent in each, a filter button that counts what you'll see, and the places each category's money went to in Reports.
+- [x] **A target for the year**: what you want in your accounts on 31 December and what that takes each month.
+- [x] **Four named tabs, each answering one question**: Today (can I spend?), Money (where did it go?), Plan (what's coming?) and People (who owes whom?), with Add and voice in the middle. Reports, accounts and trips are in Money; Settings open from your photo on Today, with your profile at the top.
+- [x] **Brand logos** on entries, bills, categories and the places in them, **Again** to repeat an entry, and entries that open as a sheet with the changes behind Edit.
+- [x] **Group pages** with Expenses, Settle up and Totals tabs, search, and "you lent / you borrowed" on each bill. **Split by percent.**
+- [x] **Reminders to friends**, sent by you from your own messaging app, with your UPI id and an optional QR.
+- [x] **Several entries in one sentence**, reviewed and undone together. **Sums on the Quick add keypad.**
+- [x] **Bill calendar** for the cycle, and "Did you pay it?" on Today when a bill is due.
+- [x] **Spending so far against last cycle** in Insights, and **month by month** on each goal.
+- [x] **Import from Splitwise and Money Manager**, and statements as .xlsx. Built from the formats as described publicly and not yet checked against many real exports; reports of files it misreads are welcome.
+- [x] **Voice picks the category and logo** for every entry, understands the account ("auto 120 cash"), and takes corrections ("sorry, entry one, ten rupees").
+- [x] **Splitting explains itself**: before you add anyone, People shows a dinner for friends you can try with more or fewer people.
+- [x] **Undo a whole import**, straight after it or later, without touching anything else.
+- [x] **A statement sheet for each account** in the Excel export, with a running balance.
+- [x] **Fewer things in the way**: Insights and Reports are one page; tags are now Trips, listed with the ones you share; budgets count payday to payday (weekly and monthly stay for anyone already using them); capture rules and entries from other apps are under Advanced; irregular income shows for freelance or mixed income; one font instead of four. Nothing you saved is removed.
+- [x] **Goals one question at a time**: what for, how much, by when, with each payday's share stacking up to the price. The date can be a number of paydays, a day from the calendar, or none.
+- [x] **Reports by month**: 3 months, 6 months and this year as a point for each month, the last seven days, biggest spends and totals by account for any period.
+- [x] **A clearer payday**: slide to your day on a sheet in Settings and see how far through the cycle you are.
+- [x] **Calmer Settings, Reports and Categories**: four tiles and plain rows, where it went as bars with their share, categories as a grid with their logos, and "Saved · Undo" as a small pill at the top.
+- [x] **Bank texts name the place**: more banks' wording, billing names turned into the shop you know, a category to start from for a new place (it still asks first), and a bank text shared to Leftover is read with no SMS permission.
+- [x] **Real logos for 211 of the 215 brands**: 43 more now show the brand's own app icon (IRCTC, AJIO, DMart, Lenskart and others), and **Figtree** as the app's font.
+- [x] **Motion**: one soft-landing feel for screens, tabs, lists, digits and charts, off with "Remove animations".
+- [x] **Motion on scroll**: a page's number and title shrink into the bar as you scroll, the chart falls back behind the sheet, charts and sections wait until you reach them, and the report line reshapes between dates.
+- [x] **Characters, a tour and first-time tips**: 32 characters of Leftover's own that blink, wave, cheer and sleep, a page to choose one or none and where it shows, a five-page tour before setup, and each main page explaining itself once. "How Leftover works" in Settings plays it all again.
+
 ## Not built, on purpose or not yet
 
 - [ ] **Reading shop receipts line by line** and splitting their items across categories. Payment screenshots are read since v0.6 (Tesseract, on the phone); paper receipts are harder to read reliably.
@@ -113,7 +150,7 @@ Opening animation, onboarding, Home, Quick add, Activity, Accounts, Budgets, Goa
 - [ ] **A linked goal** on trip screens.
 - [x] **Bill-reminder widget**: a "Bills due" home-screen widget lists the next unpaid bills, overdue first, with what's due this week; tapping opens Bills.
 - [ ] Lock-screen widgets.
-- [ ] Remind or message a friend. Leftover has no way to contact anyone.
+- [x] Remind a friend: Leftover writes the message and opens WhatsApp or another app; you choose the chat and send it. It still can't contact anyone itself.
 
 ## Also planned
 

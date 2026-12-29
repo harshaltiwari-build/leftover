@@ -1,5 +1,12 @@
 package app.leftover.ui.plan
 
+import app.leftover.ui.components.Travels
+import app.leftover.ui.components.travels
+import app.leftover.ui.components.travelsAsTitle
+import app.leftover.ui.components.PinnedNumber
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import app.leftover.ui.components.RollingAmount
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,14 +19,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,6 +37,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.leftover.data.Snapshot
+import app.leftover.data.db.GroupKind
 import app.leftover.data.db.TagEntity
 import app.leftover.domain.TagTotals
 import app.leftover.domain.rupees
@@ -56,10 +60,13 @@ import app.leftover.ui.theme.Type
 
 private val tagColors = listOf("lavender", "sky", "mint", "peach", "rose", "butter")
 
-/** Trips, weddings and occasions: spending that cuts across categories, with a total and an optional budget for each. */
+/**
+ * Trips, weddings and projects: spending that cuts across categories, with a total and an optional budget for each. Ones shared
+ * with friends are groups in People; they're listed here too, so every trip is in one place.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TagsScreen(snapshot: Snapshot, onBack: () -> Unit, onOpen: (Long) -> Unit, onAdd: (String, String, Long?) -> Unit) {
+fun TagsScreen(snapshot: Snapshot, onBack: () -> Unit, onOpen: (Long) -> Unit, onAdd: (String, String, Long?) -> Unit, onOpenGroup: (Long) -> Unit = {}, onAddGroup: () -> Unit = {}) {
     val c = Leftover.colors
     val hidden = snapshot.settings.hideBalances
     var name by rememberSaveable { mutableStateOf("") }
@@ -67,57 +74,81 @@ fun TagsScreen(snapshot: Snapshot, onBack: () -> Unit, onOpen: (Long) -> Unit, o
     var color by rememberSaveable { mutableStateOf("lavender") }
     val taken = snapshot.tags.any { it.name.equals(name.trim(), true) }
 
-    Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            BackButton(onBack)
-            Text("Tags and events", style = Type.h2, color = c.ink)
-        }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).imePadding().navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text("Put a tag on any spend, then see what a trip or a wedding really cost, across every category.", style = Type.caption, color = c.muted)
-            if (snapshot.tags.isEmpty()) {
-                Card(padding = PaddingValues(20.dp)) { Text("No tags yet. Add one below, or from the Quick add screen.", style = Type.caption, color = c.muted) }
+    app.leftover.ui.components.InkPage(
+        pinned = { c -> Text("Trips", style = Type.title, color = c.ink, modifier = Modifier.travels(Travels.LABEL)) }, bottom = 40.dp, spacing = 16.dp,
+        head = { c ->
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                BackButton(onBack)
+                Text("Trips", style = Type.h2, color = c.ink, modifier = Modifier.weight(1f).semantics { heading() }.travelsAsTitle())
+            }
+            Text("A trip, a wedding, a house move: put it on any spend and see what it really cost, across every category.", style = Type.caption, color = c.muted, modifier = Modifier.padding(top = 12.dp))
+        },
+    ) {
+            val shared = snapshot.shared.groups.filter { it.kind == GroupKind.TRIP || it.kind == GroupKind.EVENT }
+            if (snapshot.tags.isEmpty() && shared.isEmpty()) {
+                Card(padding = PaddingValues(20.dp)) { app.leftover.ui.components.EmptyBuddy(app.leftover.domain.Mood.HAPPY, 76.dp); Text("No trips yet. Add one below, or while you add an expense.", style = Type.caption, color = c.muted) }
             }
             snapshot.tags.forEach { tag ->
                 val spent = TagTotals.spent(tag.id, snapshot.transactions, snapshot.txTags)
                 val over = tag.budget != null && spent > tag.budget
                 Card(modifier = Modifier.clickable(role = Role.Button) { onOpen(tag.id) }, padding = PaddingValues(16.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Box(Modifier.size(8.dp, 40.dp).clip(Radius.pill).background(CategoryPalette.of(tag.color, c.isDark).bar))
+                        Box(Modifier.size(8.dp, 40.dp).clip(Radius.pill).background(CategoryPalette.of(tag.color)))
                         Column(Modifier.weight(1f)) {
-                            Text("#${tag.name}", style = Type.bodyStrong, color = c.ink, maxLines = 1)
+                            Text(tag.name, style = Type.bodyStrong, color = c.ink, maxLines = 1)
                             Text("${UiFormat.count(TagTotals.transactionsOf(tag.id, snapshot.transactions, snapshot.txTags).size, "entry", "entries")}", style = Type.small, color = c.muted)
                         }
                         Amount(spent, hidden, Type.bodyExtra, color = if (over) c.emberText else c.ink)
                     }
                     if (tag.budget != null && tag.budget > 0) {
                         Spacer(Modifier.height(10.dp))
-                        ProgressBar(spent.toFloat() / tag.budget, color = if (over) c.ember else c.ink, track = if (over) c.emberBg else c.track)
+                        ProgressBar(spent.toFloat() / tag.budget, color = if (over) c.ember else c.limeDeep, track = if (over) c.emberBg else c.track)
                     }
                 }
             }
-            SectionLabel("New tag")
+            if (shared.isNotEmpty()) SectionLabel("With friends")
+            shared.forEach { group ->
+                val total = snapshot.shared.expensesOf(group.id).sumOf { it.total }
+                val limit = group.budget?.takeIf { it > 0 }
+                val over = limit != null && total > limit
+                Card(modifier = Modifier.clickable(role = Role.Button) { onOpenGroup(group.id) }, padding = PaddingValues(16.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        app.leftover.ui.components.FeatureIcon(app.leftover.ui.theme.LeftoverIcons.People, c.muted, 22.dp)
+                        Column(Modifier.weight(1f)) {
+                            Text(group.name, style = Type.bodyStrong, color = c.ink, maxLines = 1)
+                            Text(UiFormat.count(snapshot.shared.members.count { it.groupId == group.id } + 1, "person", "people") + " · the whole group's spending", style = Type.small, color = c.muted)
+                        }
+                        Amount(total, hidden, Type.bodyExtra, color = if (over) c.emberText else c.ink)
+                    }
+                    if (limit != null) {
+                        Spacer(Modifier.height(10.dp))
+                        ProgressBar(total.toFloat() / limit, color = if (over) c.ember else c.limeDeep, track = if (over) c.emberBg else c.track)
+                    }
+                }
+            }
+            SectionLabel("New trip")
             Card(padding = PaddingValues(16.dp)) {
-                LabeledField("Name", name, "Goa trip", { name = it.filter { ch -> ch.isLetterOrDigit() || ch == ' ' }.take(20) }, KeyboardType.Text, capitalize = true, error = if (taken) "You already have a tag with that name" else null)
+                LabeledField("Name", name, "Goa trip", { name = it.filter { ch -> ch.isLetterOrDigit() || ch == ' ' }.take(20) }, KeyboardType.Text, capitalize = true, error = if (taken) "You already have one with that name" else null)
                 Spacer(Modifier.height(12.dp))
                 LabeledField("Budget (optional)", budget, "0", { budget = it.filter(Char::isDigit).take(8) }, KeyboardType.Number, prefix = "₹")
                 Spacer(Modifier.height(12.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     tagColors.forEach { key ->
                         Column(
-                            Modifier.size(44.dp).clip(Radius.pill).background(CategoryPalette.of(key, c.isDark).bar)
+                            Modifier.size(44.dp).clip(Radius.pill).background(CategoryPalette.of(key))
                                 .let { if (color == key) it.then(Modifier.padding(0.dp)) else it }
                                 .clickable(role = Role.RadioButton) { color = key },
                             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-                        ) { if (color == key) Text("✓", style = Type.bodyExtra, color = c.ink) }
+                        ) { if (color == key) Text("✓", style = Type.bodyExtra, color = c.onLime) }
                     }
                 }
                 Spacer(Modifier.height(14.dp))
-                LButton("Add tag", enabled = name.isNotBlank() && !taken, kind = ButtonKind.Lime, height = 48.dp, onClick = {
+                LButton("Add trip", enabled = name.isNotBlank() && !taken, height = 48.dp, onClick = {
                     onAdd(name.trim(), color, budget.toLongOrNull()?.takeIf { it > 0 }?.let(::rupees))
                     name = ""; budget = ""
                 })
             }
-        }
+            LButton("Going with friends? Make a group", onAddGroup, kind = ButtonKind.Outline, icon = app.leftover.ui.theme.LeftoverIcons.People, height = 48.dp)
     }
 }
 
@@ -131,7 +162,7 @@ fun TagDetailScreen(snapshot: Snapshot, id: Long, onBack: () -> Unit, onUpdate: 
     if (tag == null) {
         Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding().padding(20.dp)) {
             BackButton(onBack)
-            CenteredHint("This tag was deleted.")
+        CenteredHint("This trip was deleted.")
         }
         return
     }
@@ -141,33 +172,36 @@ fun TagDetailScreen(snapshot: Snapshot, id: Long, onBack: () -> Unit, onUpdate: 
     val over = limit != null && spent > limit
     val newBudget = budget.toLongOrNull()?.takeIf { it > 0 }?.let(::rupees)
 
-    Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding()) {
-        Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    app.leftover.ui.components.InkPage(
+        pinned = { PinnedNumber(tag.name, spent, hidden) }, bottom = 40.dp, spacing = 20.dp,
+        head = { c ->
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             BackButton(onBack)
-            Text("#${tag.name}", style = Type.h2, color = c.ink, maxLines = 1)
+            Text(tag.name, style = Type.h2, color = c.ink, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f).semantics { heading() }.travelsAsTitle())
         }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).imePadding().navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Column(Modifier.fillMaxWidth().clip(Radius.lg).background(c.hero).padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Spent so far", style = Type.caption, color = c.onHeroMuted)
-                Amount(spent, hidden, Type.display36, color = c.heroNumber)
-                if (limit != null && limit > 0) {
-                    ProgressBar(spent.toFloat() / limit, color = if (over) c.ember else c.heroNumber, track = c.onHeroMuted.copy(alpha = 0.35f))
-                    Row {
-                        Amount(kotlin.math.abs(limit - spent), hidden, Type.captionBold, color = c.onHero)
-                        Text(if (over) " over the budget" else " left of the budget", style = Type.caption, color = c.onHeroMuted)
-                    }
+        Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Spent so far", style = Type.caption, color = c.onHeroMuted)
+            RollingAmount(spent, hidden, Type.display48, color = c.heroNumber)
+            if (limit != null && limit > 0) {
+                ProgressBar(spent.toFloat() / limit, color = if (over) c.ember else c.heroNumber, track = c.onHeroMuted.copy(alpha = 0.35f))
+                Row {
+                    Amount(kotlin.math.abs(limit - spent), hidden, Type.captionBold, color = c.onHero)
+                    Text(if (over) " over the budget" else " left of the budget", style = Type.caption, color = c.onHeroMuted)
                 }
-                Text("Your share only, after refunds. Your friends' parts of split bills aren't counted.", style = Type.small, color = c.onHeroMuted)
             }
+            Text("Your share only, after refunds. Your friends' parts of split bills aren't counted.", style = Type.small, color = c.onHeroMuted)}
+        },
+    ) {
+            
             Card(padding = PaddingValues(16.dp)) {
                 LabeledField("Budget (optional)", budget, "0", { budget = it.filter(Char::isDigit).take(8) }, KeyboardType.Number, prefix = "₹")
                 if (newBudget != tag.budget) {
                     Spacer(Modifier.height(12.dp))
-                    LButton("Save budget", { onUpdate(tag.copy(budget = newBudget)) }, kind = ButtonKind.Lime, height = 48.dp)
+                    LButton("Save budget", { onUpdate(tag.copy(budget = newBudget)) }, height = 48.dp)
                 }
             }
             SectionLabel("Entries")
-            if (entries.isEmpty()) Card { CenteredHint("Nothing is tagged #${tag.name} yet. Add the tag when you save a spend.") }
+            if (entries.isEmpty()) Card { CenteredHint("Nothing on ${tag.name} yet. Pick it when you save a spend.") }
             else Card {
                 entries.forEachIndexed { index, tx ->
                     if (index > 0) Divider()
@@ -176,8 +210,8 @@ fun TagDetailScreen(snapshot: Snapshot, id: Long, onBack: () -> Unit, onUpdate: 
             }
             if (confirmDelete) {
                 Card(padding = PaddingValues(16.dp)) {
-                    Text("Delete this tag?", style = Type.bodyExtra, color = c.ink)
-                    Text("The entries stay. They just lose this tag.", style = Type.caption, color = c.muted)
+                    Text("Delete this trip?", style = Type.bodyExtra, color = c.ink)
+                    Text("The entries stay. They just lose this name.", style = Type.caption, color = c.muted)
                     Spacer(Modifier.height(12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         LButton("Keep it", { confirmDelete = false }, modifier = Modifier.weight(1f), height = 48.dp)
@@ -186,10 +220,9 @@ fun TagDetailScreen(snapshot: Snapshot, id: Long, onBack: () -> Unit, onUpdate: 
                 }
             } else {
                 Text(
-                    "Delete this tag", style = Type.bodyStrong, color = c.emberText,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { confirmDelete = true }.padding(horizontal = 4.dp, vertical = 12.dp),
+                    "Delete this trip", style = Type.bodyStrong, color = c.emberText,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { confirmDelete = true }.padding(vertical = 12.dp),
                 )
             }
         }
-    }
 }

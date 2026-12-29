@@ -82,12 +82,12 @@ private fun BillsContent(model: BillsWidgetModel) {
             Row(GlanceModifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(GlanceModifier.defaultWeight()) {
                     Text(line.name, style = TextStyle(color = WidgetColors.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold), maxLines = 1)
-                    Text(line.whenText, style = TextStyle(color = if (line.daysAway <= 1) WidgetColors.ember else WidgetColors.muted, fontSize = 11.sp, fontWeight = if (line.daysAway <= 1) FontWeight.Bold else FontWeight.Normal))
+                    Text(line.whenText, style = TextStyle(color = if (line.daysAway <= 1) WidgetColors.ember else WidgetColors.muted, fontSize = 12.sp, fontWeight = if (line.daysAway <= 1) FontWeight.Bold else FontWeight.Normal))
                 }
                 Text(Money.display(line.amount, model.hidden), style = TextStyle(color = WidgetColors.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold))
             }
         }
         val more = model.total - minOf(rows, model.lines.size)
-        if (more > 0) Text("+$more more", style = TextStyle(color = WidgetColors.muted, fontSize = 11.sp))
+        if (more > 0) Text("+$more more", style = TextStyle(color = WidgetColors.muted, fontSize = 12.sp))
     }
 }

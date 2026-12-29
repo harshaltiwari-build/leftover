@@ -15,7 +15,6 @@ internal object WidgetColors {
     val ink = ColorProvider(day = Color(0xFF20251B), night = Color(0xFFF2F2EA))
     val muted = ColorProvider(day = Color(0xFF5E6357), night = Color(0xFFA9AE9F))
     val onPrimary = ColorProvider(day = Color(0xFFF8F8F2), night = Color(0xFF20251B))
-    val onLime = ColorProvider(day = Color(0xFF20251B), night = Color(0xFF20251B))
     val track = ColorProvider(day = Color(0xFFECECE3), night = Color(0xFF2C3326))
     val ember = ColorProvider(day = Color(0xFFA8360A), night = Color(0xFFF6B08A))
     val positive = ColorProvider(day = Color(0xFF3F5A0B), night = Color(0xFFC5E86B))

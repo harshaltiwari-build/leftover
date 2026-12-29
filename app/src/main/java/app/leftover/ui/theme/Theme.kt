@@ -21,12 +21,9 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.leftover.R
 import app.leftover.data.Accent
-import app.leftover.data.AppFont
 import app.leftover.data.ThemeMode
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 
 @Immutable
 data class LeftoverColors(
@@ -56,67 +53,89 @@ data class LeftoverColors(
     val chipSelected: Color,
     val onChipSelected: Color,
     val isDark: Boolean,
-    /** The tab bar's soft pill, a lighter wash of the ground. */
-    val barPill: Color = Color(0x8CFFFFFF),
-)
+    /** The other series in a chart, beside [ink]. */
+    val second: Color,
+    /** The floating tab bar. */
+    val barPill: Color = Color(0xFFFFFFFF),
+) {
+    /**
+     * The colours for what's drawn on a [hero] card: the page's main number. The card is ink with a lime number in light
+     * mode, and lime with an ink number in the dark.
+     */
+    fun onHeroCard(): LeftoverColors =
+        if (isDark) copy(
+            ground = hero, surface = Color.White.copy(alpha = 0.34f), surfaceAlt = Color.White.copy(alpha = 0.34f), hairline = onHero.copy(alpha = 0.16f), border = onHero.copy(alpha = 0.22f),
+            ink = onHero, muted = onHeroMuted, subtle = onHeroMuted, lime = onHero, limeDeep = onHero, onLime = hero, ember = Color(0xFF9C2F08), emberText = Color(0xFF8A2A05), emberBg = Color.White.copy(alpha = 0.45f),
+            positive = onHero, track = onHero.copy(alpha = 0.16f), chipSelected = onHero, onChipSelected = hero, second = onHeroMuted, isDark = false,
+        ) else copy(
+            ground = hero, surface = Color(0xFF2E342A), surfaceAlt = Color(0xFF2E342A), hairline = Color(0xFF3A4033), border = Color(0xFF3A4033), ink = onHero, muted = onHeroMuted, subtle = Color(0xFF7D8374),
+            emberText = Color(0xFFF6B08A), emberBg = Color(0xFF3F2A1D), positive = lime, track = Color(0xFF3A4033), chipSelected = lime, onChipSelected = onLime, second = onHeroMuted, isDark = true,
+        )
+
+    /** The colours at the top of a main page: ink with a lime number, a step up from the page itself in the dark. */
+    fun onTop(): LeftoverColors =
+        if (isDark) copy(ground = surface, surface = hairline, surfaceAlt = hairline, hairline = border, track = border, heroNumber = lime, hero = surface, onHero = ink, onHeroMuted = muted) else onHeroCard()
+
+    /** Quieter tones for the parts of a bar, from the strongest, where [ink] or [lime] is the part that matters. */
+    val shades: List<Color> get() = if (isDark) listOf(Color(0xFF9AA08E), Color(0xFFB9A8F5), Color(0xFF565D4D)) else listOf(Color(0xFFE5B04F), Color(0xFFB9A8F5), Color(0xFFCBCDC0))
+}
 
 /**
- * Sunny: a yellow ground, white cards, near-black buttons and selected chips, bold black numbers. Red and blue for
- * warnings and info, green for money coming in.
+ * Leftover in lime and ink: a pale ivory page, white cards, and one ink card per page for its main number in lime.
+ * Categories and features each have a soft tint. Orange means a warning or a number below zero, and nothing else.
  */
 val LightColors = LeftoverColors(
-    ground = Color(0xFFFED137), surface = Color(0xFFFFFFFF), surfaceAlt = Color(0xFFFFF7DA),
-    hairline = Color(0xFFF0EDE3), border = Color(0xFFE9DFBE), ink = Color(0xFF16181B), muted = Color(0xFF55534C),
-    subtle = Color(0xFFA9A497), lime = Color(0xFF16181B), limeDeep = Color(0xFF16181B), onLime = Color(0xFFFFFFFF),
-    lavender = Color(0xFFDDE7FF), lavenderInk = Color(0xFF1A3A9E), lavenderMuted = Color(0xFF336CFC),
-    ember = Color(0xFFE8262B), emberText = Color(0xFFB0131A), emberBg = Color(0xFFFFE0E1), positive = Color(0xFF1B7F45),
-    track = Color(0xFFF2EFE6), hero = Color(0xFFFFFFFF), onHero = Color(0xFF16181B), onHeroMuted = Color(0xFF55534C),
-    heroNumber = Color(0xFF16181B), chipSelected = Color(0xFF16181B), onChipSelected = Color(0xFFFFFFFF), isDark = false,
-    barPill = Color(0xFFFCE59D),
+    ground = Color(0xFFF8F8F2), surface = Color(0xFFFFFFFF), surfaceAlt = Color(0xFFF1F1E8),
+    hairline = Color(0xFFEAE9E0), border = Color(0xFFDCDBD0), ink = Color(0xFF20251B), muted = Color(0xFF5E6356),
+    subtle = Color(0xFFA9AD9E), lime = Color(0xFFD6F478), limeDeep = Color(0xFFB7DB3E), onLime = Color(0xFF20251B),
+    lavender = Color(0xFFE4DDFB), lavenderInk = Color(0xFF2A2160), lavenderMuted = Color(0xFF564A94),
+    ember = Color(0xFFE8692E), emberText = Color(0xFFA83C0C), emberBg = Color(0xFFFCE3D3), positive = Color(0xFF3F6410),
+    track = Color(0xFFECEBE2), hero = Color(0xFF20251B), onHero = Color(0xFFF2F2EA), onHeroMuted = Color(0xFFB4B9A8),
+    heroNumber = Color(0xFFD6F478), chipSelected = Color(0xFF20251B), onChipSelected = Color(0xFFF8F8F2), isDark = false,
+    second = Color(0xFFB7DB3E),
 )
 
 val DarkColors = LeftoverColors(
     ground = Color(0xFF12150F), surface = Color(0xFF1D2219), surfaceAlt = Color(0xFF252B20),
-    hairline = Color(0xFF2C3326), border = Color(0xFF343C2D), ink = Color(0xFFF2F2EA), muted = Color(0xFFA9AE9F),
-    subtle = Color(0xFF6B7064), lime = Color(0xFFFED137), limeDeep = Color(0xFFE5B81E), onLime = Color(0xFF20251B),
+    hairline = Color(0xFF2C3326), border = Color(0xFF3B4433), ink = Color(0xFFF2F2EA), muted = Color(0xFFA9AE9F),
+    subtle = Color(0xFF747A6B), lime = Color(0xFFD6F478), limeDeep = Color(0xFFD6F478), onLime = Color(0xFF20251B),
     lavender = Color(0xFF2A2540), lavenderInk = Color(0xFFE9E3FF), lavenderMuted = Color(0xFFC9BEFA),
-    ember = Color(0xFFE8692E), emberText = Color(0xFFF6B08A), emberBg = Color(0xFF3A2418), positive = Color(0xFFC5E86B),
-    track = Color(0xFF2C3326), hero = Color(0xFFFED137), onHero = Color(0xFF20251B), onHeroMuted = Color(0xFF3A4033),
-    heroNumber = Color(0xFF20251B), chipSelected = Color(0xFFFED137), onChipSelected = Color(0xFF20251B), isDark = true,
+    ember = Color(0xFFF07F45), emberText = Color(0xFFF6B08A), emberBg = Color(0xFF3A2418), positive = Color(0xFFC5E86B),
+    track = Color(0xFF2C3326), hero = Color(0xFFD6F478), onHero = Color(0xFF20251B), onHeroMuted = Color(0xFF3F4636),
+    heroNumber = Color(0xFF20251B), chipSelected = Color(0xFFD6F478), onChipSelected = Color(0xFF20251B), isDark = true,
+    second = Color(0xFF8A907E), barPill = Color(0xFF1D2219),
 )
 
-/** Dark mode on true black, for OLED screens: the ground goes to #000 and surfaces step up from it. */
+/** Dark mode on true black, for OLED screens: the page goes to #000 and the cards step up from it. */
 val BlackColors = DarkColors.copy(
-    ground = Color(0xFF000000), surface = Color(0xFF0E100C), surfaceAlt = Color(0xFF161A13),
-    hairline = Color(0xFF1E231A), border = Color(0xFF262C21), track = Color(0xFF1E231A),
+    ground = Color(0xFF000000), surface = Color(0xFF11140E), surfaceAlt = Color(0xFF191D15),
+    hairline = Color(0xFF20251B), border = Color(0xFF2C3326), track = Color(0xFF20251B), barPill = Color(0xFF151912),
 )
 
-/** One tile colour and one chart colour per category, used everywhere the category appears. */
-@Immutable
-data class CategoryColor(val tile: Color, val bar: Color)
-
+/** The colour each category has: [of] in charts and budgets, and the soft [tile] behind its icon. */
 object CategoryPalette {
-    private val light = mapOf(
-        "peach" to CategoryColor(Color(0xFFFCE3D3), Color(0xFFF2A97E)),
-        "sand" to CategoryColor(Color(0xFFF1EAD8), Color(0xFFC9B48A)),
-        "mint" to CategoryColor(Color(0xFFDDF1E6), Color(0xFF8CC9A6)),
-        "sky" to CategoryColor(Color(0xFFDCEBF7), Color(0xFF8DB8DE)),
-        "lavender" to CategoryColor(Color(0xFFE4DDFB), Color(0xFFB9A8F5)),
-        "pistachio" to CategoryColor(Color(0xFFE3F0C9), Color(0xFFA9CC5E)),
-        "rose" to CategoryColor(Color(0xFFF8DDE6), Color(0xFFE79AB3)),
-        "butter" to CategoryColor(Color(0xFFFBE9B7), Color(0xFFE5C04F)),
-        "grey" to CategoryColor(Color(0xFFECECE3), Color(0xFFB9BDB0)),
-        "lime" to CategoryColor(Color(0xFFD6F478), Color(0xFFB7DB3E)),
-    )
-    val keys: List<String> = light.keys.toList()
+    private class Tone(val tile: Color, val bar: Color)
 
-    fun of(key: String, dark: Boolean): CategoryColor {
-        val base = light[key] ?: light.getValue("grey")
-        return if (dark) CategoryColor(tile = base.bar.copy(alpha = 0.22f), bar = base.bar) else base
-    }
+    private val tones = linkedMapOf(
+        "peach" to Tone(Color(0xFFFCE3D3), Color(0xFFF2A97E)), "sand" to Tone(Color(0xFFF1EAD8), Color(0xFFC9B48A)),
+        "mint" to Tone(Color(0xFFDDF1E6), Color(0xFF8CC9A6)), "sky" to Tone(Color(0xFFDCEBF7), Color(0xFF8DB8DE)),
+        "lavender" to Tone(Color(0xFFE4DDFB), Color(0xFFB9A8F5)), "pistachio" to Tone(Color(0xFFE3F0C9), Color(0xFFA9CC5E)),
+        "rose" to Tone(Color(0xFFF8DDE6), Color(0xFFE79AB3)), "butter" to Tone(Color(0xFFFBE9B7), Color(0xFFE5C04F)),
+        "grey" to Tone(Color(0xFFECECE3), Color(0xFFB9BDB0)), "lime" to Tone(Color(0xFFD6F478), Color(0xFFB7DB3E)),
+    )
+    val keys: List<String> = tones.keys.toList()
+
+    private fun tone(key: String) = tones[key] ?: tones.getValue("grey")
+    fun of(key: String): Color = tone(key).bar
+    fun tile(key: String, dark: Boolean): Color = if (dark) tone(key).bar.copy(alpha = 0.22f) else tone(key).tile
+
+    /** A soft tint for a feature's icon, always the same one for the same [name]. */
+    fun forName(name: String): String = FEATURES[Math.floorMod(name.hashCode(), FEATURES.size)]
+    private val FEATURES = listOf("sky", "butter", "mint", "peach", "lavender", "pistachio", "sand", "rose")
 }
 
 object Radius {
+    val button = RoundedCornerShape(percent = 50)
     val xs = RoundedCornerShape(8.dp)
     val sm = RoundedCornerShape(12.dp)
     val md = RoundedCornerShape(16.dp)
@@ -134,26 +153,12 @@ private fun variable(res: Int, weight: Int) = Font(
 
 private fun family(res: Int) = FontFamily(variable(res, 400), variable(res, 500), variable(res, 600), variable(res, 700), variable(res, 800))
 
-val Manrope = family(R.font.manrope)
-private val Bricolage = family(R.font.bricolage)
-private val Jakarta = family(R.font.jakarta)
+val Figtree = family(R.font.figtree)
 
-/** The two families a font choice uses: one for big numbers and titles, one for everything you read. */
-private fun families(font: AppFont): Pair<FontFamily, FontFamily> = when (font) {
-    AppFont.MANROPE -> Manrope to Manrope
-    AppFont.BRICOLAGE -> Bricolage to Manrope
-    AppFont.JAKARTA -> Jakarta to Jakarta
-}
-
-/** The display family of a choice, for previews in Settings. */
-fun previewFamily(font: AppFont): FontFamily = families(font).first
-
-/** One complete type scale for a font choice. */
-class TypeScale(font: AppFont) {
-    private val display = families(font).first
-    private val text = families(font).second
-    private fun style(family: FontFamily, size: Int, weight: Int, tracking: Double = 0.0, line: Double? = null) = TextStyle(
-        fontFamily = family,
+/** Type scale: 12 · 13 · 15 · 17 · 20 · 26 · 36 · 48 · 64, all in Figtree with tabular figures, so amounts line up. 12 is only for short bold labels; anything read as a sentence is 13 or more. Size sets things apart more than weight does. */
+object Type {
+    private fun style(size: Int, weight: Int, tracking: Double = 0.0, line: Double? = null) = TextStyle(
+        fontFamily = Figtree,
         fontSize = size.sp,
         fontWeight = FontWeight(weight),
         letterSpacing = tracking.em,
@@ -161,56 +166,30 @@ class TypeScale(font: AppFont) {
         fontFeatureSettings = "tnum",
     )
 
-    val display64 = style(display, 64, 800, -0.045, 1.0)
-    val display48 = style(display, 48, 800, -0.04, 1.05)
-    val display36 = style(display, 36, 800, -0.035, 1.08)
-    val h1 = style(display, 28, 800, -0.02, 1.15)
-    val h2 = style(display, 22, 800, -0.01, 1.2)
-    val title = style(display, 18, 800, line = 1.3)
-    val body = style(text, 15, 500, line = 1.45)
-    val bodyStrong = style(text, 15, 700, line = 1.4)
-    val caption = style(text, 13, 600, line = 1.4)
-    val captionBold = style(text, 13, 700, line = 1.4)
-    val bodyExtra = style(text, 15, 800, line = 1.4)
-    val small = style(text, 12, 600, line = 1.35)
-    val smallBold = style(text, 12, 700, line = 1.35)
-    val label = style(text, 12, 700, 0.08, 1.3)
-    val keypad = style(text, 22, 700)
+    val display64 = style(64, 600, -0.045, 1.0)
+    val display48 = style(48, 600, -0.04, 1.05)
+    val display36 = style(36, 600, -0.035, 1.08)
+    val h1 = style(26, 700, -0.02, 1.2)
+    val h2 = style(20, 700, -0.01, 1.25)
+    val title = style(17, 700, -0.005, 1.3)
+    val body = style(15, 500, line = 1.45)
+    val bodyStrong = style(15, 600, line = 1.4)
+    val caption = style(13, 500, line = 1.4)
+    val captionBold = style(13, 600, line = 1.4)
+    val bodyExtra = style(15, 600, line = 1.4)
+    val small = style(13, 500, line = 1.35)
+    val smallBold = style(13, 600, line = 1.35)
+    /** Names under the tab bar's icons, and choices when four or more share a row. */
+    val tab = style(12, 600, line = 1.35)
+    val label = style(12, 700, 0.08, 1.3)
+    val keypad = style(26, 500)
 }
 
-/**
- * Type scale: 12 · 13 · 15 · 18 · 22 · 28 · 36 · 48 · 64, tabular figures throughout. The font follows the choice in
- * Settings → Appearance; reading a style here inside a composable re-reads it when that choice changes.
- */
-object Type {
-    private val scales = HashMap<AppFont, TypeScale>()
-    private var font by mutableStateOf(AppFont.MANROPE)
-
-    fun use(choice: AppFont) { font = choice }
-    private val s: TypeScale get() = scales.getOrPut(font) { TypeScale(font) }
-
-    val display64 get() = s.display64
-    val display48 get() = s.display48
-    val display36 get() = s.display36
-    val h1 get() = s.h1
-    val h2 get() = s.h2
-    val title get() = s.title
-    val body get() = s.body
-    val bodyStrong get() = s.bodyStrong
-    val caption get() = s.caption
-    val captionBold get() = s.captionBold
-    val bodyExtra get() = s.bodyExtra
-    val small get() = s.small
-    val smallBold get() = s.smallBold
-    val label get() = s.label
-    val keypad get() = s.keypad
-}
-
-/** The accent swaps the brand highlight only: hero number, primary buttons, rings, selected tabs. Meaning colours never change. */
+/** The accent swaps the highlight only: the big number, main buttons, rings and selected tabs. Meaning colours never change. */
 data class AccentColor(val fill: Color, val deep: Color)
 
 fun accentOf(accent: Accent): AccentColor = when (accent) {
-    Accent.LIME -> AccentColor(Color(0xFFFED137), Color(0xFFE5B81E))
+    Accent.LIME -> AccentColor(Color(0xFFD6F478), Color(0xFFB7DB3E))
     Accent.LAVENDER -> AccentColor(Color(0xFFC9BEFA), Color(0xFF9F8DF2))
     Accent.PEACH -> AccentColor(Color(0xFFF6C2A0), Color(0xFFEB9A66))
     Accent.SKY -> AccentColor(Color(0xFFAFCFEA), Color(0xFF7FAEDB))
@@ -219,21 +198,35 @@ fun accentOf(accent: Accent): AccentColor = when (accent) {
 private fun LeftoverColors.withAccent(accent: Accent): LeftoverColors {
     if (accent == Accent.LIME) return this
     val a = accentOf(accent)
-    return if (isDark) copy(lime = a.fill, limeDeep = a.deep, hero = a.fill, chipSelected = a.fill)
-    // In light mode the accent is the page colour itself, like Sunny's yellow.
-    else copy(ground = a.fill, barPill = Color.White.copy(alpha = 0.55f))
+    // In the dark the main card is the accent itself; in light it's ink with an accent number.
+    return copy(
+        lime = a.fill, limeDeep = if (isDark) a.fill else a.deep, second = if (isDark) second else a.deep,
+        hero = if (isDark) a.fill else hero, heroNumber = if (isDark) heroNumber else a.fill, chipSelected = if (isDark) a.fill else chipSelected,
+    )
 }
 
 private val LocalColors = staticCompositionLocalOf { LightColors }
+
+/** Draws [content] in the colours that read on a hero card. */
+@Composable
+fun OnHero(content: @Composable () -> Unit) {
+    val page = LocalColors.current
+    CompositionLocalProvider(LocalColors provides remember(page) { page.onHeroCard() }, content = content)
+}
+
+/** Draws [content] in the colours that read at the top of a main page. */
+@Composable
+fun OnTop(content: @Composable () -> Unit) {
+    val page = LocalColors.current
+    CompositionLocalProvider(LocalColors provides remember(page) { page.onTop() }, content = content)
+}
 
 object Leftover {
     val colors: LeftoverColors @Composable get() = LocalColors.current
 }
 
 @Composable
-fun LeftoverTheme(mode: ThemeMode = ThemeMode.SYSTEM, pureBlack: Boolean = false, accent: Accent = Accent.LIME, font: AppFont = AppFont.MANROPE, content: @Composable () -> Unit) {
-    // Set before any child reads a style, so the first frame already uses the chosen font.
-    remember(font) { Type.use(font); font }
+fun LeftoverTheme(mode: ThemeMode = ThemeMode.SYSTEM, pureBlack: Boolean = false, accent: Accent = Accent.LIME, content: @Composable () -> Unit) {
     val dark = when (mode) {
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
         ThemeMode.LIGHT -> false

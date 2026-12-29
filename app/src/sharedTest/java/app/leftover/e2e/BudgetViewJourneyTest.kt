@@ -13,23 +13,25 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** The Budgets page can count by week or calendar month instead of by pay cycle, and remembers the choice. */
+/** Budgets run payday to payday. Someone who chose weeks or months before keeps that, and can go back. */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
 class BudgetViewJourneyTest : JourneyBase() {
-    @Test fun switchBudgetsToWeeklyAndMonthly() {
+    @Test fun anEarlierWeeklyChoiceStillWorks() {
+        runBlocking { app.settings.setBudgetView(BudgetView.WEEKLY) }
         launchHome()
-        navigate { compose.onNodeWithText("Plan").performClick() }
+        navigate { tab("Plan").performClick() }
         compose.waitUntilAtLeastOneExists(hasText("Weekly"), 10_000)
-        compose.onNodeWithText("This cycle", substring = true).performScrollTo().assertExists()
-
-        compose.onNodeWithText("Weekly").performScrollTo().performClick()
         compose.waitUntilAtLeastOneExists(hasText("This week", substring = true), 10_000)
         compose.onNodeWithText("scaled to these days", substring = true).assertExists()
-        assertEquals(BudgetView.WEEKLY, runBlocking { app.settings.settings.first().budgetView })
 
         compose.onNodeWithText("Monthly").performScrollTo().performClick()
         compose.waitUntilAtLeastOneExists(hasText("This month", substring = true), 10_000)
         assertEquals(BudgetView.MONTHLY, runBlocking { app.settings.settings.first().budgetView })
+
+        // Back to payday, and the other two step out of the way.
+        compose.onNodeWithText("Payday").performScrollTo().performClick()
+        compose.waitUntilAtLeastOneExists(hasText("This cycle", substring = true), 10_000)
+        compose.onNodeWithText("Weekly").assertDoesNotExist()
     }
 }

@@ -1,5 +1,35 @@
 package app.leftover.ui.add
 
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.stateDescription
+import app.leftover.data.db.CategoryEntity
+import app.leftover.domain.CategoryPick
+import app.leftover.domain.CategoryShelf
+import app.leftover.domain.QuickPicks
+import app.leftover.ui.components.DateSheet
+import app.leftover.ui.components.NewCategorySheet
+import app.leftover.ui.components.PickTile
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import app.leftover.data.db.canSpend
+import androidx.activity.compose.BackHandler
+import app.leftover.ui.components.SheetHandle
+import app.leftover.ui.components.sheet
+import app.leftover.ui.components.RisingSheet
+import app.leftover.ui.theme.Motion
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.LaunchedEffect
@@ -7,8 +37,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.graphics.Color
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.selectable
 import app.leftover.data.db.TxSource
 import app.leftover.domain.SmsPolicy
 import app.leftover.domain.toLocalDate
@@ -17,7 +45,6 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.asImageBitmap
 import app.leftover.data.db.TemplateEntity
 import androidx.compose.foundation.background
-import app.leftover.ui.components.Divider
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -36,7 +63,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
@@ -58,6 +84,7 @@ import app.leftover.data.db.CategoryKind
 import app.leftover.ui.UiFormat
 import app.leftover.data.db.TransactionEntity
 import app.leftover.data.db.TxType
+import app.leftover.domain.AmountCalculator
 import app.leftover.domain.KeypadInput
 import app.leftover.domain.Money
 import app.leftover.ui.Toast
@@ -74,7 +101,7 @@ import app.leftover.ui.theme.Type
 import java.time.LocalDate
 import java.time.ZoneId
 
-private val kinds = listOf("Expense", "Income", "Transfer", "Split")
+private val kinds = listOf("Expense", "Income", "Transfer")
 
 /**
  * The fast-entry screen: amount first on a custom keypad, then a category, then Save.
@@ -87,18 +114,20 @@ fun QuickAddScreen(
     onClose: () -> Unit,
     onSave: (TransactionEntity, Toast, Set<Long>) -> Unit,
     onAddTag: (String) -> Unit,
-    onAddCategory: (String, CategoryKind) -> Unit,
+    onAddCategory: (CategoryEntity) -> Unit,
     onSaveTemplate: (TemplateEntity) -> Unit,
     onDeleteTemplate: (Long) -> Unit,
     initialKind: String = "Expense",
     draft: EntryDraft? = null,
     onOpenVoice: () -> Unit = {},
-    onOpenSplit: () -> Unit = {},
+    onOpenImport: () -> Unit = {},
 ) {
     val c = Leftover.colors
     val ledger = snapshot.ledger
     var kind by rememberSaveable { mutableStateOf(initialKind) }
-    var digits by rememberSaveable { mutableStateOf("") }
+    // What was typed, which can be a sum ("450+36"); [digits] is the amount it comes to.
+    var typed by rememberSaveable { mutableStateOf("") }
+    val digits = AmountCalculator.digits(typed)
     var categoryId by rememberSaveable { mutableStateOf<Long?>(null) }
     var accountId by rememberSaveable { mutableStateOf<Long?>(null) }
     var toAccountId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -110,14 +139,15 @@ fun QuickAddScreen(
     var scanned by remember { mutableStateOf<EntryDraft?>(null) }
     var scannedTime by rememberSaveable { mutableStateOf<Int?>(null) }
     var reading by remember { mutableStateOf(false) }
+    // The keypad gives way to the things used now and then: other ways in, receipt, tags, templates.
+    var details by rememberSaveable { mutableStateOf(false) }
 
     /** Fills the form from a read screenshot. The person checks everything before saving. */
     fun apply(d: EntryDraft) {
         scanned = d
         receipt = d.receipt ?: receipt
         if (d.income) kind = "Income"
-        // Quick add keeps whole rupees, so ₹1,250.50 comes in as 1,251.
-        d.amount?.let { digits = ((it + 50) / 100).coerceAtMost(9_999_999).toString() }
+        d.amount?.let { typed = Money.toInput(it.coerceAtMost(999_999_999)); details = true }
         if (d.merchant.isNotBlank()) merchant = d.merchant
         if (d.note.isNotBlank() && note.isBlank()) note = d.note
         d.date?.let { daysAgo = java.time.temporal.ChronoUnit.DAYS.between(it, LocalDate.now()).toInt().coerceAtLeast(0) }
@@ -128,6 +158,7 @@ fun QuickAddScreen(
                 ?: categoryId
         }
     }
+    val pickScreenshot = rememberScreenshotPicker(onReading = { reading = it; if (it) details = true }, onRead = ::apply)
     var draftApplied by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(draft) { if (draft != null && !draftApplied) { apply(draft); draftApplied = true } }
     var tagIds by rememberSaveable { mutableStateOf(emptySet<Long>()) }
@@ -135,6 +166,7 @@ fun QuickAddScreen(
     var waitingForTag by rememberSaveable { mutableStateOf<String?>(null) }
     var deleting by rememberSaveable { mutableStateOf<Long?>(null) }
     var savedAsTemplate by rememberSaveable { mutableStateOf(false) }
+    var choosing by rememberSaveable { mutableStateOf(false) }
     var newCategory by rememberSaveable { mutableStateOf<String?>(null) }
     var waitingForCategory by rememberSaveable { mutableStateOf<String?>(null) }
     var pickingDate by rememberSaveable { mutableStateOf(false) }
@@ -146,18 +178,24 @@ fun QuickAddScreen(
         waitingForTag?.let { name -> snapshot.tags.firstOrNull { it.name.equals(name, true) }?.let { tagIds = tagIds + it.id; waitingForTag = null } }
     }
 
-    val spendAccounts = snapshot.accounts.filter { it.type != app.leftover.data.db.AccountType.SAVINGS && !it.archived }
+    val spendAccounts = snapshot.accounts.filter { !it.archived && (it.type.canSpend || (kind == "Transfer" && it.type != app.leftover.data.db.AccountType.SAVINGS)) }
     val fromAccount = spendAccounts.firstOrNull { it.id == accountId } ?: spendAccounts.firstOrNull()
     val toAccount = spendAccounts.firstOrNull { it.id == toAccountId && it.id != fromAccount?.id } ?: spendAccounts.firstOrNull { it.id != fromAccount?.id }
-    // Categories you used most recently come first, so the usual one is a tap away.
-    val lastUsed = remember(snapshot.transactions) {
-        val order = HashMap<Long, Int>()
-        snapshot.transactions.sortedByDescending { it.occurredAt }.forEachIndexed { i, tx -> tx.categoryId?.let { order.putIfAbsent(it, i) } }
-        order
-    }
     val categories = snapshot.categories.filter { !it.hidden && it.kind == if (kind == "Income") CategoryKind.INCOME else CategoryKind.EXPENSE }
-        .sortedWith(compareBy({ lastUsed[it.id] ?: Int.MAX_VALUE }, { it.sortOrder }))
     val selectedCategory = categories.firstOrNull { it.id == categoryId }
+
+    val ideas = remember(snapshot.categories, kind) { if (kind == "Income") emptyList() else CategoryShelf.ideas(snapshot.categories) }
+    // What's picked now, and the four tiles, which always include it.
+    val picked = selectedCategory?.let { CategoryPick(it, merchant) }
+    val usual = remember(snapshot.transactions, categories) { QuickPicks.of(snapshot.transactions, categories) }
+    val tiles = if (picked == null || picked in usual) usual else usual.take(3) + picked
+    /** A place also names the entry. What a screenshot read stays unless you pick another place. */
+    fun pick(p: CategoryPick) {
+        if (p.category.id != 0L) categoryId = p.category.id
+        else { onAddCategory(p.category); waitingForCategory = p.category.name }
+        if (p.place.isNotEmpty()) merchant = p.place else if (scanned == null) merchant = ""
+        choosing = false
+    }
 
     val amount = KeypadInput.toPaise(digits)
     val safe = remember(ledger) { app.leftover.domain.SafeToday.of(ledger) }
@@ -170,176 +208,182 @@ fun QuickAddScreen(
     val needsCategory = kind != "Transfer"
     val ready = amount > 0 && fromAccount != null && (!needsCategory || selectedCategory != null) && (kind != "Transfer" || toAccount != null)
 
-    Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding().imePadding().navigationBarsPadding().padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 16.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            BackButton(onClose, "Close", close = true)
-            Text("Add", style = Type.h2, color = c.ink, modifier = Modifier.weight(1f))
-            app.leftover.ui.components.IconTile(LeftoverIcons.Mic, onOpenVoice, "Say it instead")
-        }
-        Spacer(Modifier.height(10.dp))
-        // Split hands over to the split-bill page, where the people and shares are chosen.
-        Segmented(kinds, kind, { if (it == "Split") onOpenSplit() else { kind = it; categoryId = null } }, Modifier.fillMaxWidth())
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            Spacer(Modifier.height(10.dp))
-            AmountDisplay(digits, sign = if (kind == "Income") "+" else if (kind == "Expense" && digits.isNotEmpty()) "−" else "", signColor = if (kind == "Income") c.positive else c.muted)
-            Spacer(Modifier.height(8.dp))
-            val hidden = snapshot.settings.hideBalances
-            val over = kind == "Expense" && if (daysAgo == 0) app.leftover.domain.SafeTodayCopy.goesOver(safe, amount) else after < 0
-            Text(
-                text = when {
-                    kind == "Transfer" -> "Transfers don't change what you can spend"
-                    kind == "Expense" && daysAgo == 0 -> app.leftover.domain.SafeTodayCopy.impact(safe, amount, hidden)
-                    hidden -> "Left to spend updates when you save"
-                    else -> "Left to spend: ${Money.format(before)} → ${Money.format(after)}"
-                },
-                style = Type.captionBold, color = if (over) c.emberText else c.ink,
-                modifier = Modifier.align(Alignment.CenterHorizontally).clip(Radius.pill).background(if (over) c.emberBg else c.track).padding(horizontal = 12.dp, vertical = 6.dp),
-            )
-            Spacer(Modifier.height(14.dp))
-            if (kind == "Expense" && snapshot.templates.isNotEmpty()) {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(snapshot.templates, key = { it.id }) { t ->
-                        Chip("${t.name} · ${Money.format(t.amount)}", false, {
-                            digits = (t.amount / 100).toString(); categoryId = t.categoryId; merchant = t.merchant; t.accountId?.let { accountId = it }; if (note.isBlank()) note = ""
-                        }, icon = LeftoverIcons.Plus, onLongClick = { deleting = t.id })
-                    }
+    // The keypad's other side: other ways to add, and what's only wanted now and then.
+    val detailsPanel = @Composable {
+        Column(Modifier.fillMaxWidth().heightIn(min = 232.dp, max = 300.dp).verticalScroll(rememberScrollState()).padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (receipt == null && scanned == null && !reading) {
+                Text("Other ways to add", style = Type.caption, color = c.muted)
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Chip("Say it", false, onOpenVoice, icon = LeftoverIcons.Mic, role = Role.Button)
+                    Chip("Screenshot", false, pickScreenshot, icon = LeftoverIcons.Image, role = Role.Button)
+                    Chip("Statement", false, onOpenImport, icon = LeftoverIcons.Import, role = Role.Button)
                 }
-                deleting?.let { id ->
-                    val t = snapshot.templates.firstOrNull { it.id == id }
-                    if (t != null) {
-                        Spacer(Modifier.height(8.dp))
-                        Row(Modifier.fillMaxWidth().clip(Radius.md).background(c.emberBg).padding(start = 14.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Delete “${t.name}”?", style = Type.captionBold, color = c.emberText, modifier = Modifier.weight(1f))
-                            Chip("Keep", false, { deleting = null })
-                            Chip("Delete", true, { onDeleteTemplate(id); deleting = null })
-                        }
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-            }
-            if (needsCategory) {
-                // One line you swipe along, instead of four wrapped lines: the whole form then fits above the keypad.
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    categories.forEach { cat -> Chip(cat.name, categoryId == cat.id, { categoryId = cat.id }, icon = LeftoverIcons.forKey(cat.icon)) }
-                    Chip("New", false, { newCategory = if (newCategory == null) "" else null }, icon = LeftoverIcons.Plus, dashed = true)
-                }
-                newCategory?.let { name ->
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.weight(1f)) { NoteField(name, hint = "Name this category") { newCategory = it.take(20) } }
-                        Chip("Add", true, {
-                            if (name.isNotBlank() && categories.none { it.name.equals(name.trim(), true) }) {
-                                onAddCategory(name.trim(), if (kind == "Income") CategoryKind.INCOME else CategoryKind.EXPENSE)
-                                waitingForCategory = name.trim(); newCategory = null
-                            }
-                        })
-                    }
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-            // Account and date share one card: a label column on the left, the same edges as the fields below.
-            Column(Modifier.fillMaxWidth().clip(Radius.lg).background(c.surface).border(1.dp, c.hairline, Radius.lg).padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                AccountRow(if (kind == "Transfer") "From" else if (kind == "Income") "Received in" else "Paid from", spendAccounts.map { it.id to it.name }, fromAccount?.id) { accountId = it }
-                if (kind == "Transfer") {
-                    AccountRow("To", spendAccounts.filter { it.id != fromAccount?.id }.map { it.id to it.name }, toAccount?.id) { toAccountId = it }
-                }
-                Divider()
-                DateStrip(daysAgo, onPick = { daysAgo = it }, onOther = { pickingDate = true })
-            }
-            if (pickingDate) {
-                val todayUtc = LocalDate.now().atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
-                val state = androidx.compose.material3.rememberDatePickerState(
-                    initialSelectedDateMillis = LocalDate.now().minusDays(daysAgo.toLong()).atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli(),
-                    selectableDates = object : androidx.compose.material3.SelectableDates {
-                        override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis <= todayUtc
-                    },
-                )
-                androidx.compose.material3.DatePickerDialog(
-                    onDismissRequest = { pickingDate = false },
-                    confirmButton = {
-                        androidx.compose.material3.TextButton(onClick = {
-                            state.selectedDateMillis?.let { ms ->
-                                val picked = java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneOffset.UTC).toLocalDate()
-                                daysAgo = java.time.temporal.ChronoUnit.DAYS.between(picked, LocalDate.now()).toInt().coerceAtLeast(0)
-                            }
-                            pickingDate = false
-                        }) { Text("Done") }
-                    },
-                    dismissButton = { androidx.compose.material3.TextButton(onClick = { pickingDate = false }) { Text("Cancel") } },
-                ) { androidx.compose.material3.DatePicker(state = state) }
-            }
-            Spacer(Modifier.height(12.dp))
-            NoteField(note) { note = it }
-            // Receipt, tags and templates are used now and then: one row opens them, so the usual spend is amount, category, save.
-            var more by rememberSaveable { mutableStateOf(false) }
-            val showMore = more || receipt != null || scanned != null || tagIds.isNotEmpty() || newTag != null || deleting != null
-            if (kind != "Transfer" && !showMore) {
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(Radius.md).clickable(role = androidx.compose.ui.semantics.Role.Button) { more = true }.padding(horizontal = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Icon(LeftoverIcons.Plus, null, tint = c.muted, modifier = Modifier.size(16.dp))
-                    Text("Receipt, tags or a template", style = Type.captionBold, color = c.muted)
-                }
-            }
-            if (kind != "Transfer" && showMore) {
-                Spacer(Modifier.height(12.dp))
+            } else if (kind != "Transfer") {
                 ScreenshotRow(
                     receipt, scanned, reading, amount, ledger,
-                    onReading = { reading = it }, onRead = ::apply,
+                    onPick = pickScreenshot,
                     onRemove = { receipt = null; scanned = null; scannedTime = null },
                 )
             }
-            if (kind != "Transfer" && showMore) {
-                Spacer(Modifier.height(8.dp))
-                // Label and chips on one line, with the label in the same column as "Paid from".
+            if (kind != "Transfer") {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Tags", style = Type.captionBold, color = c.muted, modifier = Modifier.width(78.dp).padding(start = 4.dp))
+                Text("Trip", style = Type.captionBold, color = c.muted, modifier = Modifier.padding(end = 4.dp))
                 Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    snapshot.tags.forEach { tag -> Chip("#${tag.name}", tag.id in tagIds, { tagIds = if (tag.id in tagIds) tagIds - tag.id else tagIds + tag.id }, role = androidx.compose.ui.semantics.Role.Checkbox) }
-                    Chip(if (newTag == null) "New tag" else "Cancel", false, { newTag = if (newTag == null) "" else null }, icon = if (newTag == null) LeftoverIcons.Plus else null)
+                    snapshot.tags.forEach { tag -> Chip(tag.name, tag.id in tagIds, { tagIds = if (tag.id in tagIds) tagIds - tag.id else tagIds + tag.id }, role = androidx.compose.ui.semantics.Role.Checkbox) }
+                    Chip(if (newTag == null) "New trip" else "Cancel", false, { newTag = if (newTag == null) "" else null }, icon = if (newTag == null) LeftoverIcons.Plus else null)
                 }
                 }
                 newTag?.let { name ->
                     Spacer(Modifier.height(8.dp))
                     Row(Modifier.fillMaxWidth().height(48.dp).clip(Radius.md).background(c.surface).border(1.dp, c.hairline, Radius.md).padding(start = 14.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.weight(1f)) {
-                            if (name.isEmpty()) Text("goa, wedding, birthday", style = Type.body, color = c.muted)
+                            if (name.isEmpty()) Text("Goa, wedding, house move", style = Type.body, color = c.muted)
                             BasicTextField(name, { newTag = it.filter { ch -> ch.isLetterOrDigit() || ch == ' ' }.take(20) }, textStyle = Type.body.copy(color = c.ink), cursorBrush = SolidColor(c.ink), singleLine = true, modifier = Modifier.fillMaxWidth())
                         }
                         Chip("Add", true, { if (name.isNotBlank()) { onAddTag(name.trim()); waitingForTag = name.trim(); newTag = null } })
                     }
                 }
             }
-            if (showMore && kind == "Expense" && amount > 0 && selectedCategory != null && !savedAsTemplate) {
-                Spacer(Modifier.height(12.dp))
+            if (kind == "Expense" && amount > 0 && selectedCategory != null && !savedAsTemplate) {
                 Chip("Save as a template", false, {
                     onSaveTemplate(TemplateEntity(name = note.trim().ifBlank { selectedCategory.name }.take(20), amount = amount, categoryId = selectedCategory.id, merchant = merchant.ifBlank { note.trim() }, accountId = fromAccount?.id))
                     savedAsTemplate = true
                 }, icon = LeftoverIcons.Plus)
-            } else if (savedAsTemplate) {
-                Spacer(Modifier.height(12.dp))
-                Text("Saved. Tap it any time from the row at the top.", style = Type.small, color = c.muted)
+            } else if (savedAsTemplate) Text("Saved. Tap it any time from the row under the amount.", style = Type.small, color = c.muted)
+        }
+    }
+
+    // Which of account or second account is open for picking.
+    var picking by rememberSaveable { mutableStateOf<String?>(null) }
+    val typing = WindowInsets.isImeVisible
+    // Big keys where the phone is tall enough to leave the amount its room.
+    val tall = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
+    val keyHeight = if (tall >= 800) 66.dp else if (tall >= 700) 58.dp else 52.dp
+    // Leaving with something typed asks first; an empty page just closes.
+    var asking by rememberSaveable { mutableStateOf(false) }
+    val leave = { if (typed.isNotEmpty() || note.isNotBlank()) asking = true else onClose() }
+    BackHandler(enabled = !asking && (typed.isNotEmpty() || note.isNotBlank())) { asking = true }
+    app.leftover.ui.components.InkTops.Here()
+    Box(Modifier.fillMaxSize()) {
+    app.leftover.ui.components.InkGround()
+    Column(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
+        // The amount is on ink; what it was for, and the keypad, are on the sheet under it.
+        app.leftover.ui.theme.OnTop {
+        val c = Leftover.colors
+        Column(Modifier.weight(1f).padding(horizontal = 20.dp).padding(top = 12.dp)) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        BackButton(leave, "Close", close = true)
+        // As much room after it as the close button takes before it, so it sits in the middle.
+        Segmented(kinds, kind, { kind = it; categoryId = null; picking = null; if (scanned == null) merchant = "" }, Modifier.weight(1f).padding(end = 54.dp), round = true)
+    }
+    // The amount sits in the middle of the room there is, and scrolls when there isn't enough.
+    BoxWithConstraints(Modifier.weight(1f)) {
+    val room = maxHeight
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = room).padding(vertical = 12.dp), verticalArrangement = Arrangement.Center) {
+        AmountDisplay(digits, sum = if (AmountCalculator.isSum(typed)) AmountCalculator.display(typed) else "", sign = if (kind == "Income") "+" else "", signColor = c.positive)
+        Spacer(Modifier.height(10.dp))
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+            PickPill(if (kind == "Transfer") "From" else null, fromAccount?.name ?: "No account", picking == "from", says = if (kind == "Income") "Received in" else "Paid from") { picking = if (picking == "from") null else "from" }
+            if (kind == "Transfer") PickPill("To", toAccount?.name ?: "Pick one", picking == "to") { picking = if (picking == "to") null else "to" }
+            val day = when (daysAgo) { 0 -> "Today"; 1 -> "Yesterday"; else -> UiFormat.dayMonth(LocalDate.now().minusDays(daysAgo.toLong())) }
+            PickPill(null, day, false, says = "Date") { picking = null; pickingDate = true }
+        }
+        AnimatedContent(picking, transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(90)) }, label = "picker") { which ->
+            when (which) {
+                "from" -> AccountChoices(spendAccounts.map { it.id to it.name }, fromAccount?.id) { accountId = it; picking = null }
+                "to" -> AccountChoices(spendAccounts.filter { it.id != fromAccount?.id }.map { it.id to it.name }, toAccount?.id) { toAccountId = it; picking = null }
+                else -> Spacer(Modifier.fillMaxWidth())
             }
         }
         Spacer(Modifier.height(10.dp))
-        Keypad({ digits = KeypadInput.press(digits, it) }, keyHeight = 50.dp)
-        Spacer(Modifier.height(12.dp))
-        LButton(
-            kind = app.leftover.ui.components.ButtonKind.Lime,
+        val hidden = snapshot.settings.hideBalances
+        val over = kind == "Expense" && if (daysAgo == 0) app.leftover.domain.SafeTodayCopy.goesOver(safe, amount) else after < 0
+        // What it does to today comes up once there's an amount. Its line is kept free so nothing jumps.
+        val says = animateFloatAsState(if (amount > 0) 1f else 0f, tween(220), label = "says")
+        Text(
             text = when {
-                amount <= 0 -> "Enter an amount"
-                needsCategory && selectedCategory == null -> "Pick a category"
-                kind == "Expense" -> "Save ${Money.format(amount)} · ${selectedCategory?.name}"
-                kind == "Income" -> "Save income ${Money.format(amount)}"
-                else -> "Save transfer ${Money.format(amount)}"
+                amount <= 0 -> ""
+                kind == "Transfer" -> "Transfers don't change what you can spend"
+                kind == "Expense" && daysAgo == 0 -> app.leftover.domain.SafeTodayCopy.impact(safe, amount, hidden)
+                hidden -> "Left to spend updates when you save"
+                else -> "Left to spend: ${Money.format(before)} → ${Money.format(after)}"
             },
-            enabled = ready,
+            style = Type.caption, color = if (over) c.emberText else c.muted, textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 22.dp).graphicsLayer { alpha = says.value },
+        )
+        if (kind == "Expense" && snapshot.templates.isNotEmpty()) {
+            Spacer(Modifier.height(12.dp))
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(snapshot.templates, key = { it.id }) { t ->
+                    Chip("${t.name} · ${Money.format(t.amount)}", false, {
+                        typed = Money.toInput(t.amount); categoryId = t.categoryId; merchant = t.merchant; t.accountId?.let { accountId = it }; if (note.isBlank()) note = ""
+                    }, icon = LeftoverIcons.Plus, onLongClick = { deleting = t.id })
+                }
+            }
+            deleting?.let { id ->
+                val t = snapshot.templates.firstOrNull { it.id == id }
+                if (t != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(Modifier.fillMaxWidth().clip(Radius.md).background(c.emberBg).padding(start = 14.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Delete “${t.name}”?", style = Type.captionBold, color = c.emberText, modifier = Modifier.weight(1f))
+                        Chip("Keep", false, { deleting = null })
+                        Chip("Delete", true, { onDeleteTemplate(id); deleting = null })
+                    }
+                }
+            }
+        }
+    }
+    }
+    // Always in reach, just above the sheet.
+    NoteField(note, Modifier.padding(top = 4.dp, bottom = 14.dp)) { note = it }
+}
+        }
+    Column(Modifier.fillMaxWidth().sheet().navigationBarsPadding().padding(horizontal = 20.dp).padding(top = 10.dp, bottom = 14.dp)) {
+        SheetHandle(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 10.dp))
+        if (needsCategory) {
+            Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                tiles.forEach { t -> PickTile(t.place.ifEmpty { t.category.name }, t == picked, { pick(t) }, Modifier.weight(1f), size = 50.dp) { PickPicture(t, it) } }
+                PickTile("All", false, { choosing = true }, Modifier.weight(1f), size = 50.dp, role = Role.Button) { size ->
+                    Box(Modifier.size(size).clip(RoundedCornerShape(size * 0.3f)).background(c.track).semantics { contentDescription = "All categories" }, contentAlignment = Alignment.Center) {
+                        Icon(LeftoverIcons.Grid, null, tint = c.ink, modifier = Modifier.size(22.dp))
+                    }
+                }
+            }
+        }
+        // The phone's own keyboard needs the room while you write a note. A new tag is typed in here, so then it stays.
+        AnimatedVisibility(!typing || (details && newTag != null)) {
+            AnimatedContent(details, transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(110)) }, label = "keypad") { more ->
+                if (more) detailsPanel()
+                else Keypad({ typed = AmountCalculator.press(typed, it) }, Modifier.padding(bottom = 12.dp), keyHeight = keyHeight, calculator = true, canSum = typed.isNotEmpty())
+            }
+        }
+        val keyboard = LocalSoftwareKeyboardController.current
+        val focus = LocalFocusManager.current
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Turns the keypad over. While you write a note it puts the phone's keyboard away instead.
+        val turn = animateFloatAsState(if (details && !typing) 180f else 0f, tween(Motion.ENTER_MS, easing = Motion.settle), label = "turn")
+        Box(
+            Modifier.size(56.dp).clip(CircleShape).background(c.track).clickable(role = Role.Button) { if (typing) { focus.clearFocus(); keyboard?.hide() } else details = !details }
+                .semantics { contentDescription = if (typing) "Hide keyboard" else if (details) "Back to the keypad" else "More options" },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(LeftoverIcons.ChevronDown, null, tint = c.ink, modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = turn.value })
+            // Something is attached that the keypad is hiding.
+            if (!details && (receipt != null || tagIds.isNotEmpty())) Box(Modifier.align(Alignment.TopEnd).padding(12.dp).size(8.dp).clip(CircleShape).background(c.ember))
+        }
+        LButton(
+            // Says why it's faint to someone who can't see the ₹0.
+            modifier = Modifier.weight(1f).semantics { if (amount <= 0) stateDescription = "Enter an amount first" },
+            text = when {
+                amount <= 0 -> if (AmountCalculator.isSum(typed)) "That sum isn't an amount" else "Save"
+                needsCategory && selectedCategory == null -> "Pick a category"
+                kind == "Expense" -> "Save ${Money.format(amount, showPaise = true)} · ${selectedCategory?.name}"
+                kind == "Income" -> "Save income ${Money.format(amount, showPaise = true)}"
+                else -> "Save transfer ${Money.format(amount, showPaise = true)}"
+            },
+            enabled = ready || (amount > 0 && needsCategory && selectedCategory == null),
             onClick = {
+                if (!ready) { choosing = true; return@LButton }
                 val zone = ZoneId.systemDefault()
                 val at = scannedTime?.let { java.time.LocalTime.ofSecondOfDay(it.toLong()) } ?: java.time.LocalTime.now()
                 val moment = LocalDate.now().minusDays(daysAgo.toLong()).atTime(at).atZone(zone).toInstant().toEpochMilli()
@@ -351,26 +395,84 @@ fun QuickAddScreen(
                     receiptFile = receipt, source = if (scanned?.read == true) TxSource.SCAN else TxSource.MANUAL,
                 )
                 val title = when (type) {
-                    TxType.EXPENSE -> "Saved ${Money.format(amount)} · ${selectedCategory?.name}"
-                    TxType.INCOME -> "Saved income ${Money.format(amount)}"
-                    else -> "Saved transfer ${Money.format(amount)}"
+                    TxType.EXPENSE -> "Saved ${Money.format(amount, showPaise = true)} · ${selectedCategory?.name}"
+                    TxType.INCOME -> "Saved income ${Money.format(amount, showPaise = true)}"
+                    else -> "Saved transfer ${Money.format(amount, showPaise = true)}"
                 }
                 val sub = if (type == TxType.TRANSFER) "Left to spend unchanged" else "${Money.format(after)} left to spend"
                 onSave(tx, Toast(title, sub), tagIds)
             },
         )
+        }
+    }
+    }
+    val today = LocalDate.now()
+    DateSheet(pickingDate, today.minusDays(daysAgo.toLong()), today, onPick = { daysAgo = java.time.temporal.ChronoUnit.DAYS.between(it, today).toInt().coerceAtLeast(0); pickingDate = false }, onDismiss = { pickingDate = false })
+    CategoryPicker(choosing, categories, snapshot.transactions, ideas, picked, onPick = ::pick, onNew = { newCategory = it }, onDismiss = { choosing = false })
+    NewCategorySheet(
+        newCategory != null, if (kind == "Income") CategoryKind.INCOME else CategoryKind.EXPENSE, snapshot.categories, startName = newCategory.orEmpty(),
+        onAdd = { pick(CategoryPick(it)); newCategory = null }, onDismiss = { newCategory = null },
+    )
+    DiscardSheet(asking, onKeep = { asking = false }, onDiscard = onClose)
     }
 }
 
 @Composable
-private fun AccountRow(label: String, options: List<Pair<Long, String>>, selectedId: Long?, onSelect: (Long) -> Unit) {
+internal fun DiscardSheet(asking: Boolean, onKeep: () -> Unit, onDiscard: () -> Unit) {
+    var drawn by remember { mutableStateOf(asking) }
+    if (asking) drawn = true
+    if (!drawn) return
     val c = Leftover.colors
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(label, style = Type.captionBold, color = c.muted, modifier = Modifier.width(78.dp))
-        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            options.forEach { (id, name) -> Chip(name, id == selectedId, { onSelect(id) }, icon = LeftoverIcons.forKey(if (name.contains("cash", true)) "cash" else if (name.contains("card", true)) "card" else "bank")) }
+    RisingSheet(asking, onKeep, onGone = { drawn = false }, title = "Discard what you entered?") {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp).padding(top = 14.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Discard what you entered?", style = Type.h2, color = c.ink)
+            Text("Nothing has been saved yet.", style = Type.body, color = c.muted)
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                LButton("Discard", onDiscard, modifier = Modifier.weight(1f), kind = app.leftover.ui.components.ButtonKind.Outline, height = 52.dp)
+                LButton("Keep editing", onKeep, modifier = Modifier.weight(1.4f), height = 52.dp)
+            }
         }
     }
+}
+
+/** "Cash ⌄": a quiet word you tap to change. [says] tells a screen reader what it's for when there's no [label]. */
+@Composable
+private fun PickPill(label: String?, value: String, open: Boolean, says: String = "", onClick: () -> Unit) {
+    val c = Leftover.colors
+    val turn = animateFloatAsState(if (open) 180f else 0f, tween(Motion.ENTER_MS, easing = Motion.settle), label = "pick")
+    Row(
+        Modifier.heightIn(min = 44.dp).clip(Radius.pill).background(if (open) c.ink.copy(alpha = 0.07f) else Color.Transparent).clickable(role = Role.Button, onClick = onClick)
+            .let { if (label == null) it.semantics { contentDescription = "$says $value" } else it }.padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        if (label != null) Text(label, style = Type.caption, color = c.muted, maxLines = 1)
+        Text(value, style = Type.captionBold, color = c.ink, maxLines = 1)
+        Icon(LeftoverIcons.ChevronDown, null, tint = c.muted, modifier = Modifier.size(14.dp).graphicsLayer { rotationZ = turn.value })
+    }
+}
+
+@Composable
+private fun AccountChoices(options: List<Pair<Long, String>>, selectedId: Long?, onSelect: (Long) -> Unit) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+        options.forEach { (id, name) -> Chip(name, id == selectedId, { onSelect(id) }, icon = LeftoverIcons.forKey(if (name.contains("cash", true)) "cash" else if (name.contains("card", true)) "card" else "bank")) }
+    }
+}
+
+/** Opens the photo picker; the screenshot you choose is read on the phone and handed to [onRead]. */
+@Composable
+private fun rememberScreenshotPicker(onReading: (Boolean) -> Unit, onRead: (EntryDraft) -> Unit): () -> Unit {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val picker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) scope.launch {
+            onReading(true)
+            val d = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { ScreenshotIntake.read(context, uri, null) }
+            onReading(false)
+            onRead(d)
+        }
+    }
+    return { picker.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) }
 }
 
 /**
@@ -380,22 +482,13 @@ private fun AccountRow(label: String, options: List<Pair<Long, String>>, selecte
 @Composable
 private fun ScreenshotRow(
     receipt: String?, scanned: EntryDraft?, reading: Boolean, amount: Long, ledger: app.leftover.domain.Ledger,
-    onReading: (Boolean) -> Unit, onRead: (EntryDraft) -> Unit, onRemove: () -> Unit,
+    onPick: () -> Unit, onRemove: () -> Unit,
 ) {
     val c = Leftover.colors
     val context = androidx.compose.ui.platform.LocalContext.current
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
     var preview by androidx.compose.runtime.remember(receipt) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
     LaunchedEffect(receipt) {
         preview = receipt?.let { name -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { app.leftover.data.ReceiptStore.thumbnail(context, name, side = 240)?.asImageBitmap() } }
-    }
-    val picker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) scope.launch {
-            onReading(true)
-            val d = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { ScreenshotIntake.read(context, uri, null) }
-            onReading(false)
-            onRead(d)
-        }
     }
     if (reading) {
         Row(Modifier.fillMaxWidth().clip(Radius.md).background(c.lavender).padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -445,13 +538,11 @@ private fun ScreenshotRow(
                 d?.status == app.leftover.domain.ScreenshotStatus.FAILED -> Warning("This screenshot says the payment failed. Only save it if money actually left your account.")
                 d?.status == app.leftover.domain.ScreenshotStatus.PENDING -> Warning("This payment was still pending. Save it once it goes through.")
                 duplicate -> Warning("You already have an entry for this amount around this date, maybe from a bank text. Check it isn't the same payment.")
-                d?.income == true -> Text("Marked as income. If a friend paid you back, record it in Split instead.", style = Type.small, color = c.muted)
+                d?.income == true -> Text("Marked as income. If a friend paid you back, record it in People instead.", style = Type.small, color = c.muted)
             }
         }
     } else {
-        Chip("Read a payment screenshot", false, {
-            picker.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
-        }, icon = LeftoverIcons.Plus, role = androidx.compose.ui.semantics.Role.Button)
+        Chip("Read a payment screenshot", false, onPick, icon = LeftoverIcons.Plus, role = androidx.compose.ui.semantics.Role.Button)
     }
 }
 
@@ -461,49 +552,16 @@ private fun Warning(text: String) {
     Text(text, style = Type.small, color = c.emberText, modifier = Modifier.fillMaxWidth().clip(Radius.sm).background(c.emberBg).padding(10.dp))
 }
 
-/** The last six days as one row of taps, today on the right, plus a calendar for anything older. */
 @Composable
-private fun DateStrip(daysAgo: Int, onPick: (Int) -> Unit, onOther: () -> Unit) {
+private fun NoteField(value: String, modifier: Modifier = Modifier, hint: String = "Add a note, like lunch with Riya", onChange: (String) -> Unit) {
     val c = Leftover.colors
-    val today = LocalDate.now()
-    val dayName = java.time.format.DateTimeFormatter.ofPattern("EEE", java.util.Locale.ENGLISH)
-    Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        (5 downTo 0).forEach { back ->
-            val date = today.minusDays(back.toLong())
-            val selected = daysAgo == back
-            Column(
-                Modifier.weight(1f).heightIn(min = 56.dp).clip(Radius.md).background(if (selected) c.chipSelected else Color.Transparent)
-                    .selectable(selected, role = Role.RadioButton) { onPick(back) }
-                    .semantics { contentDescription = if (back == 0) "Today" else if (back == 1) "Yesterday" else "${dayName.format(date)} ${date.dayOfMonth}" },
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-            ) {
-                Text(date.dayOfMonth.toString(), style = Type.bodyExtra, color = if (selected) c.onChipSelected else c.ink)
-                Text(if (back == 0) "today" else dayName.format(date).lowercase(), style = Type.small, color = if (selected) c.onChipSelected else c.muted)
-            }
-        }
-        val older = daysAgo > 5
-        Box(
-            Modifier.size(width = 52.dp, height = 56.dp).clip(Radius.md).background(if (older) c.chipSelected else c.surfaceAlt)
-                .clickable(role = Role.Button, onClickLabel = "Pick an older date", onClick = onOther),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (older) Text(UiFormat.dayMonth(today.minusDays(daysAgo.toLong())), style = Type.smallBold, color = c.onChipSelected, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            else Icon(LeftoverIcons.Calendar, "Pick an older date", tint = c.ink, modifier = Modifier.size(20.dp))
-        }
-    }
-}
-
-@Composable
-private fun NoteField(value: String, hint: String = "Add a note (optional)", onChange: (String) -> Unit) {
-    val c = Leftover.colors
-    Row(
-        Modifier.fillMaxWidth().height(48.dp).clip(Radius.md).background(c.surface).border(1.dp, c.hairline, Radius.md).padding(horizontal = 14.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Icon(LeftoverIcons.List, null, tint = c.muted, modifier = Modifier.size(18.dp))
-        Box(Modifier.weight(1f)) {
-            if (value.isEmpty()) Text(hint, style = Type.body, color = c.muted)
-            BasicTextField(value, onChange, textStyle = Type.body.copy(color = c.ink), cursorBrush = SolidColor(c.ink), singleLine = true, modifier = Modifier.fillMaxWidth())
-        }
+    Box(modifier.fillMaxWidth().height(50.dp).clip(Radius.pill).background(c.ink.copy(alpha = 0.07f)).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
+        // The picture follows the words: type "chai" and the cup appears.
+        Box(Modifier.align(Alignment.CenterStart)) { app.leftover.ui.components.WordIcon(value, 22.dp) }
+        if (value.isEmpty()) Text(hint, style = Type.body, color = c.muted, maxLines = 1)
+        BasicTextField(
+            value, onChange, textStyle = Type.body.copy(color = c.ink, textAlign = TextAlign.Center), cursorBrush = SolidColor(c.ink), singleLine = true,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 30.dp),
+        )
     }
 }

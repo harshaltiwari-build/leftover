@@ -24,9 +24,11 @@ class DivideJourneyTest : JourneyBase() {
     @Test fun divideABillThenJoinItBack() {
         seedExpense("DMart", 1_000)
         launchHome()
-        navigate { compose.onNodeWithText("Activity").performClick() }
+        navigate { tab("Money").performClick() }
         waitForText("DMart")
         navigate { compose.onAllNodesWithText("DMart", substring = true).onFirst().performClick() }
+        waitForText("Edit")
+        compose.onNodeWithText("Edit").performClick()
         waitForText("Divide across categories")
         compose.onNodeWithText("Divide across categories").performScrollTo().performClick()
         waitForText("Tap a part, then pick its category.")

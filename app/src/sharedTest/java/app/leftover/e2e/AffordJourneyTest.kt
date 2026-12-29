@@ -34,7 +34,7 @@ class AffordJourneyTest : JourneyBase() {
         // Whatever today's date, the screen must say what the rules say for this ledger.
         val s = runBlocking { app.repository.snapshot.first() }
         val shopping = s.categories.first { it.name == "Shopping" }
-        val expected = AffordAnswer.of(SafeToday.of(s.ledger), rupees(5_999), s.cycle.nextPayday, shopping.name, s.ledger.spent(shopping.id), shopping.budgetLimit, hidden = false)
+        val expected = AffordAnswer.of(SafeToday.of(s.ledger), rupees(5_999), s.cycle.nextPayday, shopping.name, s.ledger.spent(shopping.id), shopping.budgetLimit, hidden = false, keepsAside = s.ledger.leftToSpend.keepsAside)
         waitForText(expected.title)
         compose.onNodeWithText(expected.body).assertExists()
         expected.rows.forEach { row ->
@@ -44,7 +44,7 @@ class AffordJourneyTest : JourneyBase() {
 
         // Attack: the slider stops at ₹8,000; bigger buys must still be checkable by typing the price.
         compose.onNode(hasSetTextAction() and hasContentDescription("Type a price")).performScrollTo().performTextInput("25000")
-        val big = AffordAnswer.of(SafeToday.of(s.ledger), rupees(25_000), s.cycle.nextPayday, shopping.name, s.ledger.spent(shopping.id), shopping.budgetLimit, hidden = false)
+        val big = AffordAnswer.of(SafeToday.of(s.ledger), rupees(25_000), s.cycle.nextPayday, shopping.name, s.ledger.spent(shopping.id), shopping.budgetLimit, hidden = false, keepsAside = s.ledger.leftToSpend.keepsAside)
         waitForText(big.title)
         compose.onNodeWithText(big.body).assertExists()
     }

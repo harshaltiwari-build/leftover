@@ -26,7 +26,10 @@ data class HeroState(val kind: HeroKind, val title: String, val line: String?, v
                     hidden -> " Pausing ${goal.label} this cycle would help."
                     else -> " Pausing ${goal.label} this cycle frees ${Money.format(goal.amount)}."
                 }
-                return HeroState(HeroKind.OVER, "Over until payday", "This would come out of bill or goal money.$way", "See options")
+                return HeroState(
+                    HeroKind.OVER, "Over until payday",
+                    (if (left.keepsAside) "This would come out of bill or goal money." else "You've spent more than your accounts hold.") + way, "See options",
+                )
             }
             // Only once the app was in use last cycle: a first day that happens to be payday has nothing to celebrate yet.
             val usedBefore = ledger.transactions.any { it.occurredAt.toLocalDate().isBefore(ledger.cycle.start) }

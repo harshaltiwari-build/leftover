@@ -17,6 +17,7 @@ import app.leftover.data.db.GoalEntity
 import app.leftover.data.db.GroupEntity
 import app.leftover.data.db.GroupKind
 import app.leftover.data.db.GroupMemberEntity
+import app.leftover.data.db.ImportEntity
 import app.leftover.data.db.PersonEntity
 import app.leftover.data.db.SettleDirection
 import app.leftover.data.db.SettleMethod
@@ -44,6 +45,9 @@ data class BackupSettings(
     val billReminders: Boolean,
     val irregularIncome: Boolean = false,
     val voiceLanguage: String = "en-IN",
+    val upiId: String? = null,
+    val yearTarget: Long = 0,
+    val yearTargetYear: Int = 0,
 )
 
 /** Everything the user entered. Bank-text data (senders, waiting items) is not included: it is rebuilt from new texts. */
@@ -69,6 +73,7 @@ data class BackupData(
     val perks: List<CardPerkEntity> = emptyList(),
     val challenges: List<ChallengeEntity> = emptyList(),
     val recurring: List<RecurringSplitEntity> = emptyList(),
+    val imports: List<ImportEntity> = emptyList(),
     /** When the backup file was made (0 when unknown). Not written as a field: it's the file's own exportedAt. */
     val exportedAt: Long = 0,
 )
@@ -97,6 +102,9 @@ object BackupCodec {
             put("billReminders", data.settings.billReminders)
             put("irregularIncome", data.settings.irregularIncome)
             put("voiceLanguage", data.settings.voiceLanguage)
+            putOpt("upiId", data.settings.upiId)
+            put("yearTarget", data.settings.yearTarget)
+            put("yearTargetYear", data.settings.yearTargetYear)
         })
         put("accounts", array(data.accounts) { a ->
             JSONObject().put("id", a.id).put("name", a.name).put("type", a.type.name).put("openingBalance", a.openingBalance)
@@ -111,7 +119,7 @@ object BackupCodec {
                 .putOpt("toAccountId", t.toAccountId).putOpt("categoryId", t.categoryId).putOpt("goalId", t.goalId)
                 .put("merchant", t.merchant).put("note", t.note).put("occurredAt", t.occurredAt).put("splitOthers", t.splitOthers)
                 .put("excludeFromBudgets", t.excludeFromBudgets).put("source", t.source.name).put("createdAt", t.createdAt)
-                .putOpt("feeling", t.feeling?.name).putOpt("partOf", t.partOf)
+                .putOpt("feeling", t.feeling?.name).putOpt("partOf", t.partOf).putOpt("importId", t.importId)
         })
         put("goals", array(data.goals) { g ->
             JSONObject().put("id", g.id).put("name", g.name).put("target", g.target).put("perCycle", g.perCycle).put("cover", g.cover)
@@ -136,7 +144,7 @@ object BackupCodec {
         put("members", array(data.members) { m -> JSONObject().put("groupId", m.groupId).put("personId", m.personId) })
         put("expenses", array(data.expenses) { e ->
             JSONObject().put("id", e.id).put("title", e.title).put("total", e.total).put("paidBy", e.paidBy).putOpt("groupId", e.groupId)
-                .putOpt("categoryId", e.categoryId).put("occurredAt", e.occurredAt).putOpt("transactionId", e.transactionId).put("note", e.note)
+                .putOpt("categoryId", e.categoryId).put("occurredAt", e.occurredAt).putOpt("transactionId", e.transactionId).put("note", e.note).putOpt("importId", e.importId)
         })
         put("shares", array(data.shares) { s ->
             JSONObject().put("id", s.id).put("expenseId", s.expenseId).put("personId", s.personId).put("amount", s.amount)
@@ -154,7 +162,7 @@ object BackupCodec {
         })
         put("perks", array(data.perks) { p ->
             JSONObject().put("accountId", p.accountId).putOpt("annualFee", p.annualFee).putOpt("waiverSpend", p.waiverSpend).putOpt("yearStartEpochDay", p.yearStartEpochDay)
-                .put("points", p.points).putOpt("pointsExpiryEpochDay", p.pointsExpiryEpochDay).putOpt("creditLimit", p.creditLimit)
+                .put("points", p.points).putOpt("pointsExpiryEpochDay", p.pointsExpiryEpochDay).putOpt("creditLimit", p.creditLimit).putOpt("cashbackBps", p.cashbackBps)
         })
         put("challenges", array(data.challenges) { c ->
             JSONObject().put("id", c.id).put("name", c.name).putOpt("categoryId", c.categoryId).put("startEpochDay", c.startEpochDay).put("endEpochDay", c.endEpochDay)
@@ -167,7 +175,11 @@ object BackupCodec {
         put("settlements", array(data.settlements) { s ->
             JSONObject().put("id", s.id).put("personId", s.personId).put("amount", s.amount).put("direction", s.direction.name)
                 .put("method", s.method.name).put("occurredAt", s.occurredAt).putOpt("groupId", s.groupId)
-                .putOpt("transactionId", s.transactionId).put("note", s.note)
+                .putOpt("transactionId", s.transactionId).put("note", s.note).put("covers", s.covers).putOpt("importId", s.importId)
+        })
+        put("imports", array(data.imports) { i ->
+            JSONObject().put("id", i.id).put("name", i.name).put("at", i.at).put("keptBalances", i.keptBalances).putOpt("groupId", i.groupId)
+                .put("madeGroup", i.madeGroup).put("people", i.people).put("categories", i.categories)
         })
     }.toString()
 
@@ -193,6 +205,9 @@ object BackupCodec {
                     billReminders = s.optBoolean("billReminders", true),
                     irregularIncome = s.optBoolean("irregularIncome", false),
                     voiceLanguage = s.optString("voiceLanguage", "en-IN").ifBlank { "en-IN" },
+                    upiId = s.stringOrNull("upiId"),
+                    yearTarget = s.optLong("yearTarget", 0),
+                    yearTargetYear = s.optInt("yearTargetYear", 0),
                 ),
                 accounts = list(root, "accounts") { o ->
                     AccountEntity(o.getLong("id"), o.getString("name"), enumOf(o.getString("type"), AccountType.BANK), o.getLong("openingBalance"),
@@ -207,7 +222,7 @@ object BackupCodec {
                         o.longOrNull("toAccountId"), o.longOrNull("categoryId"), o.longOrNull("goalId"), o.optString("merchant"), o.optString("note"),
                         o.getLong("occurredAt"), o.optLong("splitOthers"), o.optBoolean("excludeFromBudgets"), enumOf(o.optString("source"), TxSource.MANUAL), o.optLong("createdAt"),
                         feeling = o.optString("feeling").takeIf { it.isNotEmpty() }?.let { name -> TxFeeling.entries.firstOrNull { it.name == name } },
-                        partOf = o.longOrNull("partOf"))
+                        partOf = o.longOrNull("partOf"), importId = o.longOrNull("importId"))
                 },
                 goals = list(root, "goals") { o ->
                     GoalEntity(o.getLong("id"), o.getString("name"), o.getLong("target"), o.getLong("perCycle"), o.getString("cover"),
@@ -232,7 +247,7 @@ object BackupCodec {
                 members = list(root, "members") { o -> GroupMemberEntity(o.getLong("groupId"), o.getLong("personId")) },
                 expenses = list(root, "expenses") { o ->
                     SharedExpenseEntity(o.getLong("id"), o.getString("title"), o.getLong("total"), o.getLong("paidBy"), o.longOrNull("groupId"),
-                        o.longOrNull("categoryId"), o.getLong("occurredAt"), o.longOrNull("transactionId"), o.optString("note"))
+                        o.longOrNull("categoryId"), o.getLong("occurredAt"), o.longOrNull("transactionId"), o.optString("note"), o.longOrNull("importId"))
                 },
                 shares = list(root, "shares") { o -> SplitShareEntity(o.getLong("id"), o.getLong("expenseId"), o.getLong("personId"), o.getLong("amount")) },
                 emis = list(root, "emis") { o ->
@@ -246,7 +261,7 @@ object BackupCodec {
                     TemplateEntity(o.getLong("id"), o.getString("name"), o.getLong("amount"), o.longOrNull("categoryId"), o.optString("merchant"), o.longOrNull("accountId"))
                 },
                 perks = list(root, "perks") { o ->
-                    CardPerkEntity(o.getLong("accountId"), o.longOrNull("annualFee"), o.longOrNull("waiverSpend"), o.longOrNull("yearStartEpochDay"), o.optLong("points"), o.longOrNull("pointsExpiryEpochDay"), o.longOrNull("creditLimit"))
+                    CardPerkEntity(o.getLong("accountId"), o.longOrNull("annualFee"), o.longOrNull("waiverSpend"), o.longOrNull("yearStartEpochDay"), o.optLong("points"), o.longOrNull("pointsExpiryEpochDay"), o.longOrNull("creditLimit"), o.longOrNull("cashbackBps")?.toInt())
                 },
                 challenges = list(root, "challenges") { o ->
                     ChallengeEntity(o.getLong("id"), o.getString("name"), o.longOrNull("categoryId"), o.getLong("startEpochDay"), o.getLong("endEpochDay"))
@@ -259,7 +274,10 @@ object BackupCodec {
                 },
                 settlements = list(root, "settlements") { o ->
                     SettlementEntity(o.getLong("id"), o.getLong("personId"), o.getLong("amount"), enumOf(o.getString("direction"), SettleDirection.YOU_PAID),
-                        enumOf(o.getString("method"), SettleMethod.CASH), o.getLong("occurredAt"), o.longOrNull("groupId"), o.longOrNull("transactionId"), o.optString("note"))
+                        enumOf(o.getString("method"), SettleMethod.CASH), o.getLong("occurredAt"), o.longOrNull("groupId"), o.longOrNull("transactionId"), o.optString("note"), o.optString("covers"), o.longOrNull("importId"))
+                },
+                imports = list(root, "imports") { o ->
+                    ImportEntity(o.getLong("id"), o.optString("name"), o.optLong("at"), o.optBoolean("keptBalances"), o.longOrNull("groupId"), o.optBoolean("madeGroup"), o.optString("people"), o.optString("categories"))
                 },
             )
             if (data.accounts.isEmpty()) throw BackupException("This backup has no accounts, so there is nothing to restore.")

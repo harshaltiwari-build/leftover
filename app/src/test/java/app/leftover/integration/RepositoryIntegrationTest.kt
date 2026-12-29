@@ -5,7 +5,6 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.leftover.data.Accent
-import app.leftover.data.AppFont
 import app.leftover.data.LeftoverRepository
 import app.leftover.data.OnboardingAnswers
 import app.leftover.data.SettingsRepository
@@ -201,12 +200,10 @@ class RepositoryIntegrationTest {
 
     @Test fun `theme choices and pin lockout survive a restart`() = runBlocking {
         settings.setAccent(Accent.PEACH)
-        settings.setFont(AppFont.JAKARTA)
         settings.setPin("hash", "salt")
         settings.setPinFailures(6, 12_345L)
         val again = SettingsRepository(ApplicationProvider.getApplicationContext()).settings.first()
         assertEquals(Accent.PEACH, again.accent)
-        assertEquals(AppFont.JAKARTA, again.font)
         assertEquals(6, again.pinFailures)
         assertEquals(12_345L, again.pinLockedUntil)
         settings.setPin(null, null)

@@ -2,6 +2,7 @@ package app.leftover.domain
 
 import app.leftover.data.db.AccountEntity
 import app.leftover.data.db.AccountType
+import app.leftover.data.db.owes
 
 /**
  * Adding and editing an account. Editing never touches entries: setting today's balance moves the account's starting
@@ -21,11 +22,34 @@ object AccountForm {
         AccountType.CASH -> "Cash"
         AccountType.CARD -> "Credit card"
         AccountType.SAVINGS -> "Goal savings"
+        AccountType.INVESTMENT -> "Investments"
+        AccountType.LOAN -> "Loan"
     }
 
     /**
-     * [amount] is whole rupees as typed: the balance, or for a card what you owe. [currentBalance] is the account's
-     * balance from its entries now (0 for a new one). [others] are all accounts, to keep names unique.
+     * The amount the edit form starts with, in whole rupees. An overdrawn account, or a card or loan you've overpaid, keeps its
+     * minus sign, so saving without touching the amount can't quietly bring it to ₹0.
+     */
+    fun shownAmount(type: AccountType, balance: Paise): String =
+        ((if (type.owes) -balance else balance) / 100).toString()
+
+    /** Keeps what an amount can hold: digits, and one minus sign at the front. */
+    fun cleanAmount(text: String): String =
+        (if (text.trimStart().firstOrNull() in MINUS) "-" else "") + text.filter(Char::isDigit).take(11)
+
+    /** What's typed, with commas the Indian way: "123456" shows as 1,23,456. */
+    fun grouped(text: String): String {
+        val minus = text.takeWhile { it in MINUS }
+        val digits = text.drop(minus.length)
+        if (digits.length <= 3) return minus + digits
+        return minus + digits.dropLast(3).reversed().chunked(2).joinToString(",").reversed() + "," + digits.takeLast(3)
+    }
+
+    private val MINUS = setOf('-', '−')
+
+    /**
+     * [amount] is whole rupees as typed: the balance, or for a card or loan what you owe. [currentBalance] is the account's
+     * balance from its entries now (0 for a new one); an [amount] left as [shownAmount] keeps it exactly, paise included. [others] are all accounts, to keep names unique.
      */
     fun save(
         existing: AccountEntity?, type: AccountType, currentBalance: Paise, name: String, amount: String,
@@ -42,7 +66,9 @@ object AccountForm {
         val card = type == AccountType.CARD
         val due = if (card) day(dueDay) ?: return Result.Invalid("Pick a day from 1 to 31") else null
         val statement = if (card) day(statementDay) ?: return Result.Invalid("Pick a day from 1 to 31") else null
-        val target = if (card) -rupees(rupeesTyped) else rupees(rupeesTyped)
+        val signed = if (cleanAmount(amount).startsWith("-")) -rupeesTyped else rupeesTyped
+        val untouched = existing != null && signed.toString() == shownAmount(type, currentBalance)
+        val target = if (untouched) currentBalance else if (type.owes) -rupees(signed) else rupees(signed)
         val base = existing ?: AccountEntity(name = clean, type = type, openingBalance = 0, includeInLeft = include)
         return Result.Ok(
             base.copy(

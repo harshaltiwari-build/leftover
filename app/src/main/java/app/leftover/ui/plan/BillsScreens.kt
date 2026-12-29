@@ -1,5 +1,11 @@
 package app.leftover.ui.plan
 
+import app.leftover.domain.BillCalendar
+import app.leftover.ui.components.ProgressBar
+import app.leftover.data.db.canSpend
+import app.leftover.ui.components.RollingAmount
+import app.leftover.ui.components.BrandTile
+import app.leftover.domain.Brands
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,23 +22,31 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.ui.platform.LocalContext
 import app.leftover.notify.OneShotReminders
 import app.leftover.ui.components.rememberNotificationGate
-import app.leftover.ui.components.Banner
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.Composable
+import app.leftover.ui.components.TileGrid
+import app.leftover.ui.components.TintedIcon
+import app.leftover.ui.components.TitledPage
+import app.leftover.ui.components.HeroForm
+import app.leftover.ui.components.SearchPill
+import app.leftover.ui.components.PageFooter
+import app.leftover.ui.components.IconTile
+import app.leftover.ui.components.GridTile
+import app.leftover.domain.BillIdea
+import app.leftover.domain.BillDrafts
+import app.leftover.domain.BillCatalog
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -40,17 +54,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.leftover.data.LeftoverRepository
 import app.leftover.data.Snapshot
 import app.leftover.data.db.AccountType
 import app.leftover.data.db.BillEntity
-import app.leftover.data.db.WishEntity
-import app.leftover.data.db.WishStatus
 import app.leftover.domain.Money
 import app.leftover.domain.rupees
 import app.leftover.ui.Routes
@@ -63,22 +73,18 @@ import app.leftover.ui.components.Chip
 import app.leftover.ui.components.Divider
 import app.leftover.ui.components.LButton
 import app.leftover.ui.components.LabeledField
-import app.leftover.ui.components.ProgressBar
 import app.leftover.ui.components.Segmented
 import app.leftover.ui.components.SectionLabel
 import app.leftover.ui.components.ToggleRow
-import app.leftover.ui.theme.CategoryPalette
 import app.leftover.ui.theme.Leftover
 import app.leftover.ui.theme.LeftoverIcons
 import app.leftover.ui.theme.Radius
 import app.leftover.ui.theme.Type
 import java.time.LocalDate
-import java.time.format.TextStyle
-import java.util.Locale
 
 @Composable
 fun BillsScreen(
-    snapshot: Snapshot, onSelectTab: (String) -> Unit, onAddBill: () -> Unit, onMarkPaid: (BillEntity, LocalDate) -> Unit,
+    snapshot: Snapshot, onSelectTab: (String) -> Unit, onAddBill: (String?) -> Unit, onMarkPaid: (BillEntity, LocalDate) -> Unit,
     onOpenEmi: (Long) -> Unit, onAddEmi: () -> Unit, onMarkEmiPaid: (app.leftover.data.db.EmiEntity, LocalDate) -> Unit,
     onKeepSubscription: (Long) -> Unit,
 ) {
@@ -91,22 +97,35 @@ fun BillsScreen(
     val subscriptions = snapshot.bills.filter { it.isSubscription }
     val monthly = subscriptions.sumOf { it.amount }
 
-    PlanScaffold(current = Routes.BILLS, onSelectTab = onSelectTab) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Column(Modifier.weight(1f).clip(Radius.lg).background(c.hero).padding(14.dp)) {
-                Text("Before payday", style = Type.smallBold, color = c.onHeroMuted)
-                Amount(beforePayday.sumOf { it.first.amount }, hidden, Type.h2, color = c.heroNumber)
-                Text("${UiFormat.count(beforePayday.size, "payment")} · ${UiFormat.count(snapshot.cycle.daysUntilPayday(snapshot.today), "day")}", style = Type.small, color = c.onHeroMuted)
-            }
-            Column(Modifier.weight(1f).clip(Radius.lg).background(c.surface).border(1.dp, c.hairline, Radius.lg).padding(14.dp)) {
-                Text("All bills / month", style = Type.smallBold, color = c.muted)
-                Amount(snapshot.bills.sumOf { it.amount }, hidden, Type.h2, color = c.ink)
-                Text(UiFormat.count(snapshot.bills.size, "payment"), style = Type.small, color = c.muted)
-            }
+    if (snapshot.bills.isEmpty() && snapshot.emis.isEmpty()) {
+        androidx.activity.compose.BackHandler { onSelectTab(Routes.PLAN) }
+        TitledPage(
+            "What do you pay for, month after month?", { onSelectTab(Routes.PLAN) }, "Tap one. Leftover reminds you before it's due, and keeps the money aside.", label = "Recurring", spacing = 26.dp,
+        ) {
+            BillGrid(BillCatalog.popular) { onAddBill(it.name) }
+            LButton("See all, or add your own", { onAddBill(null) }, kind = ButtonKind.Outline)
         }
+        return
+    }
+
+    PlanScaffold(current = Routes.BILLS, onSelectTab = onSelectTab, action = { IconTile(LeftoverIcons.Plus, { onAddBill(null) }, "Add a bill", filled = true) }, headline = {
+        val c = Leftover.colors
+        Text("Before payday", style = Type.body, color = c.muted)
+        RollingAmount(beforePayday.sumOf { it.first.amount }, hidden, Type.display48, color = c.heroNumber)
+        Text(
+            (if (beforePayday.isEmpty()) "Nothing due before payday" else "${UiFormat.count(beforePayday.size, "payment")} in ${UiFormat.count(snapshot.cycle.daysUntilPayday(snapshot.today), "day")}") + " · ${Money.display(snapshot.bills.sumOf { it.amount }, hidden)} a month in all",
+            style = Type.caption, color = c.muted,
+        )
+        val (paid, all) = remember(snapshot) { BillCalendar.paidOf(snapshot.bills, snapshot.emis, snapshot.cycle, snapshot.today) }
+        if (all > 0) {
+            ProgressBar(paid.toFloat() / all, Modifier.padding(top = 8.dp), color = c.heroNumber, height = 10.dp)
+            Text("$paid of $all paid this cycle", style = Type.captionBold, color = c.ink)
+        }
+    }) {
         Segmented(listOf("Upcoming", "Subscriptions", "EMIs"), tab, { tab = it })
 
         if (tab == "Upcoming") {
+            BillCalendarCard(snapshot)
             if (upcoming.isEmpty()) EmptyCard("No bills yet", "Add rent, recharges and EMIs so they never surprise you.")
             upcoming.forEach { (bill, due) ->
                 val soon = !due.isAfter(snapshot.today.plusDays(1))
@@ -115,16 +134,10 @@ fun BillsScreen(
                 val remind = if (bill.remindDaysBefore == 0) "Reminds same day" else "Reminds ${bill.remindDaysBefore}d before"
                 Card(padding = PaddingValues(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Column(
-                            Modifier.size(52.dp).clip(Radius.sm).background(if (soon) c.emberBg else c.surfaceAlt),
-                            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-                        ) {
-                            Text(due.month.getDisplayName(TextStyle.SHORT, Locale.ENGLISH).uppercase(), style = Type.smallBold, color = if (soon) c.emberText else c.muted)
-                            Text("${due.dayOfMonth}", style = Type.title, color = if (soon) c.emberText else c.ink)
-                        }
+                        BillPicture(bill.name, bill.icon, 48.dp)
                         Column(Modifier.weight(1f)) {
                             Text(bill.name, style = Type.bodyStrong, color = c.ink, maxLines = 1)
-                            Text(UiFormat.shortDay(due, snapshot.today), style = Type.smallBold, color = if (soon) c.emberText else c.muted)
+                            Text("${UiFormat.shortDay(due, snapshot.today)} · ${UiFormat.dayMonth(due)}", style = Type.smallBold, color = if (soon) c.emberText else c.muted)
                             Text(remind, style = Type.small, color = c.muted)
                         }
                         Amount(bill.amount, hidden, Type.bodyExtra, color = c.ink)
@@ -132,7 +145,7 @@ fun BillsScreen(
                     if (canPay) {
                         Spacer(Modifier.height(12.dp))
                         Box(
-                            Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(Radius.sm).background(c.surfaceAlt).clickable(role = Role.Button) { onMarkPaid(bill, due) },
+                            Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(Radius.pill).background(c.track).clickable(role = Role.Button) { onMarkPaid(bill, due) },
                             contentAlignment = Alignment.Center,
                         ) { Text("Mark as paid", style = Type.captionBold, color = c.ink) }
                     }
@@ -171,16 +184,14 @@ fun BillsScreen(
                     }
                 }
             }
-            nudgeMessage?.let { Text(it, style = Type.caption, color = c.muted, modifier = Modifier.padding(horizontal = 4.dp)) }
+            nudgeMessage?.let { Text(it, style = Type.caption, color = c.muted) }
             if (subscriptions.isEmpty()) EmptyCard("No subscriptions tracked", "Mark a bill as a subscription when you add it and it'll show up here.")
             Card(padding = PaddingValues(horizontal = 14.dp, vertical = 2.dp)) {
                 subscriptions.forEachIndexed { index, bill ->
                     if (index > 0) Divider()
                     val due = ledger.billNextDue(bill)
                     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Box(Modifier.size(36.dp).clip(Radius.sm).background(CategoryPalette.of("rose", c.isDark).tile), contentAlignment = Alignment.Center) {
-                            Icon(LeftoverIcons.forKey(bill.icon), null, tint = c.ink, modifier = Modifier.size(18.dp))
-                        }
+                        BillPicture(bill.name, bill.icon, 44.dp)
                         Column(Modifier.weight(1f)) {
                             Text(bill.name, style = Type.bodyStrong, color = c.ink)
                             Text("Renews ${UiFormat.dayMonth(due)}", style = Type.small, color = c.muted)
@@ -190,7 +201,14 @@ fun BillsScreen(
                 }
             }
         }
-        if (tab != "EMIs") LButton("Add a bill or subscription", onAddBill, kind = ButtonKind.Outline, icon = LeftoverIcons.Plus, height = 52.dp)
+        val more = remember(snapshot.bills) { BillCatalog.notTracked(snapshot.bills.map { it.name }) }
+        if (tab != "EMIs") Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Add another", style = Type.title, color = c.ink, modifier = Modifier.weight(1f))
+                Box(Modifier.heightIn(min = 44.dp).clip(Radius.pill).clickable(role = Role.Button) { onAddBill(null) }.padding(start = 10.dp), contentAlignment = Alignment.Center) { Text("See all", style = Type.captionBold, color = c.ink) }
+            }
+            Card(padding = PaddingValues(horizontal = 8.dp, vertical = 14.dp)) { BillGrid(more.take(8)) { onAddBill(it.name) } }
+        }
     }
 }
 
@@ -199,84 +217,109 @@ fun BillsScreen(
 private fun EmptyCard(title: String, body: String) {
     val c = Leftover.colors
     Card(padding = PaddingValues(20.dp)) {
+        app.leftover.ui.components.EmptyBuddy(app.leftover.domain.Mood.CALM, 76.dp)
         Text(title, style = Type.bodyExtra, color = c.ink)
         Text(body, style = Type.caption, color = c.muted)
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/** A bill's logo, or its line icon on a soft tile. */
 @Composable
-fun AddBillScreen(snapshot: Snapshot, onClose: () -> Unit, onSave: (BillEntity) -> Unit) {
-    val c = Leftover.colors
-    val presets = listOf("Rent" to 9000L, "Recharge" to 349L, "Electricity" to 2728L, "EMI" to 2250L, "OTT" to 199L, "Wi-Fi" to 799L, "Gym" to 2000L, "Other" to 0L)
-    var preset by rememberSaveable { mutableStateOf("Wi-Fi") }
-    var amountDigits by rememberSaveable { mutableStateOf("799") }
-    var dueDay by rememberSaveable { mutableStateOf("5") }
-    var remind by rememberSaveable { mutableStateOf(3) }
-    var subscription by rememberSaveable { mutableStateOf(false) }
-    var otherName by rememberSaveable { mutableStateOf("") }
-    val payFrom = snapshot.accounts.filter { !it.archived && it.type != AccountType.SAVINGS }
-    var accountId by rememberSaveable { mutableStateOf(payFrom.firstOrNull { it.type == AccountType.BANK }?.id ?: payFrom.firstOrNull()?.id) }
-    val amount = amountDigits.toLongOrNull() ?: 0L
-    val day = dueDay.toIntOrNull()?.coerceIn(1, 31) ?: 1
+fun BillPicture(name: String, icon: String, size: Dp) {
+    val brand = remember(name) { Brands.find(name) }
+    if (brand != null) BrandTile(brand, size = size)
+    else TintedIcon(LeftoverIcons.forKey(icon.ifEmpty { LeftoverRepository.billIcon(name) }), size)
+}
 
-    Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding().imePadding().navigationBarsPadding().padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            BackButton(onClose, "Close", close = true)
-            Text("Add a bill", style = Type.h2, color = c.ink)
-        }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                presets.forEach { (name, value) ->
-                    Chip(name, preset == name, { preset = name; if (value > 0) amountDigits = value.toString(); if (name == "OTT") subscription = true }, icon = LeftoverIcons.forKey(LeftoverRepository.billIcon(name)))
-                }
-            }
-            if (preset == "Other") LabeledField("What is it?", otherName, "Name this bill", { otherName = it.take(24) }, androidx.compose.ui.text.input.KeyboardType.Text, capitalize = true)
-            Card(padding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
-                NumberRow("Amount", "₹", amountDigits, "0") { amountDigits = it.take(7) }
-                Divider()
-                NumberRow("Due on day", "", dueDay, "5") { dueDay = it.take(2) }
-            }
-            if (payFrom.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SectionLabel("Paid from")
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        payFrom.forEach { account -> Chip(account.name, accountId == account.id, { accountId = account.id }) }
-                    }
-                }
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SectionLabel("Remind me")
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("Same day" to 0, "1 day" to 1, "3 days" to 3, "7 days" to 7).forEach { (label, days) -> Chip(label, remind == days, { remind = days }, modifier = Modifier.weight(1f)) }
-                }
-            }
-            Card(padding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
-                ToggleRow("It's a subscription", "Shows up under Subscriptions with a yearly total", subscription, { subscription = it })
-            }
-        }
-        LButton(
-            text = "Add ${if (preset == "Other") "bill" else preset}", enabled = amount > 0,
-            onClick = {
-                onSave(BillEntity(name = if (preset == "Other") otherName.trim().ifBlank { "Bill" } else preset, amount = rupees(amount), dueDay = day, icon = LeftoverRepository.billIcon(preset), accountId = accountId, remindDaysBefore = remind, isSubscription = subscription))
-                onClose()
-            },
-        )
+@Composable
+private fun BillGrid(ideas: List<BillIdea>, onPick: (BillIdea) -> Unit) = TileGrid(ideas, rowGap = 18.dp) { idea ->
+    GridTile(idea.name, { onPick(idea) }, Modifier.weight(1f), bare = true) { BillPicture(idea.name, idea.icon, 58.dp) }
+}
+
+/** Pick what it is, or name your own, then say how much and when. [pick] skips straight to the second part. */
+@Composable
+fun AddBillScreen(snapshot: Snapshot, onClose: () -> Unit, onSave: (BillEntity) -> Unit, pick: String? = null, onAddEmi: () -> Unit = {}) {
+    // Null while choosing; an empty name is one of your own.
+    var picked by rememberSaveable { mutableStateOf(pick) }
+    val chosen = picked
+    if (chosen == null) BillCatalogPage(onClose) { idea -> if (idea.name == BillCatalog.EMI) onAddEmi() else picked = idea.name }
+    else {
+        val fromCatalog = pick == null
+        if (fromCatalog) androidx.activity.compose.BackHandler { picked = null }
+        BillDetails(snapshot, BillCatalog.find(chosen), onBack = { if (fromCatalog) picked = null else onClose() }, onSave = { onSave(it); onClose() })
     }
 }
 
 @Composable
-private fun NumberRow(label: String, prefix: String, value: String, hint: String, onChange: (String) -> Unit) {
+private fun BillCatalogPage(onBack: () -> Unit, onPick: (BillIdea) -> Unit) {
     val c = Leftover.colors
-    Row(Modifier.fillMaxWidth().heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, style = Type.caption, color = c.muted, modifier = Modifier.width(110.dp))
-        if (prefix.isNotEmpty()) Text(prefix, style = Type.title, color = c.muted, modifier = Modifier.padding(end = 4.dp))
-        Box(Modifier.weight(1f)) {
-            if (value.isEmpty()) Text(hint, style = Type.title, color = c.subtle)
-            BasicTextField(
-                value, { onChange(it.filter(Char::isDigit)) }, textStyle = Type.title.copy(color = c.ink), cursorBrush = SolidColor(c.ink), singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(),
-            )
+    var query by rememberSaveable { mutableStateOf("") }
+    val found = remember(query) { BillCatalog.search(query) }
+    val own = query.trim().take(BillDrafts.MAX_NAME)
+    TitledPage(
+        "What do you pay for?", onBack, head = { SearchPill(query, { query = it }, "Netflix, rent, gym…", Modifier.padding(top = 14.dp)) },
+        footer = { LButton(if (own.isEmpty()) "Add your own" else "Add “$own”", { onPick(BillIdea(own.replaceFirstChar(Char::titlecase))) }, kind = ButtonKind.Outline) }, spacing = 28.dp,
+    ) {
+        if (found.isEmpty()) Text("Nothing called “$own” here. Add it as your own below.", style = Type.body, color = c.muted)
+        found.forEach { (title, ideas) ->
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text(title, style = Type.title, color = c.ink, modifier = Modifier.semantics { heading() })
+                BillGrid(ideas, onPick)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun BillDetails(snapshot: Snapshot, idea: BillIdea, onBack: () -> Unit, onSave: (BillEntity) -> Unit) {
+    val c = Leftover.colors
+    var name by rememberSaveable { mutableStateOf(idea.name) }
+    var amountDigits by rememberSaveable { mutableStateOf(idea.usual.takeIf { it > 0 }?.toString().orEmpty()) }
+    var dueDay by rememberSaveable { mutableStateOf("5") }
+    var remind by rememberSaveable { mutableStateOf(3) }
+    var subscription by rememberSaveable { mutableStateOf(idea.subscription) }
+    val payFrom = snapshot.accounts.filter { !it.archived && it.type.canSpend }
+    var accountId by rememberSaveable { mutableStateOf(payFrom.firstOrNull { it.type == AccountType.BANK }?.id ?: payFrom.firstOrNull()?.id) }
+    val amount = amountDigits.toLongOrNull() ?: 0L
+    val day = dueDay.toIntOrNull()?.takeIf { it in 1..31 }
+
+    app.leftover.ui.components.SheetPage({ app.leftover.ui.components.PageHead("Add a bill", onBack) }) {
+        Column(Modifier.weight(1f).imePadding()) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 20.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                HeroForm(
+                    name, { name = it.take(BillDrafts.MAX_NAME) }, "Name", "Name this bill", amountDigits, { amountDigits = it.filter(Char::isDigit).trimStart('0').take(7) },
+                    "Amount", if (idea.usual > 0 && amount == idea.usual) "A usual amount. Change it to yours." else "How much each month?",
+                ) { BillPicture(name, if (name == idea.name) idea.icon else "", 44.dp) }
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    app.leftover.ui.components.LabeledField("Due on day", dueDay, "5", { dueDay = it.filter(Char::isDigit).take(2) }, KeyboardType.Number)
+                    Text(if (day == null) "Pick a day from 1 to 31" else "Every month. Short months use their last day.", style = Type.small, color = if (day == null) c.emberText else c.muted)
+                }
+                if (payFrom.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SectionLabel("Paid from")
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            payFrom.forEach { account -> Chip(account.name, accountId == account.id, { accountId = account.id }) }
+                        }
+                    }
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SectionLabel("Remind me")
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("Same day" to 0, "1 day" to 1, "3 days" to 3, "7 days" to 7).forEach { (label, days) -> Chip(label, remind == days, { remind = days }) }
+                    }
+                }
+                ToggleRow("It's a subscription", "Shows up under Subscriptions with a yearly total", subscription, { subscription = it })
+            }
+            PageFooter {
+                val clean = name.trim()
+                LButton(
+                    "Add ${clean.ifEmpty { "bill" }}", enabled = amount > 0 && clean.isNotEmpty() && day != null,
+                    onClick = {
+                        onSave(BillEntity(name = clean, amount = rupees(amount), dueDay = day ?: 1, icon = LeftoverRepository.billIcon(clean), accountId = accountId, remindDaysBefore = remind, isSubscription = subscription))
+                    },
+                )
+            }
         }
     }
 }

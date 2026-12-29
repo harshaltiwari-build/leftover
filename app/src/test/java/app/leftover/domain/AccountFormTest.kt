@@ -33,6 +33,42 @@ class AccountFormTest {
         assertEquals(1L, a.id)
     }
 
+    @Test fun `renaming an overdrawn account leaves its balance alone`() {
+        // Spending took HDFC to −₹600.50. The form starts at -600, and saving only a new name changes nothing else.
+        val balance = -rupees(600) - 50
+        val shown = AccountForm.shownAmount(AccountType.BANK, balance)
+        assertEquals("-600", shown)
+        val a = ok(AccountForm.save(hdfc, AccountType.BANK, balance, "HDFC Salary", shown, true, "", "", all))
+        assertEquals("HDFC Salary", a.name)
+        assertEquals(hdfc.openingBalance, a.openingBalance)
+    }
+
+    @Test fun `an untouched amount keeps the paise too`() {
+        assertEquals(hdfc.openingBalance, ok(AccountForm.save(hdfc, AccountType.BANK, rupees(7_450) + 75, "HDFC", "7450", true, "", "", all)).openingBalance)
+        // A card you've overpaid by ₹200 owes -200.
+        assertEquals("-200", AccountForm.shownAmount(AccountType.CARD, rupees(200)))
+        assertEquals(card.openingBalance, ok(AccountForm.save(card, AccountType.CARD, rupees(200), "Amex", "-200", true, "5", "20", all)).openingBalance)
+    }
+
+    @Test fun `a loan holds what's still to pay, and investments what they're worth`() {
+        val loan = ok(AccountForm.save(null, AccountType.LOAN, 0, "Bike loan", "80000", false, "", "", all))
+        assertEquals(-rupees(80_000), loan.openingBalance)
+        assertEquals("80000", AccountForm.shownAmount(AccountType.LOAN, -rupees(80_000)))
+        // Paying ₹5,000 leaves ₹75,000; the lender says ₹74,200.
+        assertEquals(-rupees(79_200), ok(AccountForm.save(loan, AccountType.LOAN, -rupees(75_000), "Bike loan", "74200", false, "", "", all)).openingBalance)
+        assertEquals(rupees(50_000), ok(AccountForm.save(null, AccountType.INVESTMENT, 0, "", "50000", false, "", "", all)).openingBalance)
+    }
+
+    @Test fun `a minus sign can be typed, kept or removed`() {
+        assertEquals("-600", AccountForm.cleanAmount("−₹600"))
+        assertEquals("600", AccountForm.cleanAmount("6-00"))
+        // From −₹600 to −₹250, then to ₹250, then to ₹0.
+        fun set(amount: String) = ok(AccountForm.save(hdfc, AccountType.BANK, -rupees(600), "HDFC", amount, true, "", "", all)).openingBalance - hdfc.openingBalance
+        assertEquals(rupees(350), set("-250"))
+        assertEquals(rupees(850), set("250"))
+        assertEquals(rupees(600), set("0"))
+    }
+
     @Test fun `a card's amount is what you owe`() {
         // Purchases put the card at −₹3,000. You actually owe ₹3,200.
         val a = ok(AccountForm.save(card, AccountType.CARD, -rupees(3_000), "Amex", "3200", true, "7", "22", all))

@@ -309,3 +309,39 @@ interface MoreDao {
     @Query("SELECT * FROM capture_rules") suspend fun allRules(): List<CaptureRuleEntity>
     @Insert suspend fun insertRules(rules: List<CaptureRuleEntity>)
 }
+
+/** Files brought in from elsewhere, and what undoing one needs to find. */
+@Dao
+interface ImportDao {
+    @Query("SELECT * FROM imports ORDER BY at DESC, id DESC") fun observeAll(): Flow<List<ImportEntity>>
+    @Query("SELECT * FROM imports") suspend fun all(): List<ImportEntity>
+    @Query("SELECT * FROM imports WHERE id = :id") suspend fun get(id: Long): ImportEntity?
+    @Insert suspend fun insert(import: ImportEntity): Long
+    @Insert suspend fun insertAll(imports: List<ImportEntity>)
+    @Update suspend fun update(import: ImportEntity)
+    @Query("DELETE FROM imports WHERE id = :id") suspend fun delete(id: Long)
+
+    @Query("SELECT * FROM transactions WHERE importId = :id") suspend fun transactionsOf(id: Long): List<TransactionEntity>
+    @Query("SELECT id FROM shared_expenses WHERE importId = :id") suspend fun expensesOf(id: Long): List<Long>
+    @Query("SELECT id FROM settlements WHERE importId = :id") suspend fun settlementsOf(id: Long): List<Long>
+
+    /** True when anything at all still points at this category, or you gave it a limit. */
+    @Query(
+        "SELECT EXISTS(SELECT 1 FROM transactions WHERE categoryId = :id) OR EXISTS(SELECT 1 FROM bills WHERE categoryId = :id) OR EXISTS(SELECT 1 FROM wishlist WHERE categoryId = :id) " +
+            "OR EXISTS(SELECT 1 FROM shared_expenses WHERE categoryId = :id) OR EXISTS(SELECT 1 FROM templates WHERE categoryId = :id) OR EXISTS(SELECT 1 FROM challenges WHERE categoryId = :id) " +
+            "OR EXISTS(SELECT 1 FROM recurring_splits WHERE categoryId = :id) OR EXISTS(SELECT 1 FROM capture_rules WHERE categoryId = :id) OR EXISTS(SELECT 1 FROM pending_sms WHERE suggestedCategoryId = :id) " +
+            "OR EXISTS(SELECT 1 FROM categories WHERE id = :id AND budgetLimit IS NOT NULL)",
+    ) suspend fun categoryUsed(id: Long): Boolean
+
+    @Query(
+        "SELECT EXISTS(SELECT 1 FROM shared_expenses WHERE groupId = :id) OR EXISTS(SELECT 1 FROM settlements WHERE groupId = :id) OR EXISTS(SELECT 1 FROM recurring_splits WHERE groupId = :id)",
+    ) suspend fun groupUsed(id: Long): Boolean
+
+    @Query(
+        "SELECT EXISTS(SELECT 1 FROM shared_expenses WHERE paidBy = :id) OR EXISTS(SELECT 1 FROM split_shares WHERE personId = :id) OR EXISTS(SELECT 1 FROM settlements WHERE personId = :id) " +
+            "OR EXISTS(SELECT 1 FROM group_members WHERE personId = :id)",
+    ) suspend fun personUsed(id: Long): Boolean
+
+    @Query("DELETE FROM group_members WHERE groupId = :groupId AND personId = :personId") suspend fun leaveGroup(groupId: Long, personId: Long)
+    @Query("DELETE FROM people WHERE id = :id") suspend fun deletePerson(id: Long)
+}

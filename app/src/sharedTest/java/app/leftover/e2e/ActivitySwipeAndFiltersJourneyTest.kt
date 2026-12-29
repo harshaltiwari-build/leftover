@@ -6,6 +6,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
@@ -28,7 +29,7 @@ class ActivitySwipeAndFiltersJourneyTest : JourneyBase() {
         seedExpense("Swiggy", 450)
         seedExpense("Blue Tokai", 160)
         launchHome()
-        navigate { compose.onNodeWithText("Activity").performClick() }
+        navigate { tab("Money").performClick() }
         waitForText("Swiggy")
 
         val row = SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions) and hasAnyDescendant(hasText("Swiggy"))
@@ -49,9 +50,47 @@ class ActivitySwipeAndFiltersJourneyTest : JourneyBase() {
         compose.onNodeWithText("Groceries").assertExists()
         // Both entries are Eating out, so narrow by amount: from ₹300 keeps Swiggy (₹450), drops Blue Tokai (₹160).
         compose.onNode(hasSetTextAction() and hasContentDescription("From")).performScrollTo().performTextInput("300")
-        compose.onNodeWithText("Show results").performScrollTo().performClick()
+        waitForText("Show 1 entry")
+        compose.onNodeWithText("Show 1 entry").performClick()
         waitForText("Filters · 1")
         compose.onNodeWithText("Blue Tokai").assertDoesNotExist()
         compose.onNodeWithText("Swiggy").assertExists()
+    }
+}
+
+/** Earlier cycles are one arrow or one month away, and an empty one has a way back. */
+@OptIn(ExperimentalTestApi::class)
+@RunWith(AndroidJUnit4::class)
+class MoneyByMonthJourneyTest : JourneyBase() {
+    @Test fun earlierCyclesCanBeBrowsed() {
+        seedExpense("Swiggy", 450)
+        launchHome()
+        navigate { tab("Money").performClick() }
+        waitForText("Swiggy")
+        compose.onNodeWithContentDescription("Earlier cycle").performClick()
+        waitForText("Back to this cycle")
+        compose.onNodeWithText("Swiggy").assertDoesNotExist()
+        // From an empty month, a filter that names its own days counts what the list will really show.
+        compose.onNodeWithText("More filters").performScrollTo().performClick()
+        waitForText("No entries match")
+        compose.onNodeWithText("This cycle").performClick()
+        waitForText("Show 1 entry")
+        compose.onNodeWithText("Show 1 entry").performClick()
+        waitForText("Swiggy")
+        waitForText("1 match")
+        compose.onNodeWithText("Filters · 1").performScrollTo().performClick()
+        waitForText("Clear")
+        compose.onNodeWithText("Clear").performClick()
+        waitForText("1 entry")
+        compose.onNodeWithContentDescription("Earlier cycle").performClick()
+        waitForText("Back to this cycle")
+        compose.onNodeWithText("Back to this cycle").performClick()
+        waitForText("Swiggy")
+        compose.onNodeWithText("Spent this cycle").performClick()
+        waitForText("Choose a month")
+        compose.onNodeWithContentDescription("Earlier year").performClick()
+        compose.onNodeWithText("Mar").performClick()
+        waitForText("Back to now")
+        compose.onNodeWithText("Swiggy").assertDoesNotExist()
     }
 }

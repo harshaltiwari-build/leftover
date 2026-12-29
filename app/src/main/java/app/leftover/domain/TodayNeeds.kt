@@ -7,7 +7,7 @@ import java.time.temporal.ChronoUnit
 /** What one "Needs you" tile on Today is about. Listed most urgent first. */
 enum class NeedKind { BACKUP_FAILED, REVIEW, BILL, OVER_PACE, CATCH_UP, OWED, MANDATES }
 
-/** One tile: a short label, the headline, and whether it's drawn in lime (things waiting on a tap). */
+/** One tile: a short label, the headline, and whether it's drawn filled in (things waiting on a tap). */
 data class Need(val kind: NeedKind, val label: String, val headline: String, val highlighted: Boolean = false, val id: Long? = null)
 
 /**
@@ -26,6 +26,8 @@ object TodayNeeds {
         val catchUpSince: LocalDate?,
         val backupFailed: Boolean,
         val hidden: Boolean,
+        /** A bill already asked about in its own card, so it isn't listed twice. */
+        val askedBill: Long? = null,
     )
 
     fun of(input: Inputs): List<Need> {
@@ -33,7 +35,7 @@ object TodayNeeds {
         val needs = mutableListOf<Need>()
         if (input.backupFailed) needs += Need(NeedKind.BACKUP_FAILED, "Backup", "Didn't save", highlighted = true)
         if (input.pendingTexts > 0) needs += Need(NeedKind.REVIEW, "To review", "${input.pendingTexts} ${if (input.pendingTexts == 1) "text" else "texts"}", highlighted = true)
-        input.bills.filter { !it.archived }
+        input.bills.filter { !it.archived && it.id != input.askedBill }
             .map { it to ledger.billNextDue(it) }
             .filter { (_, due) -> ChronoUnit.DAYS.between(ledger.today, due) <= BILL_DAYS }
             .sortedBy { it.second }

@@ -19,6 +19,8 @@ data class AffordAnswer(val verdict: Verdict, val title: String, val body: Strin
 
         fun of(
             safe: SafeToday, price: Paise, payday: LocalDate, categoryName: String?, categorySpent: Paise, categoryLimit: Paise?, hidden: Boolean,
+            /** Whether bills, card dues or goals are being kept back. With none, a price past what's left is simply more than you have. */
+            keepsAside: Boolean = true,
         ): AffordAnswer {
             fun m(p: Paise) = Money.display(p, hidden)
             val freeToday = safe.leftToday.coerceAtLeast(0)
@@ -37,7 +39,7 @@ data class AffordAnswer(val verdict: Verdict, val title: String, val body: Strin
             val body = when (verdict) {
                 Verdict.NOT_BEFORE_PAYDAY ->
                     (if (hidden) "It's more than you have until payday." else "It's ${m(-leftAfter)} more than you have until payday.") +
-                        " It would come out of bill or goal money."
+                        (if (keepsAside) " It would come out of bill or goal money." else " Waiting for payday keeps you out of the red.")
                 Verdict.COMFORTABLE -> {
                     val first = if (hidden) "It's within today's safe amount." else "It's within today's ${m(freeToday)}."
                     val next = when {
@@ -78,7 +80,7 @@ data class AffordAnswer(val verdict: Verdict, val title: String, val body: Strin
                 add(
                     ImpactRow(
                         "Left until payday", m(safe.leftNow), if (leftAfter >= 0) m(leftAfter) else "${m(-leftAfter)} short",
-                        if (leftAfter >= 0) "Bills and card dues stay covered" else "Dips into money kept for bills and goals",
+                        if (leftAfter >= 0) "Bills and card dues stay covered" else if (keepsAside) "Dips into money kept for bills and goals" else "More than your accounts hold",
                         warning = leftAfter < 0,
                     ),
                 )

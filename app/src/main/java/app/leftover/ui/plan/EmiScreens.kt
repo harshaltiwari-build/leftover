@@ -1,5 +1,10 @@
 package app.leftover.ui.plan
 
+import app.leftover.ui.components.travelsAsTitle
+import app.leftover.ui.components.PinnedNumber
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import app.leftover.ui.components.RollingAmount
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -127,10 +132,10 @@ fun AddEmiScreen(snapshot: Snapshot, onClose: () -> Unit, onSave: (EmiEntity) ->
 
     Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding().imePadding().navigationBarsPadding().padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            BackButton(onClose, "Close", close = true)
-            Text("Add an EMI or loan", style = Type.h2, color = c.ink)
-        }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        BackButton(onClose, "Close", close = true)
+        Text("Add an EMI or loan", style = Type.h2, color = c.ink)
+    }
+        Column(Modifier.weight(1f).padding(top = 12.dp).verticalScroll(rememberScrollState()).padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             LabeledField("What is it?", name, "Phone EMI", { name = it.take(30) }, KeyboardType.Text, capitalize = true)
             LabeledField("Instalment each month", monthly, "0", { monthly = it.filter(Char::isDigit).take(7) }, KeyboardType.Number, prefix = "₹")
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -172,25 +177,28 @@ fun EmiDetailScreen(snapshot: Snapshot, id: Long, onBack: () -> Unit, onMarkPaid
     if (emi == null) {
         Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding().padding(20.dp)) {
             BackButton(onBack)
-            CenteredHint("This plan is finished or was deleted.")
+        CenteredHint("This plan is finished or was deleted.")
         }
         return
     }
     val summary = EmiSchedule.summary(emi, snapshot.today)
     val due = summary.nextDue
 
-    Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding()) {
-        Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    app.leftover.ui.components.InkPage(
+        pinned = { PinnedNumber(emi.name, summary.remainingToPay, hidden) }, bottom = 40.dp, spacing = 20.dp,
+        head = { c ->
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             BackButton(onBack)
-            Text(emi.name, style = Type.h2, color = c.ink, maxLines = 1)
+            Text(emi.name, style = Type.h2, color = c.ink, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f).semantics { heading() }.travelsAsTitle())
         }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).imePadding().navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Column(Modifier.fillMaxWidth().clip(Radius.lg).background(c.hero).padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Still to pay", style = Type.caption, color = c.onHeroMuted)
-                Amount(summary.remainingToPay, hidden, Type.display36, color = c.heroNumber)
-                ProgressBar(emi.paidMonths.toFloat() / emi.totalMonths, color = c.heroNumber, track = c.onHeroMuted.copy(alpha = 0.35f))
-                Text("${emi.paidMonths} of ${emi.totalMonths} instalments paid · ${UiFormat.count(summary.remainingMonths, "month")} left", style = Type.caption, color = c.onHeroMuted)
-            }
+        Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Still to pay", style = Type.caption, color = c.onHeroMuted)
+            RollingAmount(summary.remainingToPay, hidden, Type.display48, color = c.heroNumber)
+            ProgressBar(emi.paidMonths.toFloat() / emi.totalMonths, color = c.heroNumber, track = c.onHeroMuted.copy(alpha = 0.35f))
+            Text("${emi.paidMonths} of ${emi.totalMonths} instalments paid · ${UiFormat.count(summary.remainingMonths, "month")} left", style = Type.caption, color = c.onHeroMuted)}
+        },
+    ) {
+            
             Card(padding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)) {
                 DetailLine("Each month", Money.display(emi.monthlyAmount, hidden))
                 due?.let { DetailLine("Next instalment", "${UiFormat.dayMonth(it)} · ${UiFormat.shortDay(it, snapshot.today)}") }
@@ -201,13 +209,13 @@ fun EmiDetailScreen(snapshot: Snapshot, id: Long, onBack: () -> Unit, onMarkPaid
                 } else DetailLine("Interest", "None (no-cost)")
             }
             if (due != null) {
-                LButton("Mark instalment paid", onClick = { onMarkPaid(emi, due) }, kind = ButtonKind.Lime, enabled = emi.accountId != null || snapshot.accounts.any { it.type == AccountType.BANK })
+                LButton("Mark instalment paid", onClick = { onMarkPaid(emi, due) }, enabled = emi.accountId != null || snapshot.accounts.any { it.type == AccountType.BANK })
             }
 
             if (confirmDelete) {
                 Card(padding = PaddingValues(16.dp)) {
                     Text("Delete this plan?", style = Type.bodyExtra, color = c.ink)
-                    Text("Payments already recorded stay in Activity. This only removes the plan and its reminders.", style = Type.caption, color = c.muted)
+                    Text("Payments already recorded stay in Money. This only removes the plan and its reminders.", style = Type.caption, color = c.muted)
                     Spacer(Modifier.height(12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         LButton("Keep it", { confirmDelete = false }, modifier = Modifier.weight(1f), height = 48.dp)
@@ -217,11 +225,10 @@ fun EmiDetailScreen(snapshot: Snapshot, id: Long, onBack: () -> Unit, onMarkPaid
             } else {
                 Text(
                     "Delete this plan", style = Type.bodyStrong, color = c.emberText,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { confirmDelete = true }.padding(horizontal = 4.dp, vertical = 12.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { confirmDelete = true }.padding(vertical = 12.dp),
                 )
             }
         }
-    }
 }
 
 @Composable

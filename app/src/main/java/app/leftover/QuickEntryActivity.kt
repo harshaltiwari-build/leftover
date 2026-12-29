@@ -25,10 +25,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import app.leftover.data.Accent
-import app.leftover.data.AppFont
 import app.leftover.data.ThemeMode
-import app.leftover.data.db.CategoryEntity
-import app.leftover.data.db.CategoryKind
 import app.leftover.ui.Routes
 import app.leftover.ui.add.QuickAddScreen
 import app.leftover.widget.WidgetIntents
@@ -54,7 +51,7 @@ class QuickEntryActivity : ComponentActivity() {
         setContent {
             val snapshot by snapshots.collectAsState()
             val data = snapshot
-            LeftoverTheme(data?.settings?.themeMode ?: ThemeMode.SYSTEM, data?.settings?.pureBlack == true, data?.settings?.accent ?: Accent.LIME, data?.settings?.font ?: AppFont.MANROPE) {
+            LeftoverTheme(data?.settings?.themeMode ?: ThemeMode.SYSTEM, data?.settings?.pureBlack == true, data?.settings?.accent ?: Accent.LIME) {
                 Box(
                     Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f))
                         .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClickLabel = "Close") { finish() },
@@ -86,7 +83,7 @@ class QuickEntryActivity : ComponentActivity() {
                                 }
                             },
                             onAddTag = { name -> lifecycleScope.launch { app.repository.addTag(name, "lavender", null) } },
-                            onAddCategory = { name, k -> lifecycleScope.launch { app.repository.addCategory(CategoryEntity(name = name, icon = "other", color = if (k == CategoryKind.INCOME) "lime" else "grey", kind = k)) } },
+                            onAddCategory = { new -> lifecycleScope.launch { app.repository.addCategory(new) } },
                             onSaveTemplate = { t -> lifecycleScope.launch { app.repository.addTemplate(t) } },
                             onDeleteTemplate = { id -> lifecycleScope.launch { app.repository.deleteTemplate(id) } },
                         )

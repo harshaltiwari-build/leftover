@@ -60,7 +60,7 @@ object SmsParser {
     private val failed = Regex("(?i)\\b(declined|failed|unsuccessful|reversed|could not|not processed|insufficient)\\b")
     private val reminder = Regex("(?i)(\\bis due\\b|\\bdue on\\b|\\bmin(?:imum)? (?:amount )?due\\b|\\btotal (?:amount )?due\\b|\\bbill (?:is )?generated\\b|\\bstatement\\b)")
     private val promo = Regex("(?i)(pre-?approved|apply now|loan offer|collect request|requested money|has requested|will be (?:debited|deducted|charged)|to be debited|scheduled (?:debit|payment))")
-    private val debitWord = Regex("(?i)\\b(debited|spent|paid|purchased?|withdrawn|withdrawal|sent|deducted)\\b")
+    private val debitWord = Regex("(?i)\\b(debited|spent|paid|purchased?|withdrawn|withdrawal|sent|deducted|dr(?=\\.?\\s+from\\b)|transferred(?=\\s+from\\s+(?:your\\s+)?(?:a/?c|acct?|account)\\b))\\b")
     private val creditWord = Regex("(?i)\\b(credited|received|deposited|refunded?)\\b")
     private val amountPattern = Regex("(?i)(?:rs\\.?|inr|₹)\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)")
     private val amountAfterVerb = Regex("(?i)\\b(?:debited|credited)\\s+(?:by|for|with)?\\s*(?:rs\\.?|inr|₹)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)")
@@ -68,7 +68,7 @@ object SmsParser {
     private val accountDigits = Regex("(?i)\\b(?:a/?c|acct?|account)\\b[^0-9]{0,15}(\\d{3,6})\\b")
     private val cardDigits = Regex("(?i)\\bcard\\b[^0-9]{0,20}(\\d{4})\\b")
     private val maskedDigits = Regex("(?i)\\bx{2,}(\\d{4})\\b")
-    private val reference = Regex("(?i)(?:\\bref(?:erence)?\\.?\\s*(?:no\\.?|number|#|:)?\\s*|\\bupi:|\\butr:?\\s*|\\brrn:?\\s*|\\btxn\\s*(?:id|no)\\.?:?\\s*)([0-9]{6,16})\\b")
+    private val reference = Regex("(?i)(?:\\bref(?:erence)?\\.?\\s*(?:no\\.?|number|#|:)?\\s*|\\bupi:|\\butr:?\\s*|\\brrn:?\\s*|\\btxn\\s*(?:id|no)\\.?:?\\s*|\\bupi/(?:p2[ma]|dr|cr)/)([0-9]{6,16})\\b")
     private val transferWords = Regex("(?i)(towards\\s+your\\s+[A-Za-z ]{0,30}card|thank you for (?:your )?payment|self[- ]?transfer|own (?:a/c|account)|credited to (?:a/c|acct|account)\\b)")
 
     private const val NAME = "[A-Za-z0-9][A-Za-z0-9 &'*_@-]{1,40}?"
@@ -76,6 +76,14 @@ object SmsParser {
     private val atMerchant = Regex("(?i)\\b(?:at|@)\\s+($NAME)$STOP")
     private val toMerchant = Regex("(?i)\\bto\\s+(?:vpa\\s+)?($NAME)$STOP")
     private val fromMerchant = Regex("(?i)\\b(?:from|by)\\s+(?:vpa\\s+)?($NAME)$STOP")
+    // "; ZOMATO credited. UPI:…" (ICICI), "UPI/P2M/1234/ZOMATO" (Axis), "on 28-Dec-26 on AMAZON" and "19:02:11 IST SWIGGY" (cards).
+    private val creditedMerchant = Regex("(?i)(?:;|\\band)\\s*($NAME)\\s+(?:is\\s+|has been\\s+)?credited\\b")
+    private val pathMerchant = Regex("(?i)\\bUPI/(?:P2[MA]|DR|CR)/\\d+/([^/.,]{2,40}?)(?=/|\\s+(?:not|if|sms|avl|bal|call|on)\\b|[.,]|$)")
+    private val afterDate = Regex("(?i)\\bon\\s+\\d{1,2}[-/ ]?[A-Za-z0-9]{2,3}[-/ ]?\\d{2,4}\\s+on\\s+($NAME)$STOP")
+    private val afterTime = Regex("(?i)\\bIST\\s+(?:at\\s+)?($NAME)$STOP")
+    private val towardsMerchant = Regex("(?i)\\btowards\\s+($NAME)$STOP")
+    /** What follows is how to report a payment, and names nobody who was paid. */
+    private val helpLine = Regex("(?i)(?:\\b(?:if\\s+)?not\\s+(?:done\\s+by\\s+)?(?:you|u)\\b|\\bsms\\s+block|\\bto\\s+(?:block|report|dispute)\\b)")
     private val infoMerchant = Regex("(?i)\\binfo:\\s*([^.\\n]{2,60})")
     private val notAName = Regex("(?i)^(your|a/?c|acct?|account|the|beneficiary|card|you|me|date|vpa)\\b")
 
@@ -127,12 +135,14 @@ object SmsParser {
         else -> kind == SmsKind.DEBIT && Regex("(?i)\\bcard\\b").containsMatchIn(text) && !accountDigits.containsMatchIn(text)
     }
 
-    private fun findMerchant(text: String, kind: SmsKind): String {
+    private fun findMerchant(whole: String, kind: SmsKind): String {
+        val text = helpLine.find(whole)?.let { whole.substring(0, it.range.first).trim() } ?: whole
         val candidates = buildList {
             infoMerchant.find(text)?.groupValues?.get(1)?.let { add(it.substringAfterLast('/')) }
             if (kind == SmsKind.DEBIT) {
-                atMerchant.find(text)?.let { add(it.groupValues[1]) }
-                toMerchant.find(text)?.let { add(it.groupValues[1]) }
+                atMerchant.findAll(text).forEach { add(it.groupValues[1]) }
+                toMerchant.findAll(text).forEach { add(it.groupValues[1]) }
+                listOf(pathMerchant, creditedMerchant, afterDate, afterTime, towardsMerchant).forEach { p -> p.find(text)?.let { add(it.groupValues[1]) } }
             } else {
                 fromMerchant.find(text)?.let { add(it.groupValues[1]) }
             }

@@ -64,6 +64,14 @@ abstract class JourneyBase {
         scenario!!.onActivity { block(ViewModelProvider(it)[AppViewModel::class.java]) }
     }
 
+    /** A tab in the bar, by its name; the same word can be on the page too. */
+    protected fun tab(label: String) = compose.onNode(hasText(label) and androidx.compose.ui.test.isSelectable())
+
+    /** The phone's own Back. */
+    protected fun pressBack() {
+        scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+    }
+
     /** Opens the app without waiting for any particular screen. */
     protected fun launchApp() {
         scenario = ActivityScenario.launch(MainActivity::class.java)
@@ -83,6 +91,19 @@ abstract class JourneyBase {
             // The profile button is on Home every day; the card's title changes (payday, over, no balance).
             runCatching { compose.onAllNodes(hasContentDescription("Your profile")).fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false)
         }
+    }
+
+    /** Waits for something saved to be so. Saving finishes on the app's own thread, so that gets its turn before each look. */
+    protected fun until(check: () -> Boolean) = compose.waitUntil(10_000) { compose.waitForIdle(); check() }
+
+    /** From the welcome page to the first question, leaving the tour and the choice of character as they are. */
+    protected fun passTheTour() {
+        waitForText("Get started")
+        navigate { compose.onNodeWithText("Get started").performClick() }
+        waitForText("Know what's really left")
+        navigate { compose.onNodeWithText("Skip").performClick() }
+        waitForText("Who keeps you company?")
+        navigate { compose.onNodeWithText("Skip").performClick() }
     }
 
     /** A tap that changes screen. Screen changes animate, so the test clock is moved past the transition. */

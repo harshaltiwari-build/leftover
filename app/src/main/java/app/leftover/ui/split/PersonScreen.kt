@@ -1,5 +1,11 @@
 package app.leftover.ui.split
 
+import app.leftover.ui.components.Travels
+import app.leftover.ui.components.travels
+import app.leftover.ui.components.travelsAsTitle
+import app.leftover.ui.components.PinnedNumber
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -9,11 +15,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -22,7 +25,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.leftover.data.Snapshot
@@ -45,7 +47,6 @@ import app.leftover.ui.components.LabeledField
 import app.leftover.ui.components.SectionLabel
 import app.leftover.ui.theme.Leftover
 import app.leftover.ui.theme.LeftoverIcons
-import app.leftover.ui.theme.Radius
 import app.leftover.ui.theme.Type
 import kotlin.math.abs
 
@@ -70,6 +71,7 @@ fun PersonScreen(
     onDeleteExpense: (Long) -> Unit,
     onEditExpense: (Long) -> Unit = {},
     onDeleteSettlement: (Long) -> Unit,
+    onSaveMyUpi: (String?) -> Unit = {},
 ) {
     val c = Leftover.colors
     val book = snapshot.shared
@@ -78,16 +80,18 @@ fun PersonScreen(
     if (person == null) {
         Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding().padding(20.dp)) {
             BackButton(onBack)
-            CenteredHint("This friend isn't here any more.")
+        CenteredHint("This friend isn't here any more.")
         }
         return
     }
     val balance = book.balanceWith(personId)
     var confirming by rememberSaveable { mutableStateOf<String?>(null) }
+    var reminding by rememberSaveable { mutableStateOf(false) }
     var editingUpi by rememberSaveable { mutableStateOf(false) }
     var upi by rememberSaveable(person.id) { mutableStateOf(person.upiId.orEmpty()) }
     val upiError = if (upi.isNotBlank() && !UpiLink.isValidId(upi.trim())) "That doesn't look like a UPI id, for example name@bank" else null
 
+    val paidBack = book.paidBackWith(personId)
     val history = buildList {
         book.expensesWith(personId).forEach { expense ->
             val theyOweYou = expense.paidBy != personId
@@ -95,7 +99,7 @@ fun PersonScreen(
             add(
                 HistoryEntry(
                     key = "e${expense.id}", title = expense.title, whenMillis = expense.occurredAt,
-                    caption = if (theyOweYou) "You paid · ${person.name}'s share" else "${person.name} paid · your share",
+                    caption = (if (theyOweYou) "You paid · ${person.name}'s share" else "${person.name} paid · your share") + if (expense.id in paidBack) " · paid back" else "",
                     effect = if (theyOweYou) amount else -amount,
                 ),
             )
@@ -105,39 +109,46 @@ fun PersonScreen(
             add(
                 HistoryEntry(
                     key = "s${s.id}", title = if (theyPaid) "${person.name} paid you" else "You paid ${person.name}", whenMillis = s.occurredAt,
-                    caption = if (s.method == SettleMethod.UPI) "Settled by UPI" else "Settled in cash",
+                    caption = (if (s.method == SettleMethod.UPI) "Settled by UPI" else "Settled in cash") + book.coveredTitles(s).let { if (it.isEmpty()) "" else " · for $it" },
                     effect = if (theyPaid) -s.amount else s.amount,
                 ),
             )
         }
     }.sortedByDescending { it.whenMillis }
 
-    Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding()) {
-        Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    app.leftover.ui.components.InkPage(
+        pinned = { PinnedNumber(person.name, abs(balance), hidden, showPaise = true) }, bottom = 40.dp, spacing = 20.dp,
+        head = { c ->
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             BackButton(onBack)
             PersonAvatar(person, size = 40.dp)
-            Text(person.name, style = Type.h2, color = c.ink, maxLines = 1)
+            Text(person.name, style = Type.h2, color = c.ink, maxLines = 1, modifier = Modifier.weight(1f).semantics { heading() }.travelsAsTitle())
         }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Column(Modifier.fillMaxWidth().clip(Radius.lg).background(c.hero).padding(horizontal = 20.dp, vertical = 18.dp)) {
-                Text(
-                    when {
-                        balance > 0 -> "${person.name} owes you"
-                        balance < 0 -> "You owe ${person.name}"
-                        else -> "All settled up"
-                    },
-                    style = Type.caption, color = c.onHeroMuted,
-                )
-                Amount(abs(balance), hidden, Type.display36, color = c.heroNumber, showPaise = true)
+        Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                when {
+                    balance > 0 -> "${person.name} owes you"
+                    balance < 0 -> "You owe ${person.name}"
+                    else -> "All settled up"
+                },
+                style = Type.caption, color = c.onHeroMuted,
+            )
+            Amount(abs(balance), hidden, Type.display36, Modifier.travels(Travels.NUMBER), color = c.heroNumber, showPaise = true)}
+        },
+    ) {
+            
+            if (balance != 0L) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                LButton("Settle up", onSettle, modifier = Modifier.weight(1f))
+                if (balance > 0) LButton("Remind", { reminding = !reminding }, modifier = Modifier.weight(1f), kind = ButtonKind.Outline, icon = LeftoverIcons.Message)
             }
-            if (balance != 0L) LButton("Settle up", onSettle, kind = ButtonKind.Lime)
+            if (reminding && balance > 0) ReminderCard(person, balance, book, snapshot.settings, onSaveMyUpi, onClose = { reminding = false })
             LButton("Split a bill with ${person.name}", onSplitBill, kind = ButtonKind.Outline, height = 48.dp)
 
             Card(padding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
                 Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     Column(Modifier.weight(1f)) {
                         Text("UPI id", style = Type.bodyStrong, color = c.ink)
-                        Text(person.upiId ?: "Not saved. Needed only to open your UPI app when you pay.", style = Type.small, color = c.muted)
+                        Text(person.upiId ?: "Not saved. Needed only to make a UPI QR when you pay.", style = Type.small, color = c.muted)
                     }
                     Chip(if (person.upiId == null) "Add" else "Edit", editingUpi, { editingUpi = !editingUpi })
                 }
@@ -189,5 +200,4 @@ fun PersonScreen(
                 }
             }
         }
-    }
 }

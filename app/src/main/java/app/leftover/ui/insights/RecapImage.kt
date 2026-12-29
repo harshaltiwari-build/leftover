@@ -26,7 +26,7 @@ object RecapImage {
     private val soft = 0xFFB9BDB0.toInt()
 
     fun write(context: Context, month: String, period: String, stats: List<RecapStat>): File {
-        val font = runCatching { ResourcesCompat.getFont(context, R.font.manrope) }.getOrNull() ?: Typeface.SANS_SERIF
+        val font = runCatching { ResourcesCompat.getFont(context, R.font.figtree) }.getOrNull() ?: Typeface.SANS_SERIF
         val bold = Typeface.create(font, Typeface.BOLD)
         val bitmap = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)

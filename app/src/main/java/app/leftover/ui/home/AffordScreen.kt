@@ -49,7 +49,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.unit.dp
 import app.leftover.data.Snapshot
 import app.leftover.data.db.CategoryKind
-import app.leftover.domain.AffordCheck
 import app.leftover.domain.Money
 import app.leftover.domain.Verdict
 import app.leftover.domain.rupees
@@ -58,7 +57,6 @@ import app.leftover.ui.components.ButtonKind
 import app.leftover.ui.components.Card
 import app.leftover.ui.components.Chip
 import app.leftover.ui.components.LButton
-import app.leftover.ui.components.ProgressBar
 import app.leftover.ui.components.SectionLabel
 import app.leftover.ui.theme.Leftover
 import app.leftover.ui.theme.Radius
@@ -82,6 +80,7 @@ fun AffordScreen(snapshot: Snapshot, onBack: () -> Unit, onBought: () -> Unit) {
     val answer = AffordAnswer.of(
         SafeToday.of(ledger), rupees(price.toLong()), snapshot.cycle.nextPayday, category?.name,
         category?.let { ledger.spent(it.id) } ?: 0L, category?.budgetLimit, hidden,
+        keepsAside = ledger.leftToSpend.keepsAside,
     )
     val (background, foreground) = when (answer.verdict) {
         Verdict.COMFORTABLE -> c.lime to c.onLime
@@ -91,14 +90,14 @@ fun AffordScreen(snapshot: Snapshot, onBack: () -> Unit, onBought: () -> Unit) {
 
     Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding().imePadding().navigationBarsPadding().padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            BackButton(onBack)
-            Text("Can I afford this?", style = Type.h2, color = c.ink)
-        }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        BackButton(onBack)
+        Text("Can I afford this?", style = Type.h2, color = c.ink)
+    }
+        Column(Modifier.weight(1f).padding(top = 12.dp).verticalScroll(rememberScrollState()).padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Card(shape = Radius.xl, padding = PaddingValues(18.dp)) {
                 SectionLabel("What")
                 Spacer(Modifier.height(8.dp))
-                Row(Modifier.fillMaxWidth().height(48.dp).clip(Radius.sm).background(c.surfaceAlt).border(1.dp, c.border, Radius.sm).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(Radius.md).background(c.surface).border(1.dp, c.border, Radius.md).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     androidx.compose.foundation.layout.Box(Modifier.weight(1f)) {
                         if (item.isEmpty()) Text("Wireless earbuds", style = Type.bodyStrong, color = c.subtle)
                         BasicTextField(item, { item = it.take(30) }, textStyle = Type.bodyStrong.copy(color = c.ink), cursorBrush = SolidColor(c.ink), singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -118,7 +117,7 @@ fun AffordScreen(snapshot: Snapshot, onBack: () -> Unit, onBought: () -> Unit) {
                     colors = SliderDefaults.colors(thumbColor = c.chipSelected, activeTrackColor = c.chipSelected, inactiveTrackColor = c.track),
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(999f, 2999f, 5999f).forEach { preset -> Chip(Money.format(rupees(preset.toLong())), price == preset, { price = preset; typed = "" }, modifier = Modifier.weight(1f)) }
+                    listOf(999f, 2999f, 5999f).forEach { preset -> Chip(Money.format(rupees(preset.toLong())), price == preset, { price = preset; typed = "" }, modifier = Modifier.weight(1f), center = true) }
                 }
                 Spacer(Modifier.height(10.dp))
                 // The slider covers everyday buys; bigger ones (a phone, a trip) are typed.

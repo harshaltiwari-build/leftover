@@ -1,5 +1,6 @@
 package app.leftover.domain
 
+import app.leftover.data.db.AccountEntity
 import app.leftover.data.db.CategoryEntity
 import app.leftover.data.db.CategoryKind
 
@@ -13,6 +14,10 @@ data class ParsedEntry(
     val category: CategoryEntity?,
     val merchant: String?,
     val daysAgo: Int,
+    /** The account it was paid from or into, when one was named. */
+    val accountId: Long? = null,
+    /** What to call it: the shop when there was one, else the words that say what it was for. */
+    val title: String? = null,
 ) {
     /** True when the category came from a real keyword, not a fallback guess. */
     val categoryConfident: Boolean get() = category != null
@@ -41,12 +46,12 @@ object VoiceParser {
     private val devanagari = listOf(
         "रुपये" to " ", "रुपए" to " ", "रूपये" to " ", "रुपया" to " ", "खर्च" to "kharch", "चाय" to "chai", "खाना" to "khana", "नाश्ता" to "nashta",
         "पेट्रोल" to "petrol", "ऑटो" to "auto", "किराना" to "kirana", "सब्जी" to "sabzi", "सब्ज़ी" to "sabzi", "दूध" to "doodh", "कपड़े" to "kapde",
-        "सैलरी" to "salary", "मिला" to "mila", "आज" to "aaj", "सौ" to "sau", "हजार" to "hazaar", "हज़ार" to "hazaar", "लाख" to "lakh",
+        "सैलरी" to "salary", "मिला" to "mila", "आज" to "aaj", "सौ" to "sau", "हजार" to "hazaar", "हज़ार" to "hazaar", "लाख" to "lakh", "कैश" to "cash", "नकद" to "cash", "कार्ड" to "card",
         "एक" to "ek", "दो" to "do", "तीन" to "teen", "चार" to "char", "पांच" to "paanch", "पाँच" to "paanch", "छह" to "chhe", "सात" to "saat",
         "आठ" to "aath", "नौ" to "nau", "दस" to "das", "बीस" to "bees", "पचास" to "pachaas",
     )
 
-    private fun normalise(input: String): String {
+    internal fun normalise(input: String): String {
         var text = input
         text = text.map { ch -> if (ch in '०'..'९') ('0' + (ch - '०')) else ch }.joinToString("")
         devanagari.forEach { (word, latin) -> text = text.replace(word, " $latin ") }
@@ -89,8 +94,14 @@ object VoiceParser {
         "swiggy", "zomato", "uber", "ola", "rapido", "amazon", "myntra", "flipkart", "zepto", "blinkit", "bigbasket", "netflix", "spotify", "starbucks",
     )
 
-    fun parse(input: String, categories: List<CategoryEntity>): ParsedEntry {
-        val heard = input.trim()
+    /** True for words that name a thing or a shop, so an account called "Amazon card" isn't picked by "amazon 500". */
+    internal fun isThing(word: String) = word in knownMerchants || expenseKeywords.any { it.first == word } || EntryPictures.find(word) != null
+
+    fun parse(input: String, categories: List<CategoryEntity>, accounts: List<AccountEntity> = emptyList()): ParsedEntry {
+        val whole = input.trim()
+        val account = SpokenAccounts.find(normalise(whole), accounts)
+        // Without the account's words, "auto 120 from HDFC" is just "auto 120".
+        val heard = if (account == null) whole else normalise(whole).removeRange(account.range).trim()
         val lower = " " + normalise(heard).replace("₹", " ").replace(Regex("\\brs\\.?\\b|\\brupees?\\b|\\brupaye\\b|\\binr\\b"), " ") + " "
 
         val daysAgo = parseDaysAgo(lower)
@@ -99,7 +110,80 @@ object VoiceParser {
         val kind = parseKind(withoutDates)
         val category = parseCategory(withoutDates, kind, categories)
         val merchant = parseMerchant(heard, kind)
-        return ParsedEntry(heard, kind, amount, category, merchant, daysAgo)
+        return ParsedEntry(whole, kind, amount, category, merchant, daysAgo, account?.accountId, merchant ?: describe(heard))
+    }
+
+    /**
+     * Several entries said in one go, "dinner 840, auto 120", in the order they were said. A part with no price of its own
+     * stays with its neighbour ("180 on coffee and snacks" is one entry). A day said first covers the entries after it.
+     */
+    fun parseAll(input: String, categories: List<CategoryEntity>, accounts: List<AccountEntity> = emptyList()): List<ParsedEntry> {
+        val parts = splitEntries(input.trim(), accounts)
+        if (parts.size < 2) return listOf(parse(input, categories, accounts))
+        // "Chai 30, auto 120, all cash" is about both.
+        val shared = parts.firstNotNullOfOrNull { part -> SpokenAccounts.find(normalise(part), accounts)?.takeIf { it.everything } }?.accountId
+        val leading = leadingDay.find(normalise(input.trim()))?.let { parseDaysAgo(" ${it.value} ") }
+        return parts.mapIndexed { i, part ->
+            val entry = parse(part, categories, accounts)
+            val day = if (i > 0 && leading != null && !saysDay(part)) leading else entry.daysAgo
+            entry.copy(daysAgo = day, merchant = entry.title, accountId = entry.accountId ?: shared)
+        }
+    }
+
+    private val leadingDay = Regex("^(?:day before yesterday|yesterday|parso|kal|(?:\\d{1,2}|one|two|three|four|five|six|seven)\\s+days?\\s+ago)\\b")
+
+    /** Commas inside a number ("1,250") don't separate entries. */
+    private val separators = Regex("(?<!\\d),|,(?!\\d)|[;\\n+]|\\b(?:and|aur|then|phir)\\b", RegexOption.IGNORE_CASE)
+    private val filler = setOf(
+        "spent", "paid", "bought", "gave", "got", "received", "rs", "rupee", "rupees", "rupaye", "inr", "on", "for", "at", "to", "the", "a", "an", "of", "in", "by",
+        "from", "with", "using", "via", "i", "my", "me", "ka", "ke", "ki", "ko", "pe", "par", "mein", "se", "diye", "diya", "liye", "kharch", "hua", "cash", "card", "upi",
+    )
+
+    private fun clean(part: String): String =
+        removeDatePhrases(" " + normalise(part).replace("₹", " ").replace(Regex("\\brs\\.?\\b|\\brupees?\\b|\\brupaye\\b|\\binr\\b"), " ") + " ")
+
+    internal fun saysDay(part: String): Boolean = removeDatePhrases(normalise(part)) != normalise(part)
+
+    /** The words that say what it was for, without prices, days and small words. */
+    private fun words(part: String): List<String> = numeric.replace(clean(part), " ").split(Regex("[^\\p{L}\\p{M}&']+"))
+        .filter { it.length > 1 && it !in filler && it !in numberWords && it !in hindiNumbers && it !in multipliers }
+
+    private fun describe(part: String): String? = words(part).take(4).joinToString(" ").takeIf { it.isNotEmpty() }?.let(::titleCase)?.take(30)
+
+    private fun splitEntries(input: String, accounts: List<AccountEntity>): List<String> {
+        val pieces = separators.split(input).flatMap { splitUnpunctuated(it, accounts) }.map { it.trim() }.filter { it.isNotEmpty() }
+        val whole = mutableListOf<String>()
+        var waiting = ""
+        for (piece in pieces) {
+            // "840 auto 120": the 840 lost its name, but it's still money. It stands alone so the review can ask what it was.
+            if (isPrice(waiting) && isPrice(piece) && words(piece).isNotEmpty()) { whole += waiting; waiting = "" }
+            val text = if (waiting.isEmpty()) piece else "$waiting $piece"
+            when {
+                parseAmount(clean(text)) != null && words(text).isNotEmpty() && (parseAmount(clean(piece)) != null || whole.isEmpty()) -> { whole += text; waiting = "" }
+                whole.isNotEmpty() && parseAmount(clean(piece)) == null -> whole[whole.lastIndex] += " $piece"
+                else -> waiting = text
+            }
+        }
+        if (waiting.isNotEmpty()) { if (whole.isEmpty()) whole += waiting else whole[whole.lastIndex] += " $waiting" }
+        return whole
+    }
+
+    private fun isPrice(part: String): Boolean = (parseAmount(clean(part)) ?: 0L) >= 500L
+
+    /** Speech often comes without commas: "dinner 840 auto 120". Very small numbers are quantities ("2 coffees"), not prices. */
+    private fun splitUnpunctuated(piece: String, accounts: List<AccountEntity>): List<String> {
+        if (saysDay(piece) && daysAgoDigits.containsMatchIn(normalise(piece))) return listOf(piece)
+        val prices = numeric.findAll(piece.lowercase()).filter { (it.groupValues[1].replace(",", "").toDoubleOrNull() ?: 0.0) >= 5 }.toList()
+        if (prices.size < 2) return listOf(piece)
+        // Prices come after their names when something is named first, or when nothing follows the last price.
+        val priceLast = words(piece.substring(0, prices.first().range.first)).isNotEmpty() || words(piece.substring(prices.last().range.last + 1)).isEmpty()
+        val cuts = if (priceLast) prices.dropLast(1).map { it.range.last + 1 }.map { end ->
+            // "Chai 30 cash auto 120": an account right after a price goes with that price.
+            val rest = piece.substring(end)
+            SpokenAccounts.find(rest, accounts)?.takeIf { rest.substring(0, it.range.first).isBlank() }?.let { end + it.range.last + 1 } ?: end
+        } else prices.drop(1).map { it.range.first }
+        val edges = listOf(0) + cuts + piece.length
+        return edges.zipWithNext { a, b -> piece.substring(a, b) }
     }
 
     private fun parseKind(text: String): EntryKind = when {
@@ -109,8 +193,8 @@ object VoiceParser {
     }
 
     private val dayPhrases = listOf(
-        Regex("\\bday before yesterday\\b") to 2,
-        Regex("\\byesterday\\b") to 1,
+        Regex("\\b(day before yesterday|parso)\\b") to 2,
+        Regex("\\b(yesterday|kal)\\b") to 1,
         Regex("\\b(today|tonight|just now|abhi|aaj)\\b") to 0,
     )
     private val daysAgoDigits = Regex("\\b(\\d{1,2})\\s+days?\\s+ago\\b")
@@ -132,7 +216,9 @@ object VoiceParser {
     private val numeric = Regex("(\\d[\\d,]*(?:\\.\\d+)?)\\s*(k|thousand|hazaar|hazar|lakhs?|lac|hundred|sau)?\\b")
 
     private fun parseAmount(text: String): Paise? {
-        val match = numeric.find(text)
+        // "2 coffees 300" costs 300: a very small bare number counts things when a real price follows.
+        val numbers = numeric.findAll(text).toList()
+        val match = numbers.firstOrNull { it.groupValues[2].isNotEmpty() || (it.groupValues[1].replace(",", "").toDoubleOrNull() ?: 0.0) >= 5 } ?: numbers.firstOrNull()
         if (match != null) {
             val base = match.groupValues[1].replace(",", "").toDoubleOrNull() ?: return null
             val multiplier = multipliers[match.groupValues[2]] ?: 1.0

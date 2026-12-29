@@ -14,6 +14,7 @@ object UiFormat {
 
     private val weekdayDayMonth = DateTimeFormatter.ofPattern("EEE d MMM")
     private val dayMonth = DateTimeFormatter.ofPattern("d MMM")
+    private val dayMonthYear = DateTimeFormatter.ofPattern("d MMM yyyy")
     private val time = DateTimeFormatter.ofPattern("h:mm a")
 
     /** "Today · Sun 25 Oct", "Yesterday", or "Fri 23 Oct". */
@@ -39,7 +40,14 @@ object UiFormat {
     fun clock(epochMillis: Long): String =
         java.time.Instant.ofEpochMilli(epochMillis).atZone(java.time.ZoneId.systemDefault()).format(time).lowercase()
 
+    /** A cycle after a word like "Spent": "in November" when it is the calendar month, else "28 Oct – 27 Nov". */
+    fun cycle(cycle: app.leftover.domain.PayCycle): String =
+        if (cycle.start.dayOfMonth == 1) "in " + cycle.start.format(java.time.format.DateTimeFormatter.ofPattern("MMMM", java.util.Locale.ENGLISH)) else "${dayMonth(cycle.start)} – ${dayMonth(cycle.end)}"
+
     fun dayMonth(date: LocalDate): String = date.format(dayMonth)
+
+    /** With the year, for dates far enough off to need it. */
+    fun dayMonthYear(date: LocalDate): String = date.format(dayMonthYear)
 
     /** "1 payment", "2 payments": the right plural for a count. */
     fun count(n: Int, one: String, many: String = one + "s"): String = "$n ${if (n == 1) one else many}"
@@ -61,14 +69,20 @@ object UiFormat {
     fun tag(tx: TransactionEntity, ledger: Ledger): String? = when (tx.type) {
         TxType.REFUND -> "Refund"
         TxType.REPAYMENT -> "Repayment"
-        TxType.TRANSFER -> if (ledger.account(tx.toAccountId)?.type == app.leftover.data.db.AccountType.CARD) "Card payment" else "Not spending"
+        TxType.TRANSFER -> when (ledger.account(tx.toAccountId)?.type) {
+            app.leftover.data.db.AccountType.CARD -> "Card payment"
+            app.leftover.data.db.AccountType.LOAN -> "Loan payment"
+            app.leftover.data.db.AccountType.INVESTMENT -> "Invested"
+            else -> "Not spending"
+        }
         TxType.SETTLE_OUT -> "Not spending"
         else -> null
     }
 
     fun subtitle(tx: TransactionEntity, ledger: Ledger): String {
         val account = ledger.accountName(tx.accountId)
-        val category = ledger.category(tx.categoryId)?.name
+        // An entry with no merchant already has its category as the title; don't say it twice.
+        val category = ledger.category(tx.categoryId)?.name?.takeIf { it != title(tx, ledger) }
         return when (tx.type) {
             TxType.TRANSFER -> "Own accounts"
             TxType.REPAYMENT -> "Money back · not income"

@@ -39,7 +39,7 @@ class SwipeUndoJourneyTest : JourneyBase() {
     @Test fun swipingAnEntryAwayCanBeUndone() {
         seedExpense("Swiggy", 500)
         launchHome()
-        navigate { compose.onNodeWithText("Activity").performClick() }
+        navigate { tab("Money").performClick() }
         compose.waitUntilAtLeastOneExists(hasText("Swiggy"), 10_000)
         val row = SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions) and hasAnyDescendant(hasText("Swiggy"))
         compose.onNode(row).performTouchInput { swipeLeft(startX = right - 4f, endX = left + 4f, durationMillis = 300) }

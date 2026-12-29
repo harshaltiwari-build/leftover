@@ -5,11 +5,13 @@ import app.leftover.data.Snapshot
 import app.leftover.data.db.PendingSmsEntity
 import app.leftover.data.db.TxType
 import app.leftover.data.db.TxSource
+import app.leftover.domain.CategoryGuess
 import app.leftover.domain.CrossSource
 import app.leftover.domain.FeeDetector
 import app.leftover.domain.MandateParser
 import app.leftover.domain.UpiApps
 import app.leftover.domain.UpiNotificationParser
+import app.leftover.domain.MerchantNames
 import app.leftover.domain.ParsedSms
 import app.leftover.domain.PendingReason
 import app.leftover.domain.SmsContext
@@ -78,16 +80,23 @@ class SmsIngestor(private val repository: LeftoverRepository, private val alerts
         return process(app.senderKey, parsed, at, quiet, snapshot, TxSource.NOTIFICATION)
     }
 
-    private suspend fun process(sender: String, parsed: ParsedSms, at: Long, quiet: Boolean, snapshot: Snapshot, source: TxSource): IngestResult {
-        val fingerprint = SmsParser.fingerprint(sender, parsed)
-        if (repository.smsSeen(fingerprint, at, anyTime = parsed.reference != null)) return IngestResult.DUPLICATE
+    private suspend fun process(sender: String, read: ParsedSms, at: Long, quiet: Boolean, snapshot: Snapshot, source: TxSource): IngestResult {
+        val fingerprint = SmsParser.fingerprint(sender, read)
+        if (repository.smsSeen(fingerprint, at, anyTime = read.reference != null)) return IngestResult.DUPLICATE
         repository.rememberSms(fingerprint, at)
+        // "BUNDL TECHNOLOGIES" is Swiggy: the shop's own name brings its logo and category. A rule may use either name.
+        val parsed = read.copy(merchant = MerchantNames.of(read.merchant))
         val senderRow = repository.touchSender(sender, at)
 
         val accountId = resolveAccount(snapshot, parsed)
         val categoryId = if (parsed.kind == SmsKind.DEBIT) {
-            (SmsPolicy.ruleCategory(parsed.merchant, snapshot.rules.map { it.pattern to it.categoryId }) ?: SmsPolicy.categoryFor(parsed.merchant, snapshot.transactions))?.takeIf { id -> snapshot.categories.any { it.id == id && !it.hidden } }
+            val rules = snapshot.rules.map { it.pattern to it.categoryId }
+            val names = listOf(read.merchant, parsed.merchant).distinct()
+            (names.firstNotNullOfOrNull { SmsPolicy.ruleCategory(it, rules) } ?: names.firstNotNullOfOrNull { SmsPolicy.categoryFor(it, snapshot.transactions) })
+                ?.takeIf { id -> snapshot.categories.any { it.id == id && !it.hidden } }
         } else null
+        // A place you haven't paid before still asks first, but starts with the category its name points to.
+        val suggested = categoryId ?: if (parsed.kind == SmsKind.DEBIT) CategoryGuess.of(parsed.merchant, false, snapshot.categories, snapshot.transactions)?.takeIf { it.sure }?.category?.id else null
         val decided = SmsPolicy.decide(
             parsed,
             SmsContext(senderRow.trusted, accountId, categoryId, SmsPolicy.looksLikeExisting(parsed, at, snapshot.transactions)),
@@ -111,10 +120,10 @@ class SmsIngestor(private val repository: LeftoverRepository, private val alerts
             is SmsDecision.Review -> {
                 val pending = PendingSmsEntity(
                     sender = sender, kind = parsed.kind, amount = parsed.amount, merchant = parsed.merchant, last4 = parsed.last4,
-                    isCard = parsed.isCard, occurredAt = at, reason = decision.reason, accountId = accountId, suggestedCategoryId = categoryId,
+                    isCard = parsed.isCard, occurredAt = at, reason = decision.reason, accountId = accountId, suggestedCategoryId = suggested,
                 )
                 val id = repository.addPending(pending)
-                if (!quiet) alerts.review(pending.copy(id = id), actionsFor(snapshot, parsed, decision.reason, accountId, categoryId), hide, todayLine)
+                if (!quiet) alerts.review(pending.copy(id = id), actionsFor(snapshot, parsed, decision.reason, accountId, suggested), hide, todayLine)
                 IngestResult.QUEUED
             }
         }

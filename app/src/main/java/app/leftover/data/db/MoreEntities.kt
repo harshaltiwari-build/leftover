@@ -43,6 +43,8 @@ data class CardPerkEntity(
     val points: Long = 0,
     val pointsExpiryEpochDay: Long? = null,
     val creditLimit: Long? = null,
+    /** Cashback the card gives on purchases, in hundredths of a percent: 150 is 1.5%. */
+    val cashbackBps: Int? = null,
 )
 
 /** A personal challenge the user set: spend nothing, or nothing in one category, between two dates. There are no streaks. */
@@ -78,4 +80,25 @@ data class RecurringSplitEntity(
     val archived: Boolean = false,
 ) {
     val participantIds: List<Long> get() = participants.split(',').mapNotNull { it.trim().toLongOrNull() }
+}
+
+/**
+ * One file brought in from a bank, Splitwise or another app. Its entries carry this id, so the whole import can be undone.
+ * [people], [categories] and (with [madeGroup]) the group are what the import itself had to make; undo removes those that nothing else uses.
+ */
+@Entity(tableName = "imports")
+data class ImportEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val at: Long,
+    /** True when opening balances were moved so today's balances stayed the same. Undo moves them back. */
+    val keptBalances: Boolean = false,
+    val groupId: Long? = null,
+    val madeGroup: Boolean = false,
+    val people: String = "",
+    val categories: String = "",
+) {
+    val peopleIds: Set<Long> get() = ids(people)
+    val categoryIds: Set<Long> get() = ids(categories)
+    private fun ids(text: String) = text.split(',').mapNotNull { it.toLongOrNull() }.toSet()
 }

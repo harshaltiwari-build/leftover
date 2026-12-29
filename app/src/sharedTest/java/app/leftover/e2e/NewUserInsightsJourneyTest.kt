@@ -15,8 +15,8 @@ class NewUserInsightsJourneyTest : JourneyBase() {
     @Test fun firstCycleHidesTheEmptyRecapAndTrend() {
         seedExpense("Swiggy", 450)
         launchHome()
-        navigate { compose.onNodeWithText("You").performClick() }
-        navigate { compose.onNodeWithText("Insights").performClick() }
+        navigate { tab("Money").performClick() }
+        navigate { compose.onNodeWithText("See reports →").performClick() }
         compose.waitUntilAtLeastOneExists(hasText("Your trend appears here after your second cycle."), 10_000)
         compose.onNodeWithText("recap", substring = true).assertDoesNotExist()
     }

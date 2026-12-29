@@ -43,6 +43,12 @@ class AffordAnswerTest {
         assertEquals(ImpactRow("Left until payday", "₹9,610", "₹390 short", "Dips into money kept for bills and goals", warning = true), a.rows.first { it.name == "Left until payday" })
     }
 
+    @Test fun `with nothing kept aside it doesn't mention bill or goal money`() {
+        val a = AffordAnswer.of(day, rupees(10_000), payday, "Shopping", 0, null, false, keepsAside = false)
+        assertEquals("It's ₹390 more than you have until payday. Waiting for payday keeps you out of the red.", a.body)
+        assertEquals("More than your accounts hold", a.rows.first { it.name == "Left until payday" }.note)
+    }
+
     @Test fun `a category going over its limit makes it a stretch and says by how much`() {
         val a = ask(300, spent = 2_900, limit = 3_000)
         assertEquals(Verdict.STRETCH, a.verdict)

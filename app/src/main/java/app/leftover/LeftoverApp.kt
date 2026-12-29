@@ -32,6 +32,9 @@ open class LeftoverApp : Application() {
     @OptIn(FlowPreview::class)
     override fun onCreate() {
         super.onCreate()
+        // With this on, Compose crashes if the app closes while a finger is still dragging a page that folds or stretches (see HeldPageJourneyTest).
+        @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+        androidx.compose.ui.ComposeUiFlags.isClearNestedScrollCoroutineScopeFixEnabled = false
         // Reminders run on a daily schedule while any of them is switched on.
         appScope.launch {
             settings.settings.map { ReminderPrefs(it.billReminders, it.paydayReminder, it.budgetAlerts, it.backupReminder) }.distinctUntilChanged()

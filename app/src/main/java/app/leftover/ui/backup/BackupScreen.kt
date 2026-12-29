@@ -6,18 +6,15 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -38,7 +35,6 @@ import app.leftover.backup.AutoBackup
 import app.leftover.data.Snapshot
 import app.leftover.domain.CsvExport
 import app.leftover.ui.RestoreOutcome
-import app.leftover.ui.components.BackButton
 import app.leftover.ui.components.ButtonKind
 import app.leftover.ui.components.Card
 import app.leftover.ui.components.Chip
@@ -112,12 +108,8 @@ fun BackupScreen(
         }
     }
 
-    Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            BackButton(onBack)
-            Text("Backup and restore", style = Type.h2, color = c.ink)
-        }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    app.leftover.ui.components.SheetPage({ app.leftover.ui.components.PageHead("Storage and backup", onBack, "Your data is on this phone. Keep a copy somewhere safe.") }) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp).padding(top = 20.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             // Status: the one thing to know at a glance.
             val never = settings.lastBackupAt == 0L
             Column(
@@ -143,13 +135,13 @@ fun BackupScreen(
             }
 
             LButton(
-                "Back up now", kind = ButtonKind.Lime,
+                "Back up now",
                 onClick = { saveFile.launch("leftover-backup-${LocalDate.now()}" + if (settings.backupProtected) ".leftover" else ".json") },
             )
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SectionLabel("Protection")
-                Card(padding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+                Column {
                     ToggleRow(
                         "Protect backups with a passphrase",
                         if (settings.backupProtected) "On. Backup files are scrambled and can't be read without it." else "Off. Backup files are plain text.",
@@ -168,12 +160,12 @@ fun BackupScreen(
                         }
                     }
                 }
-                Text("Leftover has no account, so it can't reset a forgotten passphrase. Write it down somewhere safe.", style = Type.small, color = c.muted, modifier = Modifier.padding(horizontal = 4.dp))
+                Text("Leftover has no account, so it can't reset a forgotten passphrase. Write it down somewhere safe.", style = Type.small, color = c.muted)
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SectionLabel("Automatic backup")
-                Card(padding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+                Column {
                     ToggleRow(
                         "Back up automatically",
                         if (settings.autoBackup) "Saves a new file to your folder every ${if (settings.backupEveryDays >= 30) "month" else "week"}." else "Saves a file to a folder you choose. Nothing leaves your phone.",
@@ -196,9 +188,9 @@ fun BackupScreen(
                     }
                 }
                 if (settings.autoBackup && !settings.backupProtected) {
-                    Text("These files are plain text. Turn on the passphrase above to protect them.", style = Type.captionBold, color = c.emberText, modifier = Modifier.padding(horizontal = 4.dp))
+                    Text("These files are plain text. Turn on the passphrase above to protect them.", style = Type.captionBold, color = c.emberText)
                 }
-                Text("Keeps the newest ${AutoBackup.KEEP} files. Android decides the exact time, usually when the phone is idle.", style = Type.small, color = c.muted, modifier = Modifier.padding(horizontal = 4.dp))
+                Text("Keeps the newest ${AutoBackup.KEEP} files. Android decides the exact time, usually when the phone is idle.", style = Type.small, color = c.muted)
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -223,16 +215,22 @@ fun BackupScreen(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SectionLabel("Move your data")
                 Card(padding = PaddingValues(horizontal = 16.dp, vertical = 2.dp)) {
-                    SettingsRow("Export as CSV", "Every transaction, to open in a spreadsheet", {
-                        val file = File(context.cacheDir, "leftover-export.csv").apply { writeText(CsvExport.build(snapshot.ledger)) }
+                    fun send(file: File, mime: String) {
                         val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.files", file)
-                        context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "text/csv"; putExtra(Intent.EXTRA_STREAM, uri); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }, "Export transactions"))
+                        context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = mime; putExtra(Intent.EXTRA_STREAM, uri); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }, "Export transactions"))
+                    }
+                    SettingsRow("Export to Excel", "Every entry, a summary, and a sheet for each account", {
+                        send(File(context.cacheDir, "leftover-export.xlsx").apply { writeBytes(app.leftover.domain.XlsxExport.build(snapshot.ledger)) }, app.leftover.domain.XlsxExport.MIME)
                     })
                     Divider()
-                    SettingsRow("Import from a CSV", "A bank statement or another app's export", onOpenImport)
+                    SettingsRow("Export as CSV", "Every transaction as plain text, for any other app", {
+                        send(File(context.cacheDir, "leftover-export.csv").apply { writeText(CsvExport.build(snapshot.ledger)) }, "text/csv")
+                    })
+                    Divider()
+                    SettingsRow("Import from another app", "Splitwise, Money Manager, or a bank statement", onOpenImport)
                 }
             }
-            Text("Not included in backups: bank-text senders and waiting items, and the settings that belong to this phone (tracking switch, backup folder).", style = Type.small, color = c.muted, modifier = Modifier.padding(horizontal = 4.dp))
+            Text("Not included in backups: bank-text senders and waiting items, and the settings that belong to this phone (tracking switch, backup folder).", style = Type.small, color = c.muted)
         }
     }
 

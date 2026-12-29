@@ -35,6 +35,10 @@ Leftover never records, stores or sends audio itself. The words are turned into 
 
 Only the recognised *text* reaches Leftover, and it is parsed on the device. Nothing is saved until you confirm the review screen.
 
+## Brand logos
+
+Entries and bills show a shop's or service's logo when Leftover knows its name. The logos are built into the app. For a fixed list of well-known apps, Leftover also asks Android whether that app is on your phone, only to draw its own icon. The answer isn't saved, and nothing leaves the phone. The list is in `AndroidManifest.xml`, under `<queries>`.
+
 ## Home-screen widgets (v0.2)
 
 Widgets read the same on-device data. Amounts follow **Hide balances**: when it's on, widgets show `₹ ••••`. The Quick log widget writes entries only when you tap a button.
@@ -43,7 +47,9 @@ Widgets read the same on-device data. Amounts follow **Hide balances**: when it'
 
 Friends' names, their optional UPI ids, groups, split bills and settle-up records are stored in the same on-device database as everything else. They are never uploaded, and Leftover never reads your contacts: you type each name yourself.
 
-**Settle up** opens your UPI app through Android's standard `upi://pay` link, with the friend's UPI id, the amount and a short note. From that point your UPI app (and your bank) handle the payment, outside Leftover's control. Leftover cannot see whether it succeeded, so it asks you before recording anything. This needs no extra permission.
+**Settle up** draws a UPI QR on your phone with the friend's name, UPI id, the amount and a short note, and lets you copy the UPI id. The QR is saved to your gallery (`Pictures/Leftover`) only when you tap *Save QR*; like any picture there, other apps you've given photo access, or a gallery backup you use, can then see it, so delete it once you've paid. You pay in your own UPI app, outside Leftover's control. Leftover cannot see whether it succeeded, so it asks you before recording anything. This needs no extra permission.
+
+**Remind** writes a message with the friend's name, what they owe, up to a few bill names and, if you've added it, your own UPI id. You can edit it. Leftover then opens WhatsApp or the app you pick with that message (and a UPI QR, if you attach one); nothing is sent until you choose the chat and send it there. Your UPI id is kept on the phone with your other settings and in your backups.
 
 ## Automatic tracking from bank texts (v0.4)
 
@@ -82,16 +88,16 @@ If you switch on **Accept entries from other apps**, a `leftover://capture` link
 
 ## Backup and restore
 
-**Back up to a file** (Settings → Backup and restore) saves everything you entered (accounts, transactions, goals, bills, EMIs, friends, groups, tags, rules and settings) as one file in a place you choose, using Android's own file picker. Leftover doesn't upload it anywhere.
+**Back up to a file** (Settings → Storage and backup) saves everything you entered (accounts, transactions, goals, bills, EMIs, friends, groups, tags, rules and settings) as one file in a place you choose, using Android's own file picker. Leftover doesn't upload it anywhere.
 
 - **Passphrase protection.** If you set a passphrase, the file is encrypted with AES-256-GCM, with a key derived from your passphrase (PBKDF2-HMAC-SHA256, 310,000 rounds). Leftover cannot recover a lost passphrase, because it never leaves your head: the app stores only a key wrapped by the Android Keystore so scheduled backups can run. Without a passphrase the file is plain text that anyone can read, and the screen says so before you save.
 - **Automatic backups.** You can pick a folder and a schedule. Leftover writes dated files there and keeps the newest five.
 - **Restore** replaces what is on the phone. If the file can't be read or the passphrase is wrong, nothing changes.
 - Not included: bank-text senders and waiting items, and phone-specific settings (tracking switches, notification access, app lock, reminders).
 
-## Importing a bank statement
+## Importing from a file
 
-**Import a bank statement** reads a CSV file you choose, on the phone, shows a preview, and saves nothing until you tap Import.
+**Import** reads a CSV or Excel file you choose (a bank statement, or an export from Splitwise or Money Manager), on the phone, shows a preview, and saves nothing until you tap Import. A Splitwise file brings in the names of the people in that group. Leftover remembers the file's name and when you imported it, so you can undo that import later; the file itself isn't kept.
 
 ## Payment screenshots and receipt photos (v0.6)
 

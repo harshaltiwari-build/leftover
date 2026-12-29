@@ -23,8 +23,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -57,7 +55,7 @@ import app.leftover.ui.theme.Leftover
 import app.leftover.ui.theme.Type
 
 private fun PendingReason.explain(): String = when (this) {
-    PendingReason.NEW_SENDER -> "New sender. Allow it on the Automatic tracking screen to save its clean spends on their own."
+    PendingReason.NEW_SENDER -> "New sender. Allow it on the Bank SMS page to save its clean spends on their own."
     PendingReason.NEW_MERCHANT -> "New merchant. Pick a category and Leftover remembers it next time."
     PendingReason.NEW_ACCOUNT -> "Which account is this? Leftover remembers the answer for these digits."
     PendingReason.POSSIBLE_TRANSFER -> "Looks like a card payment or money moving between your own accounts. Skip it unless it's real spending or income."
@@ -65,7 +63,7 @@ private fun PendingReason.explain(): String = when (this) {
     PendingReason.UNSURE -> "This text wasn't clear enough to read on its own. Check the details."
     PendingReason.CREDIT -> "Money came in. Is it income, a refund, or a friend paying you back?"
     PendingReason.FROM_APP -> "Another app sent this to Leftover. Nothing is saved until you say so."
-    PendingReason.ASK_FIRST -> "You asked Leftover to check every payment first. Turn that off in Automatic tracking to save clear ones by themselves."
+    PendingReason.ASK_FIRST -> "You asked Leftover to check every payment first. Turn that off in Bank SMS to save clear ones by themselves."
 }
 
 /** Bank texts that need a human: new merchants, new accounts, money coming in, and anything that looks doubtful. */
@@ -78,30 +76,30 @@ fun ReviewScreen(
     onAcceptAll: () -> Unit,
 ) {
     val c = Leftover.colors
-    val ready = snapshot.pendingSms.count { it.kind == SmsKind.DEBIT && it.accountId != null && it.suggestedCategoryId != null && it.reason != PendingReason.POSSIBLE_TRANSFER && it.reason != PendingReason.POSSIBLE_DUPLICATE }
+    val ready = snapshot.pendingSms.count { app.leftover.domain.SmsPolicy.isClear(it) }
     val autoSaved = snapshot.transactions.count { (it.source == app.leftover.data.db.TxSource.SMS || it.source == app.leftover.data.db.TxSource.NOTIFICATION) }
     Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            BackButton(onBack)
-            Text("To review", style = Type.h2, color = c.ink)
+        BackButton(onBack)
+        Text("To review", style = Type.h2, color = c.ink)
+    }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Stat("Auto-saved", autoSaved.toString(), Modifier.weight(1f))
+        Stat("Need you", snapshot.pendingSms.size.toString(), Modifier.weight(1f))
+    }
+    if (ready > 1) {
+        Box(Modifier.padding(horizontal = 20.dp).padding(bottom = 8.dp)) {
+            LButton("Accept $ready clear suggestions", onAcceptAll, height = 48.dp)
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Stat("Auto-saved", autoSaved.toString(), Modifier.weight(1f))
-            Stat("Need you", snapshot.pendingSms.size.toString(), Modifier.weight(1f))
+    }
+    AnimatedVisibility(visible = snapshot.pendingSms.isEmpty(), enter = fadeIn(tween(300)) + expandVertically(tween(300)), exit = fadeOut(tween(150))) {
+        Box(Modifier.padding(horizontal = 20.dp)) {
+            Card { app.leftover.ui.components.EmptyBuddy(app.leftover.domain.Mood.CHEERING, modifier = Modifier.padding(top = 16.dp).align(Alignment.CenterHorizontally)); CenteredHint("All caught up. New bank texts that need your help show up here.") }
         }
-        if (ready > 1) {
-            Box(Modifier.padding(horizontal = 20.dp).padding(bottom = 8.dp)) {
-                LButton("Accept $ready clear suggestions", onAcceptAll, kind = ButtonKind.Lime, height = 48.dp)
-            }
-        }
-        AnimatedVisibility(visible = snapshot.pendingSms.isEmpty(), enter = fadeIn(tween(300)) + expandVertically(tween(300)), exit = fadeOut(tween(150))) {
-            Box(Modifier.padding(horizontal = 20.dp)) {
-                Card { CenteredHint("All caught up. New bank texts that need your help show up here.") }
-            }
-        }
+    }
         LazyColumn(
-            Modifier.weight(1f),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp),
+            Modifier.weight(1f).padding(top = 8.dp),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             items(snapshot.pendingSms, key = { it.id }) { item ->
@@ -139,9 +137,11 @@ private fun ReviewCard(snapshot: Snapshot, item: PendingSmsEntity, onSave: (Pend
     val canSave = accountId != null && (!needsCategory || categoryId != null)
 
     Card(modifier = Modifier.animateContentSize(spring(stiffness = 500f)), padding = PaddingValues(16.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            val picked = snapshot.categories.firstOrNull { it.id == categoryId }
+            app.leftover.ui.components.EntryTile(item.merchant, picked?.icon ?: "other", picked?.color ?: "other")
             Column(Modifier.weight(1f)) {
-                Text(item.merchant.ifBlank { "Unknown merchant" }, style = Type.bodyExtra, color = c.ink, maxLines = 1)
+                Text(item.merchant.ifBlank { "Unknown merchant" }, style = Type.bodyExtra, color = c.ink, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 Text("${item.sender} · ${UiFormat.pastDay(item.occurredAt.toLocalDate(), snapshot.today)}${item.last4?.let { " · …$it" }.orEmpty()}", style = Type.small, color = c.muted)
             }
             Amount(item.amount, hidden, Type.h2, color = if (item.kind == SmsKind.CREDIT) c.positive else c.ink, showPaise = true)
@@ -177,7 +177,7 @@ private fun ReviewCard(snapshot: Snapshot, item: PendingSmsEntity, onSave: (Pend
 
         Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             LButton("Skip", { onSkip(item.id) }, modifier = Modifier.weight(1f), kind = ButtonKind.Outline, height = 48.dp)
-            LButton("Save", { accountId?.let { onSave(item, type, categoryId, it) } }, modifier = Modifier.weight(1f), enabled = canSave, kind = ButtonKind.Lime, height = 48.dp)
+            LButton("Save", { accountId?.let { onSave(item, type, categoryId, it) } }, modifier = Modifier.weight(1f), enabled = canSave, height = 48.dp)
         }
     }
 }

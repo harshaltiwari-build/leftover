@@ -36,6 +36,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -58,7 +60,6 @@ import app.leftover.ui.components.Chip
 import app.leftover.ui.components.Divider
 import app.leftover.ui.components.IconTile
 import app.leftover.ui.components.LButton
-import app.leftover.ui.components.LabeledField
 import app.leftover.ui.components.Segmented
 import app.leftover.ui.components.SectionLabel
 import app.leftover.ui.components.ToggleRow
@@ -69,6 +70,7 @@ import app.leftover.ui.theme.Type
 
 private const val EQUALLY = "Equally"
 private const val EXACT = "Exact"
+private const val PERCENT = "Percent"
 private const val SHARES = "Shares"
 
 /**
@@ -115,6 +117,7 @@ fun SplitBillScreen(
     var mode by rememberSaveable { mutableStateOf(if (start?.exact != null) EXACT else EQUALLY) }
     var repeat by rememberSaveable { mutableStateOf(false) }
     var exactDigits by rememberSaveable { mutableStateOf(start?.exact.orEmpty()) }
+    var percentDigits by rememberSaveable { mutableStateOf(emptyMap<Long, String>()) }
     var shareCounts by rememberSaveable { mutableStateOf(emptyMap<Long, Int>()) }
 
     val payer = if (paidBy == ME || paidBy in friends) paidBy else ME
@@ -123,13 +126,16 @@ fun SplitBillScreen(
     val total = rupees(digits.toLongOrNull() ?: 0L)
     val splitMode = when (mode) {
         EXACT -> SplitMode.EXACT
+        PERCENT -> SplitMode.PERCENT
         SHARES -> SplitMode.SHARES
         else -> SplitMode.EQUAL
     }
+    val percents = SplitCalculator.fillPercents(participants, percentDigits.filterValues { it.isNotEmpty() }.mapValues { it.value.toInt() })
     val result = SplitCalculator.calculate(
         total, participants, splitMode,
         exact = exactDigits.mapValues { rupees(it.value.toLongOrNull() ?: 0L) },
         shares = shareCounts,
+        percents = percents,
     )
     val yourShare = result.amounts[ME] ?: 0L
     val canSave = total > 0 && friends.isNotEmpty() && result.balanced && (payer != ME || accountId >= 0)
@@ -138,33 +144,31 @@ fun SplitBillScreen(
 
     Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding().imePadding().navigationBarsPadding().padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            BackButton(onClose, "Close", close = true)
-            Text(if (editing != null) "Edit split" else "Split a bill", style = Type.h2, color = c.ink)
-        }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-            // The bill: the amount is the biggest thing on the screen, with its name under it.
-            Column(Modifier.fillMaxWidth().clip(Radius.lg).background(c.hero).padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Total bill", style = Type.caption, color = c.onHeroMuted)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("₹", style = Type.display36, color = c.onHeroMuted, modifier = Modifier.padding(end = 6.dp))
-                    Box(Modifier.weight(1f)) {
-                        if (digits.isEmpty()) Text("0", style = Type.display48, color = c.onHeroMuted.copy(alpha = 0.6f))
-                        BasicTextField(
-                            digits, { digits = it.filter(Char::isDigit).take(7) }, textStyle = Type.display48.copy(color = c.heroNumber), cursorBrush = SolidColor(c.heroNumber),
-                            singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                }
-                Box(Modifier.fillMaxWidth().height(1.dp).background(c.onHeroMuted.copy(alpha = 0.25f)))
-                Box(Modifier.fillMaxWidth().heightIn(min = 40.dp), contentAlignment = Alignment.CenterStart) {
-                    if (title.isEmpty()) Text("What was it for? (optional)", style = Type.bodyStrong, color = c.onHeroMuted)
+        BackButton(onClose, "Close", close = true)
+        Text(if (editing != null) "Edit split" else "Split a bill", style = Type.h2, color = c.ink)
+    }
+        Column(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Total bill", style = Type.caption, color = c.onHeroMuted)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("₹", style = Type.display36, color = c.onHeroMuted, modifier = Modifier.padding(end = 6.dp))
+                Box(Modifier.weight(1f)) {
+                    if (digits.isEmpty()) Text("0", style = Type.display48, color = c.onHeroMuted.copy(alpha = 0.6f))
                     BasicTextField(
-                        title, { title = it.take(40) }, textStyle = Type.bodyStrong.copy(color = c.onHero), cursorBrush = SolidColor(c.onHero), singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, capitalization = KeyboardCapitalization.Words), modifier = Modifier.fillMaxWidth(),
+                        digits, { digits = it.filter(Char::isDigit).take(7) }, textStyle = Type.display48.copy(color = c.heroNumber), cursorBrush = SolidColor(c.heroNumber),
+                        singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
-
+            Box(Modifier.fillMaxWidth().height(1.dp).background(c.onHeroMuted.copy(alpha = 0.25f)))
+            Box(Modifier.fillMaxWidth().heightIn(min = 40.dp), contentAlignment = Alignment.CenterStart) {
+                if (title.isEmpty()) Text("What was it for? (optional)", style = Type.bodyStrong, color = c.onHeroMuted)
+                BasicTextField(
+                    title, { title = it.take(40) }, textStyle = Type.bodyStrong.copy(color = c.onHero), cursorBrush = SolidColor(c.onHero), singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, capitalization = KeyboardCapitalization.Words), modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+        Column(Modifier.weight(1f).padding(top = 12.dp).verticalScroll(rememberScrollState()).padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             FormSection("Category") {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(end = 4.dp)) {
                     items(categories) { cat -> Chip(cat.name, categoryId == cat.id, { categoryId = cat.id }) }
@@ -217,14 +221,15 @@ fun SplitBillScreen(
                 }
 
                 FormSection("How to split") {
-                    Segmented(listOf(EQUALLY, EXACT, SHARES), mode, { mode = it })
+                    Segmented(listOf(EQUALLY, EXACT, PERCENT, SHARES), mode, { mode = it })
                     Text(
                         when (mode) {
                             EXACT -> "Type what each person owes. It has to add up to the bill."
+                            PERCENT -> "Type anyone's percentage. Whoever you leave blank shares the rest."
                             SHARES -> "Split in proportion. Someone with 2 shares pays twice as much as someone with 1."
                             else -> "Everyone pays the same amount."
                         },
-                        style = Type.small, color = c.muted, modifier = Modifier.padding(horizontal = 4.dp),
+                        style = Type.small, color = c.muted,
                     )
                     Card(padding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
                         participants.forEachIndexed { index, id ->
@@ -236,6 +241,9 @@ fun SplitBillScreen(
                                 mode = mode,
                                 exact = exactDigits[id].orEmpty(),
                                 onExact = { exactDigits = exactDigits + (id to it.filter(Char::isDigit).take(7)) },
+                                percent = percentDigits[id].orEmpty(),
+                                percentHint = percents[id] ?: 0,
+                                onPercent = { typed -> percentDigits = percentDigits + (id to (typed.filter(Char::isDigit).take(3).toIntOrNull()?.coerceAtMost(100)?.toString() ?: "")) },
                                 shares = shareCounts[id] ?: 1,
                                 onShares = { shareCounts = shareCounts + (id to it.coerceIn(0, 20)) },
                                 hidden = hidden,
@@ -251,6 +259,10 @@ fun SplitBillScreen(
                     }
                 }
 
+                if (mode == PERCENT && percents.values.sum() != 100) {
+                    val left = 100 - percents.values.sum()
+                    Banner(if (left > 0) "$left% left to assign" else "${-left}% more than 100%", c.emberBg, c.emberText)
+                }
                 if (total > 0 && result.balanced) Banner("Adds up to ${Money.format(total)}", c.lime, c.onLime)
                 if (mode == EQUALLY && friends.isNotEmpty() && editing == null) {
                     Card(padding = PaddingValues(horizontal = 16.dp, vertical = 2.dp)) {
@@ -311,6 +323,9 @@ private fun ParticipantRow(
     mode: String,
     exact: String,
     onExact: (String) -> Unit,
+    percent: String,
+    percentHint: Int,
+    onPercent: (String) -> Unit,
     shares: Int,
     onShares: (Int) -> Unit,
     hidden: Boolean,
@@ -320,7 +335,7 @@ private fun ParticipantRow(
         PersonAvatar(person, size = 40.dp)
         Column(Modifier.weight(1f)) {
             Text(name, style = Type.bodyStrong, color = c.ink, maxLines = 1)
-            if (mode == SHARES) Text(Money.display(owed, hidden), style = Type.small, color = c.muted)
+            if (mode == SHARES || mode == PERCENT) Text(Money.display(owed, hidden), style = Type.small, color = c.muted)
         }
         when (mode) {
             EXACT -> Row(
@@ -335,6 +350,19 @@ private fun ParticipantRow(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(),
                     )
                 }
+            }
+            PERCENT -> Row(
+                Modifier.width(96.dp).heightIn(min = 44.dp).clip(Radius.sm).border(1.dp, c.border, Radius.sm).padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.weight(1f).padding(end = 4.dp), contentAlignment = Alignment.CenterEnd) {
+                    if (percent.isEmpty()) Text("$percentHint", style = Type.bodyStrong, color = c.subtle)
+                    BasicTextField(
+                        percent, onPercent, textStyle = Type.bodyStrong.copy(color = c.ink, textAlign = TextAlign.End), cursorBrush = SolidColor(c.ink), singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Percent for $name" },
+                    )
+                }
+                Text("%", style = Type.bodyStrong, color = c.muted)
             }
             SHARES -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 IconTile(LeftoverIcons.Minus, { onShares(shares - 1) }, "Fewer shares for $name")

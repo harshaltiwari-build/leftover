@@ -25,7 +25,7 @@ class GoalsBehindJourneyTest : JourneyBase() {
         val date = s0.cycle.nextPayday.plusMonths(2)
         runBlocking { app.repository.addGoal(GoalEntity(name = "Goa trip", target = rupees(30_000), perCycle = rupees(1_000), cover = "beach", targetEpochDay = date.toEpochDay())) }
         launchHome()
-        navigate { compose.onNodeWithText("Plan").performClick() }
+        navigate { tab("Plan").performClick() }
         navigate { compose.onNodeWithText("All goals").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick) }
         waitForText("Goa trip is behind")
         compose.onNodeWithText("Save ₹10,000 a payday").performClick()

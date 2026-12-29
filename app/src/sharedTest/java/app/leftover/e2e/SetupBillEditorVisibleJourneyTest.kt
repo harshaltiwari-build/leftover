@@ -19,8 +19,7 @@ class SetupBillEditorVisibleJourneyTest : JourneyBase() {
     @Test fun theBillEditorScrollsIntoView() {
         runBlocking { app.repository.deleteEverything() }
         launchApp()
-        waitForText("Get started")
-        navigate { compose.onNodeWithText("Get started").performClick() }
+        passTheTour()
         waitForText("What did you last spend on?")
         navigate { compose.onNodeWithText("Skip").performClick() }
         waitForText("What's your money rhythm?")

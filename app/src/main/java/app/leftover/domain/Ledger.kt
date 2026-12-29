@@ -40,23 +40,25 @@ class Ledger(
 
     fun category(id: Long?): CategoryEntity? = id?.let { categoryById[it] }
 
-    /** Signed effect of one transaction on one account. Card balances go negative as money is owed. */
-    fun effect(tx: TransactionEntity, accountId: Long): Long {
-        var change = 0L
-        if (tx.accountId == accountId) {
-            change += when (tx.type) {
-                TxType.EXPENSE, TxType.TRANSFER, TxType.SETTLE_OUT, TxType.GOAL_SAVE -> -tx.amount
-                TxType.INCOME, TxType.REFUND, TxType.REPAYMENT, TxType.GOAL_WITHDRAW -> tx.amount
+    companion object {
+        /** Signed effect of one transaction on one account. Card balances go negative as money is owed. */
+        fun effect(tx: TransactionEntity, accountId: Long): Long {
+            var change = 0L
+            if (tx.accountId == accountId) {
+                change += when (tx.type) {
+                    TxType.EXPENSE, TxType.TRANSFER, TxType.SETTLE_OUT, TxType.GOAL_SAVE -> -tx.amount
+                    TxType.INCOME, TxType.REFUND, TxType.REPAYMENT, TxType.GOAL_WITHDRAW -> tx.amount
+                }
             }
-        }
-        if (tx.toAccountId == accountId) {
-            change += when (tx.type) {
-                TxType.TRANSFER, TxType.GOAL_SAVE -> tx.amount
-                TxType.GOAL_WITHDRAW -> -tx.amount
-                else -> 0
+            if (tx.toAccountId == accountId) {
+                change += when (tx.type) {
+                    TxType.TRANSFER, TxType.GOAL_SAVE -> tx.amount
+                    TxType.GOAL_WITHDRAW -> -tx.amount
+                    else -> 0
+                }
             }
+            return change
         }
-        return change
     }
 
     val balances: Map<Long, Long> by lazy {
