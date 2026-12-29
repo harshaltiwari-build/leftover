@@ -158,7 +158,7 @@ internal object EntryPads {
             val name = pick.place.ifEmpty { pick.category.name }
             views.addView(R.id.tiles, RemoteViews(context.packageName, R.layout.widget_tile).apply {
                 setImageViewBitmap(R.id.picture, pictureOf(pick))
-                setWords(context, R.id.name, name, 11, 500, (widthDp - 24) / tiles - 2, spoken = null)
+                setWords(context, R.id.name, name, 11, 500, (widthDp - 24) / tiles - 6, spoken = null)
                 setContentDescription(R.id.tile, "Save to $name")
                 setOnClickPendingIntent(R.id.tile, tap(context, "save", id, "category" to pick.category.id.toString(), "place" to pick.place))
             })

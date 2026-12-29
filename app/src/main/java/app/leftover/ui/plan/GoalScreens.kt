@@ -470,7 +470,7 @@ fun AddGoalScreen(snapshot: Snapshot, onClose: () -> Unit, onSave: (GoalEntity) 
                                 if (undated) Text("Nothing is set aside for you. Add money whenever you have some to spare, and give it a date any time.", style = Type.body, color = c.muted)
                                 else GoalClimb(perCycle, price, months, snapshot.cycle.nextPayday, finish, name)
                                 if (!undated) Text(
-                                    "From ${UiFormat.dayMonth(snapshot.cycle.nextPayday)} your Left to spend will be ${Money.format(rupees(perCycle))} lower each cycle. " +
+                                    "Your Left to spend will be ${Money.format(rupees(perCycle))} lower each cycle, starting with this one. " +
                                         if (others in 1 until perCycle) "That's more than your other goals combined, so consider a later date." else if (others > 0) "Your other goals stay on track." else "You can change this any time.",
                                     style = Type.caption, color = c.muted,
                                 )

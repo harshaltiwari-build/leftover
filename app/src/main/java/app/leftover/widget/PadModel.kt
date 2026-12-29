@@ -23,8 +23,8 @@ data class PadModel(val ready: Boolean, val hidden: Boolean, val picks: List<Cat
             return PadModel(snapshot.settings.onboarded, snapshot.settings.hideBalances, QuickPicks.of(history, categories, MOST_TILES))
         }
 
-        /** How many tiles fit across, each at least 44 dp wide. */
-        fun tilesIn(widthDp: Int): Int = ((widthDp - 24) / 48).coerceIn(4, MOST_TILES)
+        /** How many tiles fit across, with room for names like "Eating out" side by side. */
+        fun tilesIn(widthDp: Int): Int = ((widthDp - 24) / 56).coerceIn(4, MOST_TILES)
 
         /** The entry a tile saves, or null when its category or every account to pay from is gone. */
         fun entry(snapshot: Snapshot, amount: Paise, categoryId: Long, place: String, now: Long): TransactionEntity? {

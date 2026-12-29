@@ -187,4 +187,8 @@ class EntryPadTest {
     @Test fun `tiles stay at least 44 dp wide`() {
         listOf(220, 250, 300, 340, 400).forEach { assertTrue((it - 24) / PadModel.tilesIn(it) >= 44) }
     }
+
+    @Test fun `from three columns up, each tile has room for its name beside the next`() {
+        listOf(250, 312, 340, 400).forEach { assertTrue("$it dp", (it - 24) / PadModel.tilesIn(it) >= 56) }
+    }
 }
