@@ -1,6 +1,7 @@
 package app.leftover.data.db
 
 import androidx.room.Entity
+import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
@@ -16,6 +17,21 @@ data class TagEntity(
 /** Which tags a transaction carries. A transaction can have several. */
 @Entity(tableName = "transaction_tags", primaryKeys = ["transactionId", "tagId"], indices = [Index("tagId")])
 data class TransactionTagEntity(val transactionId: Long, val tagId: Long)
+
+/** One thing that was changed on an entry after it was added: what, and how it read before and after. Goes when the entry does. */
+@Entity(
+    tableName = "entry_changes", indices = [Index("transactionId")],
+    foreignKeys = [ForeignKey(TransactionEntity::class, ["id"], ["transactionId"], onDelete = ForeignKey.CASCADE)],
+)
+data class EntryChangeEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val transactionId: Long,
+    /** Everything changed in one go shares the same moment. */
+    val at: Long,
+    val what: String,
+    val was: String,
+    val now: String,
+)
 
 /** A spend you repeat, so one tap fills in the amount, category and merchant. */
 @Entity(tableName = "templates")

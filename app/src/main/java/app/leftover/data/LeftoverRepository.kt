@@ -12,6 +12,7 @@ import app.leftover.data.db.ChallengeEntity
 import app.leftover.data.db.RecurringSplitEntity
 import app.leftover.data.db.TagEntity
 import app.leftover.data.db.TemplateEntity
+import app.leftover.data.db.EntryChangeEntity
 import app.leftover.data.db.TransactionTagEntity
 import app.leftover.data.db.DefaultCategories
 import app.leftover.data.db.MandateEntity
@@ -223,7 +224,38 @@ class LeftoverRepository(private val db: LeftoverDatabase, private val settingsR
     /** Several entries as one step: all of them are saved, or none. */
     suspend fun addTransactions(txs: List<TransactionEntity>): List<Long> = db.withTransaction { txs.map { db.transactions().insert(it) } }
     suspend fun deleteTransactions(ids: List<Long>) = db.withTransaction { ids.forEach { deleteTransaction(it) } }
-    suspend fun updateTransaction(tx: TransactionEntity) = db.transactions().update(tx)
+
+    /** Saves an edited entry, and notes what changed for its history. */
+    suspend fun updateTransaction(tx: TransactionEntity) = db.withTransaction {
+        db.transactions().get(tx.id)?.let { noteChanges(it, tx) }
+        db.transactions().update(tx)
+    }
+
+    /** Puts an entry back as it was before its last change, which then never happened. */
+    suspend fun revertTransaction(before: TransactionEntity) = db.withTransaction {
+        val current = db.transactions().get(before.id) ?: return@withTransaction
+        // Only what its history shows: a change of trip or a photo isn't in there.
+        if (app.leftover.domain.EntryHistory.changes(current, before, { null }, { null }, 0L).isNotEmpty()) db.more().dropLastChange(before.id)
+        db.transactions().update(before)
+    }
+
+    suspend fun historyOf(transactionId: Long): List<EntryChangeEntity> = db.more().changesOf(transactionId)
+
+    /** Brings a deleted entry back whole: itself, its trips and its history. */
+    suspend fun restoreTransaction(tx: TransactionEntity, tags: Set<Long>, history: List<EntryChangeEntity>) = db.withTransaction {
+        db.transactions().insert(tx)
+        if (tags.isNotEmpty()) setTransactionTags(tx.id, tags)
+        if (history.isNotEmpty()) db.more().insertChanges(history)
+    }
+
+    fun changesOf(transactionId: Long): Flow<List<EntryChangeEntity>> = db.more().observeChanges(transactionId)
+
+    private suspend fun noteChanges(before: TransactionEntity, after: TransactionEntity) {
+        val accounts = db.accounts().all().associate { it.id to it.name }
+        val categories = db.categories().all().associate { it.id to it.name }
+        val changes = app.leftover.domain.EntryHistory.changes(before, after, account = { accounts[it] }, category = { categories[it] }, at = System.currentTimeMillis())
+        if (changes.isNotEmpty()) db.more().insertChanges(changes)
+    }
 
     /**
      * Divides one payment across categories. The entry keeps its id as the first part; the other parts are new entries
@@ -234,7 +266,9 @@ class LeftoverRepository(private val db: LeftoverDatabase, private val settingsR
         require(tx.partOf == null) { "Already divided" }
         require(app.leftover.domain.CategoryParts.problem(tx.amount, parts) == null) { "Parts don't add up" }
         val tags = db.more().tagIdsOf(id)
-        db.transactions().update(tx.copy(amount = parts[0].amount, categoryId = parts[0].categoryId, partOf = id))
+        val head = tx.copy(amount = parts[0].amount, categoryId = parts[0].categoryId, partOf = id)
+        noteChanges(tx, head)
+        db.transactions().update(head)
         parts.drop(1).forEach { part ->
             val newId = db.transactions().insert(tx.copy(id = 0, amount = part.amount, categoryId = part.categoryId, partOf = id, receiptFile = null, createdAt = System.currentTimeMillis()))
             if (tags.isNotEmpty()) db.more().insertTxTags(tags.map { app.leftover.data.db.TransactionTagEntity(newId, it) })
@@ -246,7 +280,9 @@ class LeftoverRepository(private val db: LeftoverDatabase, private val settingsR
         val first = db.transactions().get(anyPartId)?.partOf ?: return@withTransaction
         val parts = db.transactions().parts(first)
         val head = parts.firstOrNull { it.id == first } ?: parts.first()
-        db.transactions().update(head.copy(amount = parts.sumOf { it.amount }, partOf = null))
+        val whole = head.copy(amount = parts.sumOf { it.amount }, partOf = null)
+        noteChanges(head, whole)
+        db.transactions().update(whole)
         parts.filter { it.id != head.id }.forEach {
             db.more().clearTagsOf(it.id)
             db.transactions().deleteById(it.id)
@@ -522,7 +558,7 @@ class LeftoverRepository(private val db: LeftoverDatabase, private val settingsR
             bills = db.bills().all(), wishes = db.wishlist().all(), people = db.shared().allPeople(), groups = db.shared().allGroups(),
             members = db.shared().allMembers(), expenses = db.shared().allExpenses(), shares = db.shared().allShares(), settlements = db.shared().allSettlements(),
             emis = db.emis().all(), rules = db.more().allRules(), tags = db.more().allTags(), txTags = db.more().allTxTags(),
-            templates = db.more().allTemplates(), perks = db.more().allPerks(), challenges = db.more().allChallenges(), recurring = db.more().allRecurring(), imports = db.imports().all(),
+            templates = db.more().allTemplates(), perks = db.more().allPerks(), challenges = db.more().allChallenges(), recurring = db.more().allRecurring(), imports = db.imports().all(), changes = db.more().allChanges(),
         )
         return BackupCodec.encode(data, System.currentTimeMillis())
     }
@@ -570,6 +606,7 @@ class LeftoverRepository(private val db: LeftoverDatabase, private val settingsR
                 db.more().insertRules(data.rules)
                 db.more().insertTags(data.tags)
                 db.more().insertTxTags(data.txTags)
+                db.more().insertChanges(data.changes)
                 db.more().insertTemplates(data.templates)
                 db.more().insertPerks(data.perks)
                 db.more().insertChallenges(data.challenges)

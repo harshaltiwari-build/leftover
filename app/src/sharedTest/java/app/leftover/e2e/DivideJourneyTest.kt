@@ -27,8 +27,8 @@ class DivideJourneyTest : JourneyBase() {
         navigate { tab("Money").performClick() }
         waitForText("DMart")
         navigate { compose.onAllNodesWithText("DMart", substring = true).onFirst().performClick() }
-        waitForText("Edit")
-        compose.onNodeWithText("Edit").performClick()
+        waitForText("More")
+        compose.onNodeWithText("More").performClick()
         waitForText("Divide across categories")
         compose.onNodeWithText("Divide across categories").performScrollTo().performClick()
         waitForText("Tap a part, then pick its category.")

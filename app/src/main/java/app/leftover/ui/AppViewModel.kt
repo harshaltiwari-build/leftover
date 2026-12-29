@@ -83,8 +83,11 @@ internal fun again(tx: TransactionEntity, now: Long) = TransactionEntity(type = 
  */
 data class Toast(
     val title: String, val subtitle: String, val undoTransactionId: Long? = null, val restore: TransactionEntity? = null, val restoreTags: Set<Long> = emptySet(),
+    val restoreHistory: List<app.leftover.data.db.EntryChangeEntity> = emptyList(),
     /** An edited entry as it was before, put back by Undo. */
     val revert: TransactionEntity? = null,
+    /** The trips it was on before, when those could have changed too. */
+    val revertTags: Set<Long>? = null,
     /** Several entries added together; Undo removes them all. */
     val undoTransactionIds: List<Long> = emptyList(),
 )
@@ -137,18 +140,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val id = current?.undoTransactionId
         if (id != null) run { repository.deleteTransaction(id) }
         current?.undoTransactionIds?.takeIf { it.isNotEmpty() }?.let { ids -> run { repository.deleteTransactions(ids) } }
-        current?.revert?.let { before -> run { repository.updateTransaction(before) } }
+        current?.revert?.let { before -> run { repository.revertTransaction(before); current.revertTags?.let { repository.setTransactionTags(before.id, it) } } }
         val back = current?.restore
         if (back != null) run {
-            repository.addTransaction(back)
-            if (current.restoreTags.isNotEmpty()) repository.setTransactionTags(back.id, current.restoreTags)
+            repository.restoreTransaction(back, current.restoreTags, current.restoreHistory)
         }
     }
 
     /** Deletes a plain entry from a list swipe, with Undo. Entries tied to a split or settlement go through their detail screen instead. */
     fun deleteWithUndo(tx: TransactionEntity, tags: Set<Long>) = run {
+        val history = repository.historyOf(tx.id)
         repository.deleteTransaction(tx.id)
-        showToast(Toast("Deleted", (tx.merchant.ifBlank { tx.note }.ifBlank { "Entry" }) + " · balances updated", restore = tx, restoreTags = tags))
+        showToast(Toast("Deleted", (tx.merchant.ifBlank { tx.note }.ifBlank { "Entry" }) + " · balances updated", restore = tx, restoreTags = tags, restoreHistory = history))
     }
 
     private var draft: EntryDraft? = null
@@ -287,6 +290,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     // Transactions
     fun addTransaction(tx: TransactionEntity) = run { repository.addTransaction(tx) }
     fun updateTransaction(tx: TransactionEntity) = run { repository.updateTransaction(tx) }
+    fun entryChanges(id: Long) = repository.changesOf(id)
+
+    /** Saves an entry corrected on the add page, with Undo. */
+    fun saveEdit(tx: TransactionEntity, tags: Set<Long>) = run {
+        val now = repository.currentSnapshot()
+        val before = now.transactions.firstOrNull { it.id == tx.id } ?: return@run
+        val worn = now.txTags.filter { it.transactionId == tx.id }.map { it.tagId }.toSet()
+        if (before == tx && worn == tags) return@run
+        repository.updateTransaction(tx)
+        if (worn != tags) repository.setTransactionTags(tx.id, tags)
+        showToast(Toast("Changes saved", tx.merchant.ifBlank { tx.note }.ifBlank { "Balances updated" }, revert = before, revertTags = worn))
+    }
 
     /** Moves an entry to another category from an Activity swipe, with Undo. */
     fun recategorize(tx: TransactionEntity, categoryId: Long) = run {

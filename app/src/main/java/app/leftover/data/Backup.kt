@@ -11,6 +11,7 @@ import app.leftover.data.db.ChallengeEntity
 import app.leftover.data.db.RecurringSplitEntity
 import app.leftover.data.db.TagEntity
 import app.leftover.data.db.TemplateEntity
+import app.leftover.data.db.EntryChangeEntity
 import app.leftover.data.db.TransactionTagEntity
 import app.leftover.data.db.EmiEntity
 import app.leftover.data.db.GoalEntity
@@ -73,6 +74,7 @@ data class BackupData(
     val perks: List<CardPerkEntity> = emptyList(),
     val challenges: List<ChallengeEntity> = emptyList(),
     val recurring: List<RecurringSplitEntity> = emptyList(),
+    val changes: List<EntryChangeEntity> = emptyList(),
     val imports: List<ImportEntity> = emptyList(),
     /** When the backup file was made (0 when unknown). Not written as a field: it's the file's own exportedAt. */
     val exportedAt: Long = 0,
@@ -157,6 +159,7 @@ object BackupCodec {
         put("rules", array(data.rules) { r -> JSONObject().put("id", r.id).put("pattern", r.pattern).put("categoryId", r.categoryId) })
         put("tags", array(data.tags) { t -> JSONObject().put("id", t.id).put("name", t.name).put("color", t.color).putOpt("budget", t.budget) })
         put("txTags", array(data.txTags) { t -> JSONObject().put("transactionId", t.transactionId).put("tagId", t.tagId) })
+        put("changes", array(data.changes) { h -> JSONObject().put("id", h.id).put("transactionId", h.transactionId).put("at", h.at).put("what", h.what).put("was", h.was).put("now", h.now) })
         put("templates", array(data.templates) { t ->
             JSONObject().put("id", t.id).put("name", t.name).put("amount", t.amount).putOpt("categoryId", t.categoryId).put("merchant", t.merchant).putOpt("accountId", t.accountId)
         })
@@ -257,6 +260,8 @@ object BackupCodec {
                 rules = list(root, "rules") { o -> CaptureRuleEntity(o.getLong("id"), o.getString("pattern"), o.getLong("categoryId")) },
                 tags = list(root, "tags") { o -> TagEntity(o.getLong("id"), o.getString("name"), o.optString("color", "lavender"), o.longOrNull("budget")) },
                 txTags = list(root, "txTags") { o -> TransactionTagEntity(o.getLong("transactionId"), o.getLong("tagId")) },
+                changes = list(root, "changes") { o -> EntryChangeEntity(o.getLong("id"), o.getLong("transactionId"), o.getLong("at"), o.getString("what"), o.getString("was"), o.getString("now")) }
+                    .let { all -> val kept = list(root, "transactions") { it.getLong("id") }.toSet(); all.filter { it.transactionId in kept } },
                 templates = list(root, "templates") { o ->
                     TemplateEntity(o.getLong("id"), o.getString("name"), o.getLong("amount"), o.longOrNull("categoryId"), o.optString("merchant"), o.longOrNull("accountId"))
                 },

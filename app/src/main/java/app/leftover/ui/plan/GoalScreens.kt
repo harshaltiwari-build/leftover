@@ -164,7 +164,7 @@ fun GoalsScreen(
             "Saving for something?", { onSelectTab(Routes.PLAN) }, "Name it, price it, pick a date. Leftover works out each payday's share.",
             footer = { LButton("Set a goal", { onAddGoal(null) }) }, spacing = 30.dp,
         ) {
-            CoinJar(Modifier.align(Alignment.CenterHorizontally))
+            app.leftover.ui.components.SavingScene(Modifier.align(Alignment.CenterHorizontally))
             TileGrid(firstGoals) { (label, emoji, _) -> GridTile(label, { onAddGoal(label) }, Modifier.weight(1f)) { EmojiText(emoji, 28.dp) } }
             YearTargetCard(snapshot, onSetYearTarget)
         }
@@ -589,34 +589,6 @@ private fun YearTargetCard(snapshot: Snapshot, onSet: (Long, Int) -> Unit) {
                 LButton("Save target", { onSet(rupees(typed.toLong()), year); editing = false }, Modifier.weight(1f), enabled = typed.isNotEmpty(), height = 48.dp)
             }
         }
-    }
-}
-
-/** A jar with a few coins in it and one dropping in as the page opens. */
-@Composable
-private fun CoinJar(modifier: Modifier = Modifier) {
-    val c = Leftover.colors
-    val drop = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { drop.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = 90f)) }
-    val gold = Color(0xFFF2C23E); val goldEdge = Color(0xFFC98F12)
-    Canvas(modifier.size(width = 150.dp, height = 172.dp).clearAndSetSemantics {}) {
-        val u = size.width / 150f
-        fun coin(x: Float, y: Float, tilt: Float) = withTransform({ rotate(tilt, Offset(x * u, y * u)) }) {
-            drawOval(goldEdge, Offset((x - 19) * u, (y - 5) * u), Size(38 * u, 16 * u))
-            drawOval(gold, Offset((x - 19) * u, (y - 8) * u), Size(38 * u, 16 * u))
-            drawOval(goldEdge, Offset((x - 11) * u, (y - 4.5f) * u), Size(22 * u, 9 * u), style = Stroke(1.5f * u))
-        }
-        val jar = Path().apply {
-            addRoundRect(androidx.compose.ui.geometry.RoundRect(18 * u, 52 * u, 132 * u, 168 * u, androidx.compose.ui.geometry.CornerRadius(30 * u)))
-        }
-        drawPath(jar, c.track)
-        listOf(Triple(48f, 152f, -6f), Triple(84f, 154f, 4f), Triple(110f, 148f, -10f), Triple(62f, 138f, 8f), Triple(96f, 137f, -4f), Triple(78f, 124f, 6f)).forEach { (x, y, tilt) -> coin(x, y, tilt) }
-        coin(75f, 16f + 92f * drop.value, 24f * (1f - drop.value))
-        drawPath(jar, c.ink, style = Stroke(3.5f * u))
-        // The rim, and a glint on the glass.
-        drawRoundRect(c.ground, Offset(30 * u, 38 * u), Size(90 * u, 16 * u), androidx.compose.ui.geometry.CornerRadius(8 * u))
-        drawRoundRect(c.ink, Offset(30 * u, 38 * u), Size(90 * u, 16 * u), androidx.compose.ui.geometry.CornerRadius(8 * u), style = Stroke(3.5f * u))
-        drawLine(c.surface, Offset(33 * u, 82 * u), Offset(33 * u, 112 * u), 5 * u, StrokeCap.Round)
     }
 }
 

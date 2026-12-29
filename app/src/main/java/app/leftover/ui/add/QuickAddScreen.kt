@@ -105,7 +105,8 @@ private val kinds = listOf("Expense", "Income", "Transfer")
 
 /**
  * The fast-entry screen: amount first on a custom keypad, then a category, then Save.
- * It also serves as the "Income" entry from the home-screen widget by passing [initialKind].
+ * It also serves as the "Income" entry from the home-screen widget by passing [initialKind], and corrects a saved entry when
+ * that is passed as [editing].
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -121,19 +122,23 @@ fun QuickAddScreen(
     draft: EntryDraft? = null,
     onOpenVoice: () -> Unit = {},
     onOpenImport: () -> Unit = {},
+    editing: TransactionEntity? = null,
 ) {
     val c = Leftover.colors
     val ledger = snapshot.ledger
-    var kind by rememberSaveable { mutableStateOf(initialKind) }
+    val firstKind = when (editing?.type) { null -> initialKind; TxType.INCOME -> "Income"; TxType.TRANSFER -> "Transfer"; else -> "Expense" }
+    var kind by rememberSaveable { mutableStateOf(firstKind) }
     // What was typed, which can be a sum ("450+36"); [digits] is the amount it comes to.
-    var typed by rememberSaveable { mutableStateOf("") }
+    val firstTyped = editing?.let { Money.toInput(it.amount) }.orEmpty()
+    var typed by rememberSaveable { mutableStateOf(firstTyped) }
     val digits = AmountCalculator.digits(typed)
-    var categoryId by rememberSaveable { mutableStateOf<Long?>(null) }
-    var accountId by rememberSaveable { mutableStateOf<Long?>(null) }
-    var toAccountId by rememberSaveable { mutableStateOf<Long?>(null) }
-    var note by rememberSaveable { mutableStateOf("") }
-    var daysAgo by rememberSaveable { mutableStateOf(0) }
-    var merchant by rememberSaveable { mutableStateOf("") }
+    var categoryId by rememberSaveable { mutableStateOf(editing?.categoryId) }
+    var accountId by rememberSaveable { mutableStateOf(editing?.accountId) }
+    var toAccountId by rememberSaveable { mutableStateOf(editing?.toAccountId) }
+    var note by rememberSaveable { mutableStateOf(editing?.note.orEmpty()) }
+    val firstDaysAgo = remember(editing) { editing?.let { java.time.temporal.ChronoUnit.DAYS.between(java.time.Instant.ofEpochMilli(it.occurredAt).atZone(ZoneId.systemDefault()).toLocalDate(), LocalDate.now()).toInt() } ?: 0 }
+    var daysAgo by rememberSaveable { mutableStateOf(firstDaysAgo) }
+    var merchant by rememberSaveable { mutableStateOf(editing?.merchant.orEmpty()) }
     var receipt by rememberSaveable { mutableStateOf<String?>(null) }
     // Set when the entry came from a screenshot: what was read, and the time the payment was made.
     var scanned by remember { mutableStateOf<EntryDraft?>(null) }
@@ -161,7 +166,8 @@ fun QuickAddScreen(
     val pickScreenshot = rememberScreenshotPicker(onReading = { reading = it; if (it) details = true }, onRead = ::apply)
     var draftApplied by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(draft) { if (draft != null && !draftApplied) { apply(draft); draftApplied = true } }
-    var tagIds by rememberSaveable { mutableStateOf(emptySet<Long>()) }
+    val firstTags = remember(editing) { snapshot.txTags.filter { it.transactionId == editing?.id }.map { it.tagId }.toSet() }
+    var tagIds by rememberSaveable { mutableStateOf(firstTags) }
     var newTag by rememberSaveable { mutableStateOf<String?>(null) }
     var waitingForTag by rememberSaveable { mutableStateOf<String?>(null) }
     var deleting by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -178,10 +184,13 @@ fun QuickAddScreen(
         waitingForTag?.let { name -> snapshot.tags.firstOrNull { it.name.equals(name, true) }?.let { tagIds = tagIds + it.id; waitingForTag = null } }
     }
 
-    val spendAccounts = snapshot.accounts.filter { !it.archived && (it.type.canSpend || (kind == "Transfer" && it.type != app.leftover.data.db.AccountType.SAVINGS)) }
+    // An entry being corrected keeps the account and category it has, even ones you've since hidden.
+    val spendAccounts = snapshot.accounts.filter { !it.archived && (it.type.canSpend || (kind == "Transfer" && it.type != app.leftover.data.db.AccountType.SAVINGS)) }.let { usual ->
+        usual + (snapshot.accounts + snapshot.hiddenAccounts).filter { a -> editing != null && (a.id == editing.accountId || a.id == editing.toAccountId) && usual.none { it.id == a.id } }
+    }
     val fromAccount = spendAccounts.firstOrNull { it.id == accountId } ?: spendAccounts.firstOrNull()
     val toAccount = spendAccounts.firstOrNull { it.id == toAccountId && it.id != fromAccount?.id } ?: spendAccounts.firstOrNull { it.id != fromAccount?.id }
-    val categories = snapshot.categories.filter { !it.hidden && it.kind == if (kind == "Income") CategoryKind.INCOME else CategoryKind.EXPENSE }
+    val categories = snapshot.categories.filter { (!it.hidden || it.id == editing?.categoryId) && it.kind == if (kind == "Income") CategoryKind.INCOME else CategoryKind.EXPENSE }
     val selectedCategory = categories.firstOrNull { it.id == categoryId }
 
     val ideas = remember(snapshot.categories, kind) { if (kind == "Income") emptyList() else CategoryShelf.ideas(snapshot.categories) }
@@ -211,7 +220,8 @@ fun QuickAddScreen(
     // The keypad's other side: other ways to add, and what's only wanted now and then.
     val detailsPanel = @Composable {
         Column(Modifier.fillMaxWidth().heightIn(min = 232.dp, max = 300.dp).verticalScroll(rememberScrollState()).padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (receipt == null && scanned == null && !reading) {
+            if (editing != null) Unit
+            else if (receipt == null && scanned == null && !reading) {
                 Text("Other ways to add", style = Type.caption, color = c.muted)
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Chip("Say it", false, onOpenVoice, icon = LeftoverIcons.Mic, role = Role.Button)
@@ -244,7 +254,7 @@ fun QuickAddScreen(
                     }
                 }
             }
-            if (kind == "Expense" && amount > 0 && selectedCategory != null && !savedAsTemplate) {
+            if (editing == null && kind == "Expense" && amount > 0 && selectedCategory != null && !savedAsTemplate) {
                 Chip("Save as a template", false, {
                     onSaveTemplate(TemplateEntity(name = note.trim().ifBlank { selectedCategory.name }.take(20), amount = amount, categoryId = selectedCategory.id, merchant = merchant.ifBlank { note.trim() }, accountId = fromAccount?.id))
                     savedAsTemplate = true
@@ -258,15 +268,17 @@ fun QuickAddScreen(
     val typing = WindowInsets.isImeVisible
     // Big keys where the phone is tall enough to leave the amount its room.
     val tall = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
-    val keyHeight = if (tall >= 880) 70.dp else if (tall >= 800) 66.dp else if (tall >= 700) 58.dp else if (tall >= 640) 52.dp else 42.dp
+    val keyHeight = if (tall >= 880) 70.dp else if (tall >= 800) 66.dp else if (tall >= 700) 58.dp else if (tall >= 640) 52.dp else 39.dp
     // Little room, or text made so large that there might as well be: a smaller amount keeps the account and date in view.
     val short = androidx.compose.ui.platform.LocalConfiguration.current.run { tall < 640 || tall / fontScale < 520 }
     // The three kinds are written large unless a narrow screen or large text would break "Transfer" in two.
     val roomy = androidx.compose.ui.platform.LocalConfiguration.current.run { screenWidthDp / fontScale >= 340 }
     // Leaving with something typed asks first; an empty page just closes.
     var asking by rememberSaveable { mutableStateOf(false) }
-    val leave = { if (typed.isNotEmpty() || note.isNotBlank()) asking = true else onClose() }
-    BackHandler(enabled = !asking && (typed.isNotEmpty() || note.isNotBlank())) { asking = true }
+    val touched = if (editing == null) typed.isNotEmpty() || note.isNotBlank()
+    else typed != firstTyped || kind != firstKind || note != editing.note || merchant != editing.merchant || categoryId != editing.categoryId || accountId != editing.accountId || toAccountId != editing.toAccountId || daysAgo != firstDaysAgo || tagIds != firstTags
+    val leave = { if (touched) asking = true else onClose() }
+    BackHandler(enabled = !asking && touched) { asking = true }
     app.leftover.ui.components.InkTops.Here()
     Box(Modifier.fillMaxSize()) {
     app.leftover.ui.components.InkGround()
@@ -301,12 +313,13 @@ fun QuickAddScreen(
         }
         Spacer(Modifier.height(10.dp))
         val hidden = snapshot.settings.hideBalances
-        val over = kind == "Expense" && if (daysAgo == 0) app.leftover.domain.SafeTodayCopy.goesOver(safe, amount) else after < 0
+        val over = editing == null && kind == "Expense" && if (daysAgo == 0) app.leftover.domain.SafeTodayCopy.goesOver(safe, amount) else after < 0
         // What it does to today comes up once there's an amount. Its line is kept free so nothing jumps.
         val says = animateFloatAsState(if (amount > 0) 1f else 0f, tween(220), label = "says")
         Text(
             text = when {
                 amount <= 0 -> ""
+                editing != null -> if (hidden || amount == editing.amount) "" else "It was ${Money.format(editing.amount, showPaise = true)}"
                 kind == "Transfer" -> "Transfers don't change what you can spend"
                 kind == "Expense" && daysAgo == 0 -> app.leftover.domain.SafeTodayCopy.impact(safe, amount, hidden)
                 hidden -> "Left to spend updates when you save"
@@ -315,7 +328,7 @@ fun QuickAddScreen(
             style = Type.caption, color = if (over) c.emberText else c.muted, textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().heightIn(min = 22.dp).graphicsLayer { alpha = says.value },
         )
-        if (kind == "Expense" && snapshot.templates.isNotEmpty()) {
+        if (editing == null && kind == "Expense" && snapshot.templates.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(snapshot.templates, key = { it.id }) { t ->
@@ -381,6 +394,7 @@ fun QuickAddScreen(
             text = when {
                 amount <= 0 -> if (AmountCalculator.isSum(typed)) "That sum isn't an amount" else "Save"
                 needsCategory && selectedCategory == null -> "Pick a category"
+                editing != null -> "Save changes"
                 kind == "Expense" -> "Save ${Money.format(amount, showPaise = true)} · ${selectedCategory?.name}"
                 kind == "Income" -> "Save income ${Money.format(amount, showPaise = true)}"
                 else -> "Save transfer ${Money.format(amount, showPaise = true)}"
@@ -389,11 +403,18 @@ fun QuickAddScreen(
             style = Type.addSave,
             onClick = {
                 if (!ready) { choosing = true; return@LButton }
+                if (editing != null && !touched) { onClose(); return@LButton }
                 val zone = ZoneId.systemDefault()
                 val at = scannedTime?.let { java.time.LocalTime.ofSecondOfDay(it.toLong()) } ?: java.time.LocalTime.now()
                 val moment = LocalDate.now().minusDays(daysAgo.toLong()).atTime(at).atZone(zone).toInstant().toEpochMilli()
                 val type = when (kind) { "Income" -> TxType.INCOME; "Transfer" -> TxType.TRANSFER; else -> TxType.EXPENSE }
-                val tx = TransactionEntity(
+                val tx = editing?.copy(
+                    type = type, amount = amount, accountId = fromAccount!!.id, toAccountId = if (type == TxType.TRANSFER) toAccount?.id else null,
+                    // Choosing another category or place lets go of the one it had.
+                    categoryId = if (type == TxType.TRANSFER) null else selectedCategory?.id, merchant = if (type == TxType.TRANSFER) "" else merchant, note = note.trim(),
+                    // The same day keeps the time it had.
+                    occurredAt = if (daysAgo == firstDaysAgo) editing.occurredAt else LocalDate.now().minusDays(daysAgo.toLong()).atTime(java.time.Instant.ofEpochMilli(editing.occurredAt).atZone(zone).toLocalTime()).atZone(zone).toInstant().toEpochMilli(),
+                ) ?: TransactionEntity(
                     type = type, amount = amount, accountId = fromAccount!!.id,
                     toAccountId = if (type == TxType.TRANSFER) toAccount?.id else null,
                     categoryId = selectedCategory?.id, merchant = merchant, note = note.trim(), occurredAt = moment,
@@ -418,20 +439,21 @@ fun QuickAddScreen(
         newCategory != null, if (kind == "Income") CategoryKind.INCOME else CategoryKind.EXPENSE, snapshot.categories, startName = newCategory.orEmpty(),
         onAdd = { pick(CategoryPick(it)); newCategory = null }, onDismiss = { newCategory = null },
     )
-    DiscardSheet(asking, onKeep = { asking = false }, onDiscard = onClose)
+    DiscardSheet(asking, onKeep = { asking = false }, onDiscard = onClose, editing = editing != null)
     }
 }
 
 @Composable
-internal fun DiscardSheet(asking: Boolean, onKeep: () -> Unit, onDiscard: () -> Unit) {
+internal fun DiscardSheet(asking: Boolean, onKeep: () -> Unit, onDiscard: () -> Unit, editing: Boolean = false) {
+    val question = if (editing) "Discard your changes?" else "Discard what you entered?"
     var drawn by remember { mutableStateOf(asking) }
     if (asking) drawn = true
     if (!drawn) return
     val c = Leftover.colors
-    RisingSheet(asking, onKeep, onGone = { drawn = false }, title = "Discard what you entered?") {
+    RisingSheet(asking, onKeep, onGone = { drawn = false }, title = question) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp).padding(top = 14.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Discard what you entered?", style = Type.h2, color = c.ink)
-            Text("Nothing has been saved yet.", style = Type.body, color = c.muted)
+            Text(question, style = Type.h2, color = c.ink)
+            Text(if (editing) "The entry stays as it was." else "Nothing has been saved yet.", style = Type.body, color = c.muted)
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 LButton("Discard", onDiscard, modifier = Modifier.weight(1f), kind = app.leftover.ui.components.ButtonKind.Outline, height = 52.dp)

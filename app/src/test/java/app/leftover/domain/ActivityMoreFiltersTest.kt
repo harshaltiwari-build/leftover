@@ -50,6 +50,19 @@ class ActivityMoreFiltersTest {
         assertEquals(1, picked.count)
     }
 
+    @Test fun `by the last three cycles, or the year`() {
+        val older = txs + TransactionEntity(id = 5, type = TxType.EXPENSE, amount = 100, accountId = 1, occurredAt = at(LocalDate.of(2026, 8, 31))) + TransactionEntity(id = 6, type = TxType.EXPENSE, amount = 100, accountId = 1, occurredAt = at(LocalDate.of(2025, 12, 31)))
+        fun got(period: FilterPeriod) = ActivityFilter.apply(older, ActivityGroup.ALL, "", ledger, MoreFilters(period = period)).map { it.id }
+        assertEquals(listOf(1L, 2L, 3L, 4L), got(FilterPeriod.THREE_CYCLES))
+        assertEquals(listOf(1L, 2L, 3L, 4L, 5L), got(FilterPeriod.THIS_YEAR))
+        assertEquals(LocalDate.of(2026, 9, 1)..LocalDate.of(2026, 11, 30), MoreFilters(period = FilterPeriod.THREE_CYCLES).days(ledger.cycle, today))
+    }
+
+    @Test fun `spent, money in and moved share out every kind, each to one`() = TxType.entries.forEach { type ->
+        val tx = txs[0].copy(type = type)
+        assertEquals("$type", 1, ActivityGroup.main.drop(1).count { it.matches(tx) })
+    }
+
     @Test fun `by amount, inclusive`() {
         assertEquals(listOf(1L, 3L), ids(MoreFilters(minRupees = 450, maxRupees = 1_200)))
         assertEquals(listOf(2L), ids(MoreFilters(maxRupees = 200)))

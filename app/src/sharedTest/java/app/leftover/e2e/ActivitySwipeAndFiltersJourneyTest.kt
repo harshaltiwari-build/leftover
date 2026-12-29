@@ -1,5 +1,6 @@
 package app.leftover.e2e
 
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -46,8 +47,17 @@ class ActivitySwipeAndFiltersJourneyTest : JourneyBase() {
         }
 
         compose.onNodeWithText("More filters").performScrollTo().performClick()
-        waitForText("Account")
-        compose.onNodeWithText("Groceries").assertExists()
+        waitForText("Any category")
+        compose.onNodeWithText("Any category").performScrollTo().performClick()
+        waitForText("Pick as many as you like.")
+        compose.onNodeWithText("Groceries").performScrollTo().performClick()
+        compose.onNodeWithText("Done").performClick()
+        waitForText("No entries match")
+        compose.onNode(hasText("Groceries") and hasClickAction()).performScrollTo().performClick()
+        waitForText("Pick as many as you like.")
+        compose.onNode(hasText("Groceries") and SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Checkbox)).performScrollTo().performClick()
+        compose.onNodeWithText("Done").performClick()
+        waitForText("Show 2 entries")
         // Both entries are Eating out, so narrow by amount: from ₹300 keeps Swiggy (₹450), drops Blue Tokai (₹160).
         compose.onNode(hasSetTextAction() and hasContentDescription("From")).performScrollTo().performTextInput("300")
         waitForText("Show 1 entry")

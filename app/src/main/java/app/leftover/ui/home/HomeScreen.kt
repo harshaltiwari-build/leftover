@@ -1,5 +1,6 @@
 package app.leftover.ui.home
 
+import app.leftover.ui.components.bleed
 import app.leftover.ui.components.tipSpot
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -602,7 +603,7 @@ private fun DayEntries(snapshot: Snapshot, date: java.time.LocalDate, hidden: Bo
         if (entries.isEmpty()) Text("Nothing saved on this day", style = Type.body, color = c.muted, modifier = Modifier.padding(vertical = 8.dp))
         entries.forEachIndexed { index, tx ->
             if (index > 0) Divider(Modifier.padding(start = 52.dp))
-            TransactionRow(tx, snapshot.ledger, hidden, inset = 0.dp, day = false) { onOpen(tx.id) }
+            Box(Modifier.bleed()) { TransactionRow(tx, snapshot.ledger, hidden, inset = 20.dp, day = false) { onOpen(tx.id) } }
         }
     }
 }
@@ -629,7 +630,7 @@ private fun Recent(snapshot: Snapshot, hidden: Boolean, onSeeAll: () -> Unit, on
             }
             recent.forEachIndexed { index, tx ->
                 if (index > 0) Divider(Modifier.padding(start = 52.dp))
-                TransactionRow(tx, ledger, hidden, inset = 0.dp) { onOpen(tx.id) }
+                Box(Modifier.bleed()) { TransactionRow(tx, ledger, hidden, inset = 20.dp) { onOpen(tx.id) } }
             }
         }
     }

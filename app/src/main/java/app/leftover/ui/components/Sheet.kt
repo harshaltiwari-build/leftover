@@ -1,5 +1,6 @@
 package app.leftover.ui.components
 
+import androidx.compose.ui.layout.layout
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
@@ -84,4 +85,11 @@ fun AnimatedContentScope.OpensFromPill(content: @Composable () -> Unit) {
             if (cover > 0f) drawRect(pill, alpha = cover)
         },
     ) { content() }
+}
+
+/** Reaches past the sheet's side spacing to both edges of the screen, so a row lights up all the way across under your finger. */
+fun Modifier.bleed(by: androidx.compose.ui.unit.Dp = 20.dp): Modifier = layout { part, limits ->
+    val extra = by.roundToPx()
+    val wide = part.measure(limits.copy(minWidth = limits.minWidth + extra * 2, maxWidth = limits.maxWidth + extra * 2))
+    layout(wide.width - extra * 2, wide.height) { wide.place(-extra, 0) }
 }

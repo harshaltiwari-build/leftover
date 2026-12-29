@@ -350,7 +350,25 @@ fun AppNav(viewModel: AppViewModel) {
                 }
                 sheet(sheets, Routes.TX, listOf(navArgument("id") { type = NavType.LongType })) { backStack ->
                     val now by viewModel.snapshot.collectAsState()
-                    TransactionDetailScreen(now ?: data, backStack.arguments?.getLong("id") ?: 0L, onBack = { nav.popBackStack() }, onUpdate = viewModel::updateTransaction, onDelete = viewModel::deleteTransaction, onSetTags = viewModel::setTransactionTags, onAttachReceipt = viewModel::attachReceipt, onOpenOther = { nav.navigate(Routes.tx(it)) }, onDivide = viewModel::divideTransaction, onJoin = viewModel::joinParts, onAgain = { viewModel.repeatTransaction(it); nav.popBackStack() })
+                    val entryId = backStack.arguments?.getLong("id") ?: 0L
+                    val changes by remember(entryId) { viewModel.entryChanges(entryId) }.collectAsState(emptyList())
+                    TransactionDetailScreen(now ?: data, entryId, onBack = { nav.popBackStack() }, onUpdate = viewModel::updateTransaction, onDelete = { id ->
+                        // A plain entry can come straight back; one that others depend on can't.
+                        val all = now ?: data; val tx = all.transactions.firstOrNull { it.id == id }
+                        val alone = tx != null && tx.partOf == null && tx.receiptFile == null && all.shared.expenses.none { it.transactionId == id } && all.shared.settlements.none { it.transactionId == id }
+                        if (alone) viewModel.deleteWithUndo(tx, all.txTags.filter { it.transactionId == id }.map { it.tagId }.toSet()) else viewModel.deleteTransaction(id)
+                    }, onSetTags = viewModel::setTransactionTags, onAttachReceipt = viewModel::attachReceipt, onOpenOther = { nav.navigate(Routes.tx(it)) }, onDivide = viewModel::divideTransaction, onJoin = viewModel::joinParts, onAgain = { viewModel.repeatTransaction(it); nav.popBackStack() }, changes = changes, onEdit = { nav.navigate(Routes.editTx(it)) })
+                }
+                composable(Routes.EDIT_TX, arguments = listOf(navArgument("id") { type = NavType.LongType })) { backStack ->
+                    val id = backStack.arguments?.getLong("id") ?: 0L
+                    // As it was when the page opened, so saving doesn't reset the page on its way out.
+                    val tx = remember(id) { data.transactions.firstOrNull { it.id == id } }
+                    if (tx == null) LaunchedEffect(Unit) { nav.popBackStack() }
+                    else QuickAddScreen(
+                        snapshot = data, editing = tx, onClose = { nav.popBackStack() },
+                        onSave = { changed, _, tags -> viewModel.saveEdit(changed, tags); nav.popBackStack() },
+                        onAddTag = { viewModel.addTag(it, "lavender", null) }, onAddCategory = viewModel::addCategory, onSaveTemplate = {}, onDeleteTemplate = {},
+                    )
                 }
                 composable(Routes.ACCOUNTS) { AccountsScreen(data, onBack = { nav.popBackStack() }, onAdd = { nav.navigate(Routes.addAccount()) }, onAddCash = { nav.navigate(Routes.addAccount("CASH")) }, onOpenCard = { nav.navigate(Routes.card(it)) }, onOpenCash = { nav.navigate(Routes.cash(it)) }, onOpenGoals = { nav.switchTab(Routes.GOALS) }, onEdit = { nav.navigate(Routes.editAccount(it)) }) }
                 composable(Routes.EDIT_ACCOUNT, arguments = listOf(navArgument("id") { type = NavType.LongType })) { backStack ->
@@ -432,11 +450,11 @@ fun AppNav(viewModel: AppViewModel) {
                     )
                 }
                 composable(Routes.BILL, arguments = listOf(navArgument("id") { type = NavType.LongType })) { backStack ->
-                    EditBillScreen(data, backStack.arguments?.getLong("id") ?: 0L, onClose = { nav.popBackStack() }, onSave = viewModel::saveBill)
+                    EditBillScreen(data, backStack.arguments?.getLong("id") ?: 0L, onClose = { nav.popBackStack() }, onSave = viewModel::saveBill, onAddCategory = viewModel::addCategory)
                 }
                 composable(Routes.ADD_BILL, arguments = listOf(navArgument("pick") { type = NavType.StringType; nullable = true; defaultValue = null })) { backStack ->
                     AddBillScreen(
-                        data, onClose = { nav.popBackStack() }, onSave = viewModel::saveBill, pick = backStack.arguments?.getString("pick"),
+                        data, onClose = { nav.popBackStack() }, onSave = viewModel::saveBill, onAddCategory = viewModel::addCategory, pick = backStack.arguments?.getString("pick"),
                         onAddEmi = { nav.navigate(Routes.ADD_EMI) { popUpTo(Routes.ADD_BILL) { inclusive = true } } },
                     )
                 }

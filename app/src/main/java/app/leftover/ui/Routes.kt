@@ -31,6 +31,8 @@ object Routes {
     const val ACTIVITY = "activity"
     const val TX = "activity/tx/{id}"
     fun tx(id: Long) = "activity/tx/$id"
+    const val EDIT_TX = "activity/edit/{id}"
+    fun editTx(id: Long) = "activity/edit/$id"
     const val ACCOUNTS = "accounts"
     const val ADD_ACCOUNT = "accounts/add?type={type}"
     const val EDIT_ACCOUNT = "accounts/edit/{id}"
