@@ -72,7 +72,7 @@ fun RemindersScreen(
         }
     }
 
-    app.leftover.ui.components.SheetPage({ app.leftover.ui.components.PageHead("Notifications", onBack, "Only the nudges you pick.") }) {
+    app.leftover.ui.components.SheetPage({ app.leftover.ui.components.PageHead("Notifications", onBack, "Only the nudges you pick.", scene = app.leftover.domain.Scene.REMINDERS) }) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp).padding(top = 20.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Card(color = c.lavender, bordered = false, padding = PaddingValues(16.dp)) {
                 Text(

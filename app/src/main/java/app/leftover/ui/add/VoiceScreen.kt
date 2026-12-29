@@ -201,7 +201,9 @@ fun VoiceScreen(snapshot: Snapshot, listen: Boolean = false, onClose: () -> Unit
                 }
             } else {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Spacer(Modifier.height(44.dp))
+                    Spacer(Modifier.height(20.dp))
+                    app.leftover.ui.components.EmptyBuddy(app.leftover.domain.Mood.HAPPY, 96.dp)
+                    Spacer(Modifier.height(12.dp))
                     Text("What did you spend?", style = Type.h1, color = c.ink, textAlign = TextAlign.Center)
                     Spacer(Modifier.height(8.dp))
                     Text("Speak in English, Hindi or Hinglish. Say one entry or several, and check them before saving.", style = Type.body, color = c.muted, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 20.dp))

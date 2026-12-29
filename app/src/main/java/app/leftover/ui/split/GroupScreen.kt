@@ -1,5 +1,7 @@
 package app.leftover.ui.split
 
+import app.leftover.domain.Scene
+import app.leftover.ui.components.SceneHint
 import app.leftover.ui.components.Travels
 import app.leftover.ui.components.travels
 import app.leftover.ui.components.PinnedNumber
@@ -43,7 +45,6 @@ import app.leftover.ui.components.Amount
 import app.leftover.ui.components.BackButton
 import app.leftover.ui.components.ButtonKind
 import app.leftover.ui.components.Card
-import app.leftover.ui.components.CenteredHint
 import app.leftover.ui.components.Chip
 import app.leftover.ui.components.Divider
 import app.leftover.ui.components.IconTile
@@ -109,7 +110,7 @@ fun GroupScreen(
     if (summary == null) {
         Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding().padding(20.dp)) {
             BackButton(onBack)
-        CenteredHint("This group isn't here any more.")
+        SceneHint(Scene.GONE, "This group isn't here any more.")
         }
         return
     }
@@ -264,7 +265,7 @@ private fun ExpensesTab(snapshot: Snapshot, groupId: Long, nameOf: (Long) -> Str
         }
     }
     if (lines.isEmpty()) {
-        Card { CenteredHint(if (!query.isNullOrBlank()) "Nothing matches." else if (filter == "Payments") "No payments yet." else "No bills yet.") }
+        Card { SceneHint(if (!query.isNullOrBlank()) Scene.NO_MATCH else Scene.GROUP_BILLS, if (!query.isNullOrBlank()) "Nothing matches." else if (filter == "Payments") "No payments yet." else "No bills yet.") }
         return
     }
     lines.groupBy { it.at.toLocalDate() }.forEach { (date, ofDay) ->
@@ -311,7 +312,7 @@ private fun SettleTab(snapshot: Snapshot, plan: List<Transfer>, groupId: Long, n
     val hidden = snapshot.settings.hideBalances
     var reminding by rememberSaveable { mutableStateOf<Long?>(null) }
     if (plan.isEmpty()) {
-        Card { CenteredHint("Everyone's square. Nothing to pay.") }
+        Card { SceneHint(Scene.SETTLED, "Everyone's square. Nothing to pay.") }
         return
     }
     val pay = plan.filter { it.from == ME }
@@ -417,5 +418,5 @@ private fun TotalsTab(snapshot: Snapshot, summary: app.leftover.domain.GroupSumm
                 }
             }
         }
-    } else Card { CenteredHint("Totals appear once the group has a bill.") }
+    } else Card { SceneHint(Scene.GROUP_TOTALS, "Totals appear once the group has a bill.") }
 }

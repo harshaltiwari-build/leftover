@@ -44,7 +44,7 @@ class ProfilePhotoJourneyTest : JourneyBase() {
 
         compose.waitUntilAtLeastOneExists(hasText("Add photo"), 10_000)
         assertNull(runBlocking { app.settings.settings.first().profilePhoto })
-        compose.waitUntil(5_000) { !ProfilePhotoStore.file(app, name).exists() }
+        until { !ProfilePhotoStore.file(app, name).exists() }
         assertFalse(ProfilePhotoStore.file(app, name).exists())
     }
 }

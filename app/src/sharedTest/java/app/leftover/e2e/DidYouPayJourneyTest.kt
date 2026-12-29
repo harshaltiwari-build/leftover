@@ -30,7 +30,7 @@ class DidYouPayJourneyTest : JourneyBase() {
         compose.mainClock.advanceTimeBy(500)
         compose.onNodeWithText("PAID").assertExists()
         // Saved already, while the stamp is still showing.
-        compose.waitUntil(10_000) { runBlocking { app.repository.snapshot.first().bills.single().paidThroughEpochDay == today.toEpochDay() } }
+        until { runBlocking { app.repository.snapshot.first().bills.single().paidThroughEpochDay == today.toEpochDay() } }
         // All the way out, the card's button stays dead: a second tap would pay the bill twice.
         repeat(40) {
             compose.mainClock.advanceTimeBy(50)

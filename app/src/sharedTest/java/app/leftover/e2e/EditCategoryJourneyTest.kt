@@ -42,7 +42,7 @@ class EditCategoryJourneyTest : JourneyBase() {
         compose.onAllNodesWithText("Groceries").onLast().performClick()
         navigate { compose.onNodeWithText("Merge into Groceries").performClick() }
 
-        compose.waitUntil(10_000) { runBlocking { app.repository.snapshot.first().categories.none { it.name == "Eating out" } } }
+        until { runBlocking { app.repository.snapshot.first().categories.none { it.name == "Eating out" } } }
         val after = runBlocking { app.repository.snapshot.first() }
         assertEquals(before.size - 1, after.categories.size)
         assertEquals(before.first { it.name == "Shopping" }.id, after.categories.first { it.name == "Clothes" }.id)

@@ -1,5 +1,6 @@
 package app.leftover.ui.settings
 
+import app.leftover.domain.Scene
 import android.Manifest
 import android.content.Intent
 import android.net.Uri
@@ -68,7 +69,7 @@ import app.leftover.ui.theme.Type
 import app.leftover.ui.theme.accentOf
 
 @Composable
-private fun SubPage(title: String, onBack: () -> Unit, subtitle: String? = null, content: @Composable () -> Unit) = TitledPage(title, onBack, subtitle, spacing = 20.dp) { content() }
+private fun SubPage(title: String, onBack: () -> Unit, subtitle: String? = null, scene: Scene? = null, content: @Composable () -> Unit) = TitledPage(title, onBack, subtitle, scene = scene, spacing = 20.dp) { content() }
 
 /** Payday, income type, usual income, and the irregular-income switch. These feed the budget and Left to spend. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -239,7 +240,7 @@ fun PrivacyScreen(onBack: () -> Unit) {
         listener = NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
         onPauseOrDispose { }
     }
-    SubPage("Permissions", onBack, "What Leftover can and can't access.") {
+    SubPage("Permissions", onBack, "What Leftover can and can't access.", Scene.PERMISSIONS) {
         Card(color = c.lavender, bordered = false, padding = PaddingValues(16.dp)) {
             Text("Everything stays on this phone", style = Type.bodyExtra, color = c.lavenderInk)
             Text(
@@ -321,7 +322,7 @@ fun DeleteDataScreen(snapshot: Snapshot, onBack: () -> Unit, onBackup: () -> Uni
     val c = Leftover.colors
     var understood by rememberSaveable { mutableStateOf(false) }
     val backedUp = snapshot.settings.lastBackupAt > 0
-    SubPage("Delete all data", onBack, "It can't be undone.") {
+    SubPage("Delete all data", onBack, "It can't be undone.", Scene.DELETING) {
         Card(padding = PaddingValues(16.dp)) {
             Text("This removes every account, entry, goal and bill from this phone.", style = Type.bodyStrong, color = c.ink)
             Text(

@@ -70,6 +70,7 @@ import app.leftover.ui.add.ConfirmScreenshotScreen
 import app.leftover.ui.onboarding.RhythmScreen
 import app.leftover.ui.onboarding.SetupDoneScreen
 import app.leftover.ui.plan.AddBillScreen
+import app.leftover.ui.plan.EditBillScreen
 import app.leftover.ui.plan.AddEmiScreen
 import app.leftover.ui.plan.TagDetailScreen
 import app.leftover.ui.settings.RemindersScreen
@@ -360,7 +361,7 @@ fun AppNav(viewModel: AppViewModel) {
                         onOpenBreakdown = { nav.navigate(Routes.LEFT) }, onToggleRollover = { viewModel.updateCategory(it.copy(rollover = !it.rollover)) },
                         onOpenSplit = { nav.switchTab(Routes.SPLIT) },
                         onSetBudget = viewModel::setSpendingBudget, onSetView = viewModel::setBudgetView,
-                        onOpenGoal = { nav.navigate(Routes.goal(it)) },
+                        onOpenGoal = { nav.navigate(Routes.goal(it)) }, onOpenBill = { nav.navigate(Routes.bill(it)) },
                     )
                 }
                 composable(Routes.EDIT_LIMITS) { EditLimitsScreen(data, onClose = { nav.popBackStack() }, onSave = viewModel::updateCategories) }
@@ -381,7 +382,7 @@ fun AppNav(viewModel: AppViewModel) {
                         },
                         onOpenEmi = { nav.navigate(Routes.emi(it)) }, onAddEmi = { nav.navigate(Routes.ADD_EMI) },
                         onMarkEmiPaid = { emi, due -> viewModel.markEmiPaid(emi, due, data.accounts.firstOrNull { it.type == app.leftover.data.db.AccountType.BANK }?.id) },
-                        onKeepSubscription = viewModel::keepSubscription,
+                        onKeepSubscription = viewModel::keepSubscription, onOpenBill = { nav.navigate(Routes.bill(it)) },
                     )
                 }
                 composable(Routes.REMINDERS) {
@@ -398,6 +399,9 @@ fun AppNav(viewModel: AppViewModel) {
                         onMarkPaid = { emi, due -> viewModel.markEmiPaid(emi, due, data.accounts.firstOrNull { it.type == app.leftover.data.db.AccountType.BANK }?.id) },
                         onDelete = viewModel::deleteEmi,
                     )
+                }
+                composable(Routes.BILL, arguments = listOf(navArgument("id") { type = NavType.LongType })) { backStack ->
+                    EditBillScreen(data, backStack.arguments?.getLong("id") ?: 0L, onClose = { nav.popBackStack() }, onSave = viewModel::saveBill)
                 }
                 composable(Routes.ADD_BILL, arguments = listOf(navArgument("pick") { type = NavType.StringType; nullable = true; defaultValue = null })) { backStack ->
                     AddBillScreen(

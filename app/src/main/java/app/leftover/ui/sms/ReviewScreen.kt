@@ -47,7 +47,6 @@ import app.leftover.ui.components.BackButton
 import app.leftover.ui.components.Banner
 import app.leftover.ui.components.ButtonKind
 import app.leftover.ui.components.Card
-import app.leftover.ui.components.CenteredHint
 import app.leftover.ui.components.Chip
 import app.leftover.ui.components.LButton
 import app.leftover.ui.components.SectionLabel
@@ -94,7 +93,7 @@ fun ReviewScreen(
     }
     AnimatedVisibility(visible = snapshot.pendingSms.isEmpty(), enter = fadeIn(tween(300)) + expandVertically(tween(300)), exit = fadeOut(tween(150))) {
         Box(Modifier.padding(horizontal = 20.dp)) {
-            Card { app.leftover.ui.components.EmptyBuddy(app.leftover.domain.Mood.CHEERING, modifier = Modifier.padding(top = 16.dp).align(Alignment.CenterHorizontally)); CenteredHint("All caught up. New bank texts that need your help show up here.") }
+            Card { app.leftover.ui.components.SceneHint(app.leftover.domain.Scene.CAUGHT_UP, "All caught up. New bank texts that need your help show up here.") }
         }
     }
         LazyColumn(

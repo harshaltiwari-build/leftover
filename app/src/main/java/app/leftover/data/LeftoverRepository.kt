@@ -202,7 +202,7 @@ class LeftoverRepository(private val db: LeftoverDatabase, private val settingsR
             )
         }
         // A bill with no day of its own is due the day before payday.
-        val beforePayday = if (answers.paydayDay > 1) answers.paydayDay - 1 else 28
+        val beforePayday = app.leftover.domain.BillDrafts.dayBeforePayday(answers.paydayDay)
         db.bills().insertAll(answers.bills.map { bill ->
             BillEntity(
                 name = bill.name, amount = bill.amount, dueDay = (bill.dueDay ?: beforePayday).coerceIn(1, 31), icon = billIcon(bill.name),

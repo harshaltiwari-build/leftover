@@ -225,7 +225,7 @@ private fun SpokenFor(snapshot: Snapshot, hidden: Boolean, onOpen: () -> Unit) {
 }
 
 @Composable
-fun BudgetsScreen(snapshot: Snapshot, onSelectTab: (String) -> Unit, onEditLimits: () -> Unit, onCategories: () -> Unit, onOpenMandates: () -> Unit, onOpenBreakdown: () -> Unit, onToggleRollover: (CategoryEntity) -> Unit, onOpenSplit: () -> Unit = {}, onSetBudget: (Long) -> Unit = {}, onSetView: (app.leftover.domain.BudgetView) -> Unit = {}, onOpenGoal: (Long) -> Unit = {}) {
+fun BudgetsScreen(snapshot: Snapshot, onSelectTab: (String) -> Unit, onEditLimits: () -> Unit, onCategories: () -> Unit, onOpenMandates: () -> Unit, onOpenBreakdown: () -> Unit, onToggleRollover: (CategoryEntity) -> Unit, onOpenSplit: () -> Unit = {}, onSetBudget: (Long) -> Unit = {}, onSetView: (app.leftover.domain.BudgetView) -> Unit = {}, onOpenBill: (Long) -> Unit, onOpenGoal: (Long) -> Unit = {}) {
     val c = Leftover.colors
     val ledger = snapshot.ledger
     val hidden = snapshot.settings.hideBalances
@@ -259,7 +259,7 @@ fun BudgetsScreen(snapshot: Snapshot, onSelectTab: (String) -> Unit, onEditLimit
             }
             upcoming.forEachIndexed { i, (bill, due) ->
                 if (i > 0) Divider()
-                Row(Modifier.fillMaxWidth().heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(Modifier.fillMaxWidth().clickable(onClickLabel = "Change this bill", role = Role.Button) { onOpenBill(bill.id) }.heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     BillPicture(bill.name, bill.icon, 36.dp)
                     Column(Modifier.weight(1f)) {
                         Text(bill.name, style = Type.bodyStrong, color = c.ink)
@@ -277,7 +277,10 @@ fun BudgetsScreen(snapshot: Snapshot, onSelectTab: (String) -> Unit, onEditLimit
         }
 
         PlanSection("Goals", "All goals", { onSelectTab(Routes.GOALS) }) {
-            if (snapshot.goals.isEmpty()) Text("Nothing saved for yet. A trip, a phone or an emergency fund, set aside each payday.", style = Type.caption, color = c.muted, modifier = Modifier.padding(vertical = 12.dp))
+            if (snapshot.goals.isEmpty()) Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                app.leftover.ui.components.SceneBuddy(app.leftover.domain.Scene.GOALS, 64.dp)
+                Text("Nothing saved for yet. A trip, a phone or an emergency fund, set aside each payday.", style = Type.caption, color = c.muted, modifier = Modifier.weight(1f))
+            }
             snapshot.goals.take(3).forEachIndexed { i, goal ->
                 if (i > 0) Divider()
                 val progress = progressOf(snapshot, goal)

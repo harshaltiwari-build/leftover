@@ -1,5 +1,7 @@
 package app.leftover.ui.components
 
+import androidx.compose.foundation.layout.offset
+import app.leftover.domain.Scene
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.graphics.TransformOrigin
@@ -77,7 +79,7 @@ import kotlin.math.roundToInt
 @Composable
 fun PageHead(
     title: String, onBack: () -> Unit, subtitle: String? = null, close: Boolean = false, label: String? = null,
-    action: (@Composable () -> Unit)? = null, folds: (@Composable ColumnScope.() -> Unit)? = null, more: (@Composable ColumnScope.() -> Unit)? = null,
+    action: (@Composable () -> Unit)? = null, folds: (@Composable ColumnScope.() -> Unit)? = null, scene: Scene? = null, more: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val c = Leftover.colors
     val fold = LocalHeadFold.current ?: remember { HeadFold() }
@@ -119,12 +121,18 @@ fun PageHead(
                 if (shrinks()) translationY = (fold.gone - (large.at.getValue(Travels.LABEL).bottom - small.at.getValue(Travels.LABEL).bottom) * fold.share).coerceAtLeast(0f)
             },
         ) {
-            Text(
-                title, style = Type.h1, color = c.ink, onTextLayout = { lines = it.lineCount },
-                modifier = Modifier.padding(top = 14.dp).semantics { heading() }.onGloballyPositioned { if (fold.gone == 0f) large.place(Travels.LABEL, it) }
-                    .graphicsLayer { alpha = if (fold.share > 0f && shrinks()) 0f else 1f },
-            )
-            if (subtitle != null) Text(subtitle, style = Type.body, color = c.muted, modifier = Modifier.padding(top = 6.dp))
+            // Whoever suits the page sits on the edge of the sheet, beside the title.
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.Bottom) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        title, style = Type.h1, color = c.ink, onTextLayout = { lines = it.lineCount },
+                        modifier = Modifier.padding(top = 14.dp).semantics { heading() }.onGloballyPositioned { if (fold.gone == 0f) large.place(Travels.LABEL, it) }
+                            .graphicsLayer { alpha = if (fold.share > 0f && shrinks()) 0f else 1f },
+                    )
+                    if (subtitle != null) Text(subtitle, style = Type.body, color = c.muted, modifier = Modifier.padding(top = 6.dp))
+                }
+                if (scene != null) SceneBuddy(scene, 72.dp, Modifier.offset(y = 8.dp), shadow = false)
+            }
             folds?.invoke(this)
         }
         more?.invoke(this)
@@ -173,8 +181,8 @@ fun SheetPage(head: @Composable () -> Unit, content: @Composable ColumnScope.() 
 fun TitledPage(
     title: String, onBack: () -> Unit, subtitle: String? = null, close: Boolean = false, label: String? = null,
     action: (@Composable () -> Unit)? = null, head: (@Composable ColumnScope.() -> Unit)? = null,
-    footer: (@Composable ColumnScope.() -> Unit)? = null, spacing: Dp = 16.dp, content: @Composable ColumnScope.() -> Unit,
-) = SheetPage({ PageHead(title, onBack, subtitle, close, label, action, head) }) {
+    footer: (@Composable ColumnScope.() -> Unit)? = null, spacing: Dp = 16.dp, scene: Scene? = null, content: @Composable ColumnScope.() -> Unit,
+) = SheetPage({ PageHead(title, onBack, subtitle, close, label, action, head, scene = scene) }) {
     Column(Modifier.weight(1f).imePadding()) {
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).then(if (footer == null) Modifier.navigationBarsPadding() else Modifier)

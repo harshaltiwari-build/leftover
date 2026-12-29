@@ -114,6 +114,14 @@ class RepositoryIntegrationTest {
         assertTrue(s.ledger.billNextDue(bills.getValue("Odd")) >= s.today)
     }
 
+    @Test fun `a setup bill with no day is due before payday, whatever today is`() = runBlocking {
+        for (payday in listOf(1, 2, 5, 15, 28)) {
+            repo.deleteEverything()
+            repo.completeOnboarding(OnboardingAnswers(null, null, "Salary", rupees(45_000), payday, rupees(32_000), listOf(BillAnswer("Rent", rupees(9_000), null))))
+            assertEquals("payday $payday", rupees(23_000), repo.snapshot.first().ledger.leftToSpend.left)
+        }
+    }
+
     @Test fun `editing an account's balance keeps its entries and updates left to spend`() = runBlocking {
         repo.addTransaction(TransactionEntity(type = TxType.EXPENSE, amount = rupees(2_550), accountId = account(), categoryId = food(), occurredAt = now()))
         val s = repo.snapshot.first()

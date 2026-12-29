@@ -1,5 +1,7 @@
 package app.leftover.ui.split
 
+import app.leftover.domain.Scene
+import app.leftover.ui.components.SceneHint
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -62,7 +64,6 @@ import app.leftover.ui.components.BackButton
 import app.leftover.ui.components.Banner
 import app.leftover.ui.components.ButtonKind
 import app.leftover.ui.components.Card
-import app.leftover.ui.components.CenteredHint
 import app.leftover.ui.components.Chip
 import app.leftover.ui.components.LButton
 import app.leftover.ui.components.LabeledField
@@ -99,7 +100,8 @@ fun SettleScreen(
     if (person != null && recorded != null) {
         Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding().navigationBarsPadding().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.weight(1f))
-        Box(Modifier.size(84.dp).clip(Radius.xl).background(c.lime), contentAlignment = Alignment.Center) {
+        if (app.leftover.ui.components.LocalBuddy.current.keeping != null) app.leftover.ui.components.SceneBuddy(Scene.SETTLED, 132.dp)
+        else Box(Modifier.size(84.dp).clip(Radius.xl).background(c.lime), contentAlignment = Alignment.Center) {
             Icon(LeftoverIcons.Check, null, tint = c.onLime, modifier = Modifier.size(40.dp))
         }
         Spacer(Modifier.height(18.dp))
@@ -119,7 +121,7 @@ fun SettleScreen(
     if (person == null || balance == 0L) {
         Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding().padding(20.dp)) {
             BackButton(onClose, "Close", close = true)
-        CenteredHint(if (person == null) "This friend isn't here any more." else "You and ${person.name} are all settled up.")
+        SceneHint(if (person == null) Scene.GONE else Scene.SETTLED, if (person == null) "This friend isn't here any more." else "You and ${person.name} are all settled up.")
         }
         return
     }

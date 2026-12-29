@@ -7,6 +7,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.leftover.domain.Buddy
+import app.leftover.domain.Scene
 import app.leftover.domain.TipPage
 import app.leftover.ui.Routes
 import kotlinx.coroutines.flow.first
@@ -34,8 +35,11 @@ class CharactersJourneyTest : JourneyBase() {
         until { settings().company.buddy == Buddy.KULFI }
 
         compose.onNodeWithText("Where they show").performScrollTo().performClick()
-        waitForText("On empty pages")
-        compose.onNodeWithText("On empty pages").performScrollTo().performClick()
+        waitForText("Around the app")
+        assertEquals(Buddy.GHADI, settings().company.at(Scene.BILLS))
+        compose.onNodeWithText("Let the others help").performScrollTo().performClick()
+        until { settings().company.at(Scene.BILLS) == Buddy.KULFI }
+        compose.onNodeWithText("Around the app").performScrollTo().performClick()
         until { !settings().company.onEmptyPages }
         assertEquals(null, settings().company.keeping)
         assertEquals(Buddy.KULFI, settings().company.peeking)

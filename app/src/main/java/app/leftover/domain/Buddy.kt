@@ -50,12 +50,17 @@ data class BuddyChoice(
     val buddy: Buddy? = Buddy.PENNY,
     /** Looks over the edge when a page is pulled down. */
     val peeks: Boolean = true,
-    /** Sits on pages with nothing on them yet. */
+    /** Turns up on pages with nothing on them yet, and when something is done. */
     val onEmptyPages: Boolean = true,
     /** Stands in for your picture until you add a photo. */
     val asPicture: Boolean = false,
+    /** Lets the others help out: each page brings the one that suits it. Off, the one you chose does it all. */
+    val others: Boolean = true,
 ) {
     val peeking: Buddy? get() = buddy.takeIf { peeks }
     val keeping: Buddy? get() = buddy.takeIf { onEmptyPages }
     val picture: Buddy? get() = buddy.takeIf { asPicture }
+
+    /** Who turns up for [scene], if anyone may. */
+    fun at(scene: Scene): Buddy? = keeping?.let { if (others) scene.buddy else it }
 }

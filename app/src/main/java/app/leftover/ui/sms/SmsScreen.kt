@@ -1,5 +1,7 @@
 package app.leftover.ui.sms
 
+import app.leftover.domain.Scene
+import app.leftover.ui.components.SceneHint
 import android.Manifest
 import android.content.Intent
 import android.net.Uri
@@ -54,7 +56,6 @@ import app.leftover.ui.UiFormat
 import app.leftover.ui.components.Banner
 import app.leftover.ui.components.ButtonKind
 import app.leftover.ui.components.Card
-import app.leftover.ui.components.CenteredHint
 import app.leftover.ui.components.Divider
 import app.leftover.ui.components.LButton
 import app.leftover.ui.components.SectionLabel
@@ -237,7 +238,7 @@ fun SmsScreen(
             if (on || snapshot.smsSenders.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SectionLabel("Senders")
                 if (snapshot.smsSenders.isEmpty()) {
-                    Card { CenteredHint("Senders appear here after their first bank text arrives.") }
+                    Card { SceneHint(Scene.BANK_TEXTS, "Senders appear here after their first bank text arrives.") }
                 } else {
                     Column {
                         snapshot.smsSenders.forEachIndexed { index, sender ->

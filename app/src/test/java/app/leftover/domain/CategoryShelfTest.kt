@@ -40,6 +40,28 @@ class CategoryShelfTest {
         assertEquals(emptyList<String>(), Brands.all.map { it.name } - offered - setOf("Paytm", "PhonePe", "Google Pay"))
     }
 
+    @Test fun `the everyday, weekly and monthly ones come with their own apps and things`() {
+        fun places(name: String) = CategoryShelf.places(CategoryShelf.ideas(emptyList()).single { it.name == name })
+        fun offers(name: String, vararg wanted: String) = assertEquals(name, emptyList<String>(), wanted.toList() - places(name).toSet())
+        offers("Milk and dairy", "Milk", "Country Delight"); offers("Auto and cab", "Auto", "Uber", "Ola", "Rapido"); offers("Quick delivery", "Blinkit", "Zepto", "Instamart")
+        offers("Vegetables and fruit", "Vegetables", "Fruit", "BigBasket"); offers("Fuel", "Petrol", "CNG", "IndianOil"); offers("Movies", "BookMyShow", "PVR INOX")
+        offers("Rent", "Rent"); offers("Recharge and Wi-Fi", "Recharge", "Jio", "Airtel", "Vi"); offers("Electricity and gas", "Electricity", "Gas", "Tata Power")
+        offers("House help", "Maid", "Cook", "Laundry"); offers("Subscriptions", "Netflix", "Spotify"); offers("EMI and SIP", "EMI", "SIP", "Groww")
+        assertTrue("no petrol in a cab", "Petrol" !in places("Auto and cab"))
+        assertTrue("no couriers in ten-minute shopping", "Courier" !in places("Quick delivery") && "Courier" in places("Delivery"))
+        assertTrue("no rent for the maid", "Rent" !in places("House help"))
+        assertTrue("no light bill on the phone", "Electricity" !in places("Recharge and Wi-Fi") && "Jio" !in places("Electricity and gas"))
+    }
+
+    @Test fun `ideas are grouped by how often they're paid for, each once`() {
+        val all = CategoryShelf.ideas(emptyList())
+        val groups = CategoryShelf.grouped(all)
+        assertEquals(listOf("Every day", "Every week", "Every month", "Now and then"), groups.map { it.first })
+        assertEquals(all, groups.flatMap { it.second })
+        assertEquals(all.map { it.name }.distinct(), all.map { it.name })
+        assertEquals("a group you have all of is gone", listOf("Every week", "Every month", "Now and then"), CategoryShelf.grouped(all - groups.first().second.toSet()).map { it.first })
+    }
+
     @Test fun `ideas leave out what you already have`() {
         val ideas = CategoryShelf.ideas(listOf(category(1, "rent")))
         assertTrue(ideas.none { it.name == "Rent" }); assertTrue(ideas.any { it.name == "Travel" })

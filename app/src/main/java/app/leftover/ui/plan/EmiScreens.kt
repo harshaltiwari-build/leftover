@@ -1,5 +1,7 @@
 package app.leftover.ui.plan
 
+import app.leftover.domain.Scene
+import app.leftover.ui.components.SceneHint
 import app.leftover.ui.components.travelsAsTitle
 import app.leftover.ui.components.PinnedNumber
 import androidx.compose.ui.semantics.semantics
@@ -47,7 +49,6 @@ import app.leftover.ui.components.Amount
 import app.leftover.ui.components.BackButton
 import app.leftover.ui.components.ButtonKind
 import app.leftover.ui.components.Card
-import app.leftover.ui.components.CenteredHint
 import app.leftover.ui.components.Chip
 import app.leftover.ui.components.LButton
 import app.leftover.ui.components.LabeledField
@@ -67,6 +68,7 @@ fun EmiList(snapshot: Snapshot, onOpen: (Long) -> Unit, onAdd: () -> Unit, onMar
     val emis = snapshot.emis
     if (emis.isEmpty()) {
         Card(padding = PaddingValues(20.dp)) {
+            app.leftover.ui.components.SceneBuddy(Scene.EMIS)
             Text("No EMIs yet", style = Type.bodyExtra, color = c.ink)
             Text("Add a phone on no-cost EMI or a loan and Leftover keeps each instalment out of what you can spend.", style = Type.caption, color = c.muted)
         }
@@ -177,7 +179,7 @@ fun EmiDetailScreen(snapshot: Snapshot, id: Long, onBack: () -> Unit, onMarkPaid
     if (emi == null) {
         Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding().padding(20.dp)) {
             BackButton(onBack)
-        CenteredHint("This plan is finished or was deleted.")
+        SceneHint(Scene.GONE, "This plan is finished or was deleted.")
         }
         return
     }

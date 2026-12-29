@@ -1,5 +1,7 @@
 package app.leftover.ui.plan
 
+import app.leftover.domain.Scene
+import app.leftover.ui.components.SceneHint
 import app.leftover.ui.components.Travels
 import app.leftover.ui.components.travels
 import app.leftover.ui.components.travelsAsTitle
@@ -46,7 +48,6 @@ import app.leftover.ui.components.Amount
 import app.leftover.ui.components.BackButton
 import app.leftover.ui.components.ButtonKind
 import app.leftover.ui.components.Card
-import app.leftover.ui.components.CenteredHint
 import app.leftover.ui.components.Divider
 import app.leftover.ui.components.LButton
 import app.leftover.ui.components.LabeledField
@@ -86,7 +87,7 @@ fun TagsScreen(snapshot: Snapshot, onBack: () -> Unit, onOpen: (Long) -> Unit, o
     ) {
             val shared = snapshot.shared.groups.filter { it.kind == GroupKind.TRIP || it.kind == GroupKind.EVENT }
             if (snapshot.tags.isEmpty() && shared.isEmpty()) {
-                Card(padding = PaddingValues(20.dp)) { app.leftover.ui.components.EmptyBuddy(app.leftover.domain.Mood.HAPPY, 76.dp); Text("No trips yet. Add one below, or while you add an expense.", style = Type.caption, color = c.muted) }
+                Card(padding = PaddingValues(20.dp)) { app.leftover.ui.components.SceneBuddy(Scene.TRIPS); Text("No trips yet. Add one below, or while you add an expense.", style = Type.caption, color = c.muted) }
             }
             snapshot.tags.forEach { tag ->
                 val spent = TagTotals.spent(tag.id, snapshot.transactions, snapshot.txTags)
@@ -162,7 +163,7 @@ fun TagDetailScreen(snapshot: Snapshot, id: Long, onBack: () -> Unit, onUpdate: 
     if (tag == null) {
         Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding().padding(20.dp)) {
             BackButton(onBack)
-        CenteredHint("This trip was deleted.")
+        SceneHint(Scene.GONE, "This trip was deleted.")
         }
         return
     }
@@ -201,7 +202,7 @@ fun TagDetailScreen(snapshot: Snapshot, id: Long, onBack: () -> Unit, onUpdate: 
                 }
             }
             SectionLabel("Entries")
-            if (entries.isEmpty()) Card { CenteredHint("Nothing on ${tag.name} yet. Pick it when you save a spend.") }
+            if (entries.isEmpty()) Card { SceneHint(Scene.TRIPS, "Nothing on ${tag.name} yet. Pick it when you save a spend.") }
             else Card {
                 entries.forEachIndexed { index, tx ->
                     if (index > 0) Divider()

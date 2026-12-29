@@ -5,6 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
 
 /** The bills picked during setup: every chip can be switched on, edited (name, amount, due day) or removed. */
 class BillDraftsTest {
@@ -74,6 +75,22 @@ class BillDraftsTest {
     @Test fun `only bills that are on become answers, in paise with their due day`() {
         val b = ok(ok(start.edit(id("Rent"), "Flat rent", "12000", "5")).add("Wi-Fi", "599", ""))
         assertEquals(listOf(BillAnswer("Flat rent", rupees(12_000), 5), BillAnswer("Wi-Fi", rupees(599), null)), b.answers())
+    }
+
+    // Set up on 29 December with payday on the 1st: the bills used to be filed under the 28th, so home left them out until January.
+    @Test fun `the setup sum counts a bill with no day on every day of the year`() {
+        val b = start.toggle(id("Rent"))
+        for (payday in 1..28) for (offset in 0L..365L) {
+            val today = LocalDate.of(2026, 1, 1).plusDays(offset)
+            assertEquals("payday $payday on $today", 9_000L, b.rupeesBeforePayday(payday, today))
+        }
+    }
+
+    @Test fun `the setup sum leaves out a bill that comes after payday`() {
+        val b = ok(start.toggle(id("Rent")).add("Maid", "3000", "5"))
+        assertEquals(9_000L, b.rupeesBeforePayday(1, LocalDate.of(2026, 12, 29)))
+        assertEquals(12_000L, b.rupeesBeforePayday(1, LocalDate.of(2026, 12, 2)))
+        assertEquals(12_000L, b.totalRupees)
     }
 
     // Attack: endless "Add bill" taps. Setup is for the few big ones; the rest go in Plan later.

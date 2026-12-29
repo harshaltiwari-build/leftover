@@ -39,7 +39,7 @@ class ScreenshotAutoSaveJourneyTest : JourneyBase() {
         assertEquals(rupees(250), saved.amount)
 
         compose.onNodeWithText("Undo").performClick()
-        compose.waitUntil(5_000) { runBlocking { app.repository.snapshot.first().transactions.isEmpty() } }
+        until { runBlocking { app.repository.snapshot.first().transactions.isEmpty() } }
 
         withViewModel { it.handleScreenshot(read) }
         waitForText("Saved ₹250 · Blue Tokai")
