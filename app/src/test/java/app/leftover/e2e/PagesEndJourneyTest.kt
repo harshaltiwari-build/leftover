@@ -20,7 +20,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Money, Plan and People share Today's layout, so they have to stop where they end too. */
+/** Money, Plan and People share Today's layout, so they can't end in half a screen of nothing either. */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w432dp-h960dp-xhdpi")
@@ -39,7 +39,7 @@ class PagesEndJourneyTest : JourneyBase() {
         val page = compose.onAllNodes(isRoot()).onLast().fetchSemanticsNode().boundsInRoot
         val under = (page.bottom - after.maxOf { it.second.bottom }) / density
         val still = before == after
-        assertTrue("$name: $under dp of nothing under the page", still || under < 230f)
+        assertTrue("$name: $under dp of nothing under the page", still || under < 260f)
     }
 
     @Test fun theOtherMainPagesStopWhereTheyEnd() {

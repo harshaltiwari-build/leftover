@@ -26,10 +26,6 @@ object Routes {
     const val CONFIRM_SHOT = "add/confirm"
     fun addDraft(income: Boolean) = "add?kind=${if (income) "Income" else "Expense"}&draft=true"
     const val VOICE = "voice"
-    const val VOICE_PATTERN = "voice?listen={listen}"
-
-    /** Say it, already listening: from holding Add, or a tap on a microphone. */
-    const val VOICE_LISTEN = "voice?listen=true"
     const val AFFORD = "afford"
 
     const val ACTIVITY = "activity"

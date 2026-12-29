@@ -1,5 +1,9 @@
 package app.leftover.ui
 
+import kotlinx.coroutines.delay
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NamedNavArgument
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -107,8 +111,36 @@ import app.leftover.ui.split.SplitScreen
 import app.leftover.ui.theme.Leftover
 
 /** Screens that open out of the tab bar's Add button, over whatever was showing. */
-private val fromPill = setOf(Routes.ADD_PATTERN, Routes.VOICE_PATTERN)
+private val fromPill = setOf(Routes.ADD_PATTERN, Routes.VOICE)
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.betweenTabs() = initialState.destination.route in Routes.withBottomBar && targetState.destination.route in Routes.withBottomBar
+
+/** How long after a page opens or closes a tap is taken for the second half of the one that did it. */
+private const val STRAY_TAP_MS = 220L
+
+/**
+ * Drops touches that start just after the page has changed. A double tap on Save would otherwise save twice, or press whatever is
+ * underneath once the page has gone. Going from tab to tab is left alone, since people do that quickly on purpose.
+ */
+@Composable
+private fun Modifier.dropsStrayTaps(entry: NavBackStackEntry?): Modifier {
+    var last by remember { mutableStateOf(entry) }
+    var fresh by remember { mutableStateOf(false) }
+    if (last?.id != entry?.id) {
+        fresh = last != null && !(last?.destination?.route in Routes.withBottomBar && entry?.destination?.route in Routes.withBottomBar)
+        last = entry
+    }
+    LaunchedEffect(entry?.id) { delay(STRAY_TAP_MS); fresh = false }
+    return pointerInput(Unit) {
+        awaitPointerEventScope {
+            var dropping = false
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                if (event.type == PointerEventType.Press) dropping = fresh
+                if (dropping) event.changes.forEach { it.consume() }
+            }
+        }
+    }
+}
 
 @Composable
 fun AppNav(viewModel: AppViewModel) {
@@ -158,7 +190,7 @@ fun AppNav(viewModel: AppViewModel) {
     val spots = remember { app.leftover.ui.components.TipSpots() }
 
     androidx.compose.runtime.CompositionLocalProvider(app.leftover.ui.components.LocalTipSpots provides if (app.leftover.domain.TipPage.TODAY.name in data.settings.tipsLeft) spots else null) {
-    Box(Modifier.fillMaxSize().background(c.ground)) {
+    Box(Modifier.fillMaxSize().background(c.ground).dropsStrayTaps(entry)) {
         Column(Modifier.fillMaxSize().then(if (overlay || tips != null) Modifier.clearAndSetSemantics {} else Modifier)) {
             NavHost(
                 navController = nav,
@@ -288,16 +320,15 @@ fun AppNav(viewModel: AppViewModel) {
                         onAddCategory = viewModel::addCategory,
                         onSaveTemplate = viewModel::addTemplate,
                         onDeleteTemplate = viewModel::deleteTemplate,
-                        onOpenVoice = { nav.navigate(Routes.VOICE_LISTEN) { popUpTo(Routes.ADD_PATTERN) { inclusive = true } } },
+                        onOpenVoice = { nav.navigate(Routes.VOICE) { popUpTo(Routes.ADD_PATTERN) { inclusive = true } } },
                         onOpenImport = { nav.navigate(Routes.IMPORT_CSV) { popUpTo(Routes.ADD_PATTERN) { inclusive = true } } },
                     )
                     }
                 }
-                composable(Routes.VOICE_PATTERN, arguments = listOf(navArgument("listen") { type = NavType.BoolType; defaultValue = false })) { backStack ->
+                composable(Routes.VOICE) {
                     OpensFromPill {
                     VoiceScreen(
                         snapshot = data,
-                        listen = backStack.arguments?.getBoolean("listen") == true,
                         onClose = { nav.popBackStack() },
                         onUndo = viewModel::removeTransactions,
                         onSave = viewModel::keepTransactions,
@@ -574,7 +605,7 @@ fun AppNav(viewModel: AppViewModel) {
             enter = slideInVertically(tween(Motion.ENTER_MS, easing = Motion.settle)) { it },
             exit = slideOutVertically(tween(200)) { it },
         ) {
-            BottomBar(if (overlay) page else route, onTab = { nav.openTab(it) }, onAdd = { nav.navigate(Routes.ADD) }, onVoice = { nav.navigate(Routes.VOICE_LISTEN) })
+            BottomBar(if (overlay) page else route, onTab = { nav.openTab(it) }, onAdd = { nav.navigate(Routes.ADD) }, onVoice = { nav.navigate(Routes.VOICE) })
         }
         SheetHost(sheets, onDismiss = { nav.popBackStack() })
         welcomeEncrypted?.let { text ->

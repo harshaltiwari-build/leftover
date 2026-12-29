@@ -47,6 +47,7 @@ open class QuickEntryActivity : ComponentActivity() {
     companion object { const val KIND = "kind" }
 
     protected open val voice = false
+    private var saving = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -80,7 +81,7 @@ open class QuickEntryActivity : ComponentActivity() {
                     ) {
                         if (voice) {
                             VoiceScreen(
-                                snapshot = data, listen = true, onClose = { finish() },
+                                snapshot = data, onClose = { finish() },
                                 onUndo = { ids -> lifecycleScope.launch { app.repository.deleteTransactions(ids) } },
                                 onSave = { txs, saved -> lifecycleScope.launch { saved(app.repository.addTransactions(txs)) } },
                             )
@@ -91,7 +92,9 @@ open class QuickEntryActivity : ComponentActivity() {
                             snapshot = data,
                             onClose = { finish() },
                             onSave = { tx, message, tags ->
-                                lifecycleScope.launch {
+                                // A second tap while this one is being saved.
+                                if (!saving) lifecycleScope.launch {
+                                    saving = true
                                     val id = app.repository.addTransaction(tx)
                                     if (tags.isNotEmpty()) app.repository.setTransactionTags(id, tags)
                                     Toast.makeText(this@QuickEntryActivity, "${message.title} · ${message.subtitle}", Toast.LENGTH_SHORT).show()

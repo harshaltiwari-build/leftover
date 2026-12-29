@@ -128,6 +128,7 @@ fun ActivityScreen(
     val spentLabel = if (cyclesBack == 0) "Spent this cycle" else "Spent ${UiFormat.cycle(cycle)}"
     val spentAll = remember(ledger, cycle) { ledger.totalSpent(cycle) }
     app.leftover.ui.components.InkListPage(
+        end = "That's every entry here",
         pinned = { c -> Text(spentLabel, style = Type.small, color = c.muted, modifier = Modifier.travels(Travels.LABEL)); Amount(spentAll, hidden, Type.h2, Modifier.travels(Travels.NUMBER), color = c.heroNumber) },
         head = { c ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

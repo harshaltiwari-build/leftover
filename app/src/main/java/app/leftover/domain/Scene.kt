@@ -45,4 +45,7 @@ enum class Scene(val buddy: Buddy, val mood: Mood) {
     DELETING(Buddy.BATUA, Mood.WORRIED),
     RECAP(Buddy.GULLAK, Mood.CHEERING),
     GONE(Buddy.AUTO, Mood.WORRIED),
+
+    /** Asleep in the room left under a page with little on it. */
+    PAGE_END(Buddy.DIYA, Mood.ASLEEP),
 }

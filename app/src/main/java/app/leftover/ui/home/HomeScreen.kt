@@ -141,7 +141,7 @@ fun HomeScreen(
     androidx.activity.compose.BackHandler(enabled = picked != null) { dragged = null }
 
     app.leftover.ui.components.InkPage(
-        pinned = { PinnedAmount(hero, left, hidden, pickedDay) }, scroll = scroll, peek = true,
+        pinned = { PinnedAmount(hero, left, hidden, pickedDay) }, scroll = scroll, peek = true, end = "That's all for today",
         // The rest comes up a little after the headline.
         sheet = Modifier.graphicsLayer { translationY = (1f - arrive.value) * 56.dp.toPx() },
         head = {
