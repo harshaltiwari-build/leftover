@@ -272,13 +272,14 @@ private fun InkPin(done: () -> Float, big: InkPlaces, small: InkPlaces, onHeight
                 val travelling = small.at.keys.any { it in big.at }
                 alpha = if (travelling) (if (done() >= 1f) 1f else 0f) else ((done() - HEAD_GONE) / (1f - HEAD_GONE)).coerceIn(0f, 1f)
             }
-            .travelRoot(small).statusBarsPadding().padding(horizontal = 20.dp).padding(top = 6.dp, bottom = 10.dp).clearAndSetSemantics {}.height(IntrinsicSize.Min),
+            .travelRoot(small).statusBarsPadding().padding(end = 20.dp).clearAndSetSemantics {}.height(IntrinsicSize.Min),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // The whole left end of the bar takes the tap, not just the arrow.
         if (onBack != null) Box(
-            Modifier.fillMaxHeight().width(36.dp).then(if (folded) Modifier.clickable(remember { MutableInteractionSource() }, null, onClick = onBack) else Modifier),
+            Modifier.fillMaxHeight().width(56.dp).then(if (folded) Modifier.clickable(remember { MutableInteractionSource() }, null, onClick = onBack) else Modifier).padding(start = 20.dp, top = 6.dp, bottom = 10.dp),
             contentAlignment = Alignment.CenterStart,
         ) { Icon(LeftoverIcons.Back, null, tint = c.ink, modifier = Modifier.size(22.dp)) }
-        Column(Modifier.weight(1f)) { CompositionLocalProvider(LocalInkPlaces provides small) { pinned(c) } }
+        Column(Modifier.weight(1f).padding(start = if (onBack == null) 20.dp else 0.dp, top = 6.dp, bottom = 10.dp)) { CompositionLocalProvider(LocalInkPlaces provides small) { pinned(c) } }
     }
 }

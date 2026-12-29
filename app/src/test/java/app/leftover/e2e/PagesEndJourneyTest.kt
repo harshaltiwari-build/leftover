@@ -12,8 +12,10 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.leftover.data.db.BillEntity
 import app.leftover.ui.Routes
 import java.io.File
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -50,5 +52,23 @@ class PagesEndJourneyTest : JourneyBase() {
             withViewModel { it.requestRoute(route) }
             endOf(name)
         }
+    }
+}
+
+/** Once a page's head has folded away, the arrow in the small copy still goes back, wherever on it the tap lands. */
+@RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "w432dp-h960dp-xhdpi")
+class FoldedBackJourneyTest : JourneyBase() {
+    @Test fun theFoldedArrowGoesBack() {
+        listOf("Netflix", "Spotify").forEach { runBlocking { app.repository.saveBill(BillEntity(name = it, amount = 100_00, dueDay = 5, icon = "play")) } }
+        launchHome()
+        withViewModel { it.requestRoute(Routes.BILLS) }
+        waitForText("Before payday")
+        val page = { compose.onAllNodes(isRoot()).onLast() }
+        repeat(2) { page().performTouchInput { swipeUp(startY = height * 0.7f, endY = height * 0.2f, durationMillis = 300) }; compose.mainClock.advanceTimeBy(1_500); compose.waitForIdle() }
+        val dp = app.resources.displayMetrics.density
+        // Low on the bar, under the arrow itself.
+        page().performTouchInput { down(androidx.compose.ui.geometry.Offset(34 * dp, 35 * dp)); up() }
+        waitForText("Categories")
     }
 }
