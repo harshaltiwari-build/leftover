@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -37,9 +37,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-private val DEEPEST = 84.dp
+private val DEEPEST = 104.dp
 private val TALL = 92.dp
-private const val AWAKE = 0.45f
+private const val AWAKE = 0.4f
 
 /** Where the character waits after you let go, and for how long. */
 private const val STAYS_AT = 0.8f
@@ -118,7 +118,8 @@ fun PeekRoom(peek: Peek) {
         // Half asleep until it has come up far enough to see you.
         val awake by remember(peek) { derivedStateOf { peek.awake } }
         BuddyView(
-            buddy, TALL, Modifier.align(Alignment.BottomEnd).padding(end = 28.dp).offset { IntOffset(0, (TALL.toPx() * (1.1f - peek.share)).roundToInt()) }.requiredSize(TALL),
+            // Its head comes up with the edge of the sheet, and the sheet hides the rest.
+            buddy, TALL, Modifier.align(Alignment.TopEnd).padding(end = 28.dp).wrapContentHeight(Alignment.Top, unbounded = true).offset { IntOffset(0, (14.dp.toPx() * (1f - peek.share)).roundToInt()) },
             if (awake) Mood.HAPPY else Mood.CALM, shadow = false,
         )
     }

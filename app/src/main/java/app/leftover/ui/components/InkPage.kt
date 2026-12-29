@@ -85,7 +85,8 @@ fun InkPage(
     var room by remember { mutableIntStateOf(0) }
     val big = remember { InkPlaces() }
     val small = remember { InkPlaces() }
-    val done = { if (headHeight == 0) 0f else scroll.value / (headHeight - pinHeight).coerceAtLeast(1).toFloat() }
+    // A page too short to fold its head all the way just scrolls, or it would stop with the head half gone.
+    val done = { (headHeight - pinHeight).coerceAtLeast(1).let { way -> if (headHeight == 0 || scroll.maxValue < way) 0f else scroll.value / way.toFloat() } }
     val distance = { (headHeight - pinHeight).coerceAtLeast(1) * done() }
     // Fills the screen and no more, so a short page has nothing empty to scroll to. If it gets shorter while it's scrolled, it stays where it is.
     val held by remember { derivedStateOf { scroll.value.coerceAtMost((headHeight - pinHeight).coerceAtLeast(0)) } }
