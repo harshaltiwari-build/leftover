@@ -43,7 +43,9 @@ fun CharactersScreen(choice: BuddyChoice, onBack: () -> Unit, onChange: (BuddyCh
             else Column(Modifier.padding(horizontal = 4.dp)) {
                 PlainToggle(LeftoverIcons.ChevronDown, "When you pull a page down", "Looks over the edge at the top of Today, Money, Plan and People.", choice.peeks) { onChange(choice.copy(peeks = it)) }
                 Divider(Modifier.padding(start = 38.dp))
-                PlainToggle(LeftoverIcons.Slip, "On empty pages", "Keeps a page company until you add something to it.", choice.onEmptyPages) { onChange(choice.copy(onEmptyPages = it)) }
+                PlainToggle(LeftoverIcons.Slip, "Around the app", "On empty pages, and when something is saved, settled or done.", choice.onEmptyPages) { onChange(choice.copy(onEmptyPages = it)) }
+                Divider(Modifier.padding(start = 38.dp))
+                PlainToggle(LeftoverIcons.People, "Let the others help", "Each page brings the one that suits it. Off, yours does it all.", choice.others) { onChange(choice.copy(others = it)) }
                 Divider(Modifier.padding(start = 38.dp))
                 PlainToggle(LeftoverIcons.Person, "As your picture", "On Today and in Settings. A photo you add takes its place.", choice.asPicture) { onChange(choice.copy(asPicture = it)) }
                 if (choice.buddy == null) Text("Choose a character first, and these start working.", style = Type.caption, color = Leftover.colors.muted, modifier = Modifier.padding(top = 12.dp))

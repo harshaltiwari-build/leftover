@@ -334,6 +334,8 @@ fun RecapScreen(snapshot: Snapshot, onClose: () -> Unit) {
     val background = if (card.dark) c.hero else if (card.accent) c.lime else c.ground
     val foreground = if (card.dark) c.onHero else if (card.accent) c.onLime else c.ink
     val numberColor = if (card.dark) c.heroNumber else foreground
+    // A lime button can't be seen on a lime card.
+    val main = if (background == c.lime) ButtonKind.Outline else ButtonKind.Primary
 
     Column(Modifier.fillMaxSize().background(background).statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 20.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -344,6 +346,7 @@ fun RecapScreen(snapshot: Snapshot, onClose: () -> Unit) {
             BackButton(onClose, "Close recap", close = true)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+            if (index == 0) app.leftover.ui.components.SceneBuddy(app.leftover.domain.Scene.RECAP, 120.dp, Modifier.padding(bottom = 20.dp))
             Text(card.kicker, style = Type.bodyStrong, color = foreground.copy(alpha = 0.85f))
             Spacer(Modifier.height(16.dp))
             Text(card.big, style = if (card.big.length > 8) Type.display48 else Type.display64, color = numberColor)
@@ -353,7 +356,7 @@ fun RecapScreen(snapshot: Snapshot, onClose: () -> Unit) {
             Text(card.sub, style = Type.body, color = foreground.copy(alpha = 0.8f))
         }
         if (index == cards.lastIndex) {
-            Card(color = foreground.copy(alpha = 0.1f), bordered = false, padding = PaddingValues(horizontal = 14.dp, vertical = 2.dp)) {
+            Card(bordered = false, padding = PaddingValues(horizontal = 14.dp, vertical = 2.dp)) {
                 ToggleRow("Hide amounts when sharing", null, hideAmounts, { hideAmounts = it })
             }
             Spacer(Modifier.height(10.dp))
@@ -385,12 +388,12 @@ fun RecapScreen(snapshot: Snapshot, onClose: () -> Unit) {
                     } else type = "text/plain"
                 }
                 context.startActivity(Intent.createChooser(intent, "Share recap"))
-            })
+            }, kind = main)
             Spacer(Modifier.height(10.dp))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             LButton("Back", { index = (index - 1).coerceAtLeast(0) }, modifier = Modifier.weight(1f), kind = ButtonKind.Outline, enabled = index > 0, height = 52.dp)
-            LButton(if (index == cards.lastIndex) "Start over" else "Next", { index = if (index == cards.lastIndex) 0 else index + 1 }, modifier = Modifier.weight(2f), height = 52.dp)
+            LButton(if (index == cards.lastIndex) "Start over" else "Next", { index = if (index == cards.lastIndex) 0 else index + 1 }, modifier = Modifier.weight(2f), kind = main, height = 52.dp)
         }
     }
 }

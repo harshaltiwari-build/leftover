@@ -132,7 +132,16 @@ fun AffordScreen(snapshot: Snapshot, onBack: () -> Unit, onBought: () -> Unit) {
                 Modifier.fillMaxWidth().clip(Radius.xl).background(background).padding(horizontal = 20.dp, vertical = 18.dp).semantics { liveRegion = LiveRegionMode.Polite },
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Text(answer.title, style = Type.h2, color = foreground)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(answer.title, style = Type.h2, color = foreground, modifier = Modifier.weight(1f))
+                    app.leftover.ui.components.SceneBuddy(
+                        when (answer.verdict) {
+                            Verdict.COMFORTABLE -> app.leftover.domain.Scene.AFFORD_YES
+                            Verdict.STRETCH -> app.leftover.domain.Scene.AFFORD_TIGHT
+                            Verdict.NOT_BEFORE_PAYDAY -> app.leftover.domain.Scene.AFFORD_NO
+                        }, 72.dp,
+                    )
+                }
                 Text(answer.body, style = Type.body, color = foreground)
             }
 

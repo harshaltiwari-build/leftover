@@ -108,7 +108,7 @@ fun BackupScreen(
         }
     }
 
-    app.leftover.ui.components.SheetPage({ app.leftover.ui.components.PageHead("Storage and backup", onBack, "Your data is on this phone. Keep a copy somewhere safe.") }) {
+    app.leftover.ui.components.SheetPage({ app.leftover.ui.components.PageHead("Storage and backup", onBack, "Your data is on this phone. Keep a copy somewhere safe.", scene = app.leftover.domain.Scene.BACKUP) }) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp).padding(top = 20.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             // Status: the one thing to know at a glance.
             val never = settings.lastBackupAt == 0L

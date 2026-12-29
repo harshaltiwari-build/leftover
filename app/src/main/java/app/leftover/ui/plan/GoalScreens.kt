@@ -221,6 +221,7 @@ fun GoalDetailScreen(
     if (goal == null) {
         Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding().padding(20.dp)) {
             BackButton(onBack)
+            app.leftover.ui.components.SceneHint(app.leftover.domain.Scene.GONE, "This goal isn't here any more.")
         }
         return
     }
@@ -343,9 +344,10 @@ fun GoalDetailScreen(
                 ToggleRow("Auto set-aside on payday", "${Money.display(goal.perCycle, hidden)} reserved every cycle", goal.autoSave, { onUpdate(goal.copy(autoSave = it)) })
             }
             GoalMonthsCard(remember(snapshot.transactions, goal.id) { app.leftover.domain.GoalMonths.of(snapshot.transactions, goal.id, snapshot.today) }, goal.target, hidden)
+            if (progress.saved >= goal.target) Card { app.leftover.ui.components.SceneHint(app.leftover.domain.Scene.GOAL_REACHED, "Every rupee of it is set aside.", title = "You did it") }
             SectionLabel("History")
             Card(padding = PaddingValues(horizontal = 16.dp, vertical = 2.dp)) {
-                if (history.isEmpty()) Text("No money moved yet. Add some to get started.", style = Type.caption, color = c.muted, modifier = Modifier.padding(vertical = 16.dp))
+                if (history.isEmpty()) app.leftover.ui.components.SceneHint(app.leftover.domain.Scene.GOAL_JUST_SET, "No money moved yet. Add some to get started.", size = 72.dp)
                 history.forEachIndexed { index, tx ->
                     if (index > 0) Divider()
                     Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {

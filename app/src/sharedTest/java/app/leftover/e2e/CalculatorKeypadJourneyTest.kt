@@ -26,6 +26,6 @@ class CalculatorKeypadJourneyTest : JourneyBase() {
         compose.onNodeWithContentDescription("Sum: 450", substring = true).assertExists()
         compose.onNodeWithText("Coffee").performClick()
         navigate { compose.onNode(hasText("Save", substring = true) and hasClickAction()).performClick() }
-        compose.waitUntil(10_000) { runBlocking { app.repository.snapshot.first().transactions.any { it.amount == rupees(486) } } }
+        until { runBlocking { app.repository.snapshot.first().transactions.any { it.amount == rupees(486) } } }
     }
 }

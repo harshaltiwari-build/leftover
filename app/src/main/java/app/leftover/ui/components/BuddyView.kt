@@ -1,5 +1,15 @@
 package app.leftover.ui.components
 
+import app.leftover.domain.Scene
+import app.leftover.ui.theme.Leftover
+import app.leftover.ui.theme.Type
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -155,4 +165,21 @@ private fun DrawScope.snore(t: Float, moving: Boolean) {
 @Composable
 fun EmptyBuddy(mood: Mood = Mood.CALM, size: Dp = 92.dp, modifier: Modifier = Modifier) {
     LocalBuddy.current.keeping?.let { BuddyView(it, size, modifier, mood) }
+}
+
+/** Whoever suits [scene], or nothing at all when characters are switched off. */
+@Composable
+fun SceneBuddy(scene: Scene, size: Dp = 76.dp, modifier: Modifier = Modifier, shadow: Boolean = true) {
+    LocalBuddy.current.at(scene)?.let { BuddyView(it, size, modifier, scene.mood, shadow = shadow) }
+}
+
+/** What a page or card says when there's nothing to show, with whoever suits it above the words. */
+@Composable
+fun SceneHint(scene: Scene, text: String, modifier: Modifier = Modifier, title: String? = null, size: Dp = 84.dp) {
+    val c = Leftover.colors
+    Column(modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
+        SceneBuddy(scene, size, Modifier.padding(bottom = 6.dp))
+        if (title != null) Text(title, style = Type.bodyExtra, color = c.ink, textAlign = TextAlign.Center)
+        Text(text, style = Type.caption, color = c.muted, textAlign = TextAlign.Center)
+    }
 }

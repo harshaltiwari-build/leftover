@@ -140,6 +140,8 @@ Opening animation, onboarding, Home, Quick add, Activity, Accounts, Budgets, Goa
 - [x] **Motion**: one soft-landing feel for screens, tabs, lists, digits and charts, off with "Remove animations".
 - [x] **Motion on scroll**: a page's number and title shrink into the bar as you scroll, the chart falls back behind the sheet, charts and sections wait until you reach them, and the report line reshapes between dates.
 - [x] **Characters, a tour and first-time tips**: 32 characters of Leftover's own that blink, wave, cheer and sleep, a page to choose one or none and where it shows, a five-page tour before setup, and each main page explaining itself once. "How Leftover works" in Settings plays it all again.
+- [x] **Characters around the app**: all 32 have a place, on empty pages, beside page titles in Settings, and when something is saved, settled, imported or can't be found. Pages full of numbers stay clear, and one switch leaves it all to the one you picked.
+- [x] **Everyday, weekly and monthly categories**: milk and dairy, auto and cab, quick delivery, vegetables and fruit, recharge and Wi-Fi, electricity and gas, house help, EMI and SIP, each with its own apps and things, and used by voice and bank texts once you have them.
 
 ## Not built, on purpose or not yet
 

@@ -136,12 +136,13 @@ fun ImportScreen(
         }
     }
 
-    app.leftover.ui.components.SheetPage({ app.leftover.ui.components.PageHead("Bring in your history", onBack, "From a bank statement, Splitwise or another app.") }) {
+    app.leftover.ui.components.SheetPage({ app.leftover.ui.components.PageHead("Bring in your history", onBack, "From a bank statement, Splitwise or another app.", scene = app.leftover.domain.Scene.HISTORY) }) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp).padding(top = 20.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             val rows = table
             val doneCount = done
             if (doneCount != null) {
                 Card(padding = PaddingValues(20.dp)) {
+                    app.leftover.ui.components.SceneBuddy(app.leftover.domain.Scene.HISTORY_IN, 92.dp)
                     Text(doneCount.first, style = Type.title, color = c.ink)
                     Text(doneCount.second, style = Type.caption, color = c.muted)
                 }

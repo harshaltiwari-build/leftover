@@ -73,6 +73,7 @@ fun TimelineScreen(snapshot: Snapshot, onBack: () -> Unit) {
         },
     ) {
             
+            if (timeline.outgoings.isEmpty()) Card { app.leftover.ui.components.SceneHint(app.leftover.domain.Scene.NOTHING_DUE, "Bills, EMIs and card dues show up here when they're close.") }
             timeline.byDay.forEach { (date, events) ->
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SectionLabel(dayLabel(date, today))

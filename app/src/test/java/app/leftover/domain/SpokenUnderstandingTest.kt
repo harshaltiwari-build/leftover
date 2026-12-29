@@ -38,6 +38,16 @@ class SpokenUnderstandingTest {
         assertEquals("Bills" to true, guess("Airtel", mine = mine))
     }
 
+    @Test fun theNewCategoriesAreFoundOnceYouHaveThem() {
+        val mine = categories + CategoryShelf.ideas(categories).filter { it.name != "Delivery" }.mapIndexed { i, c -> c.copy(id = 50L + i) }
+        for ((title, category) in listOf(
+            "Doodh" to "Milk and dairy", "Country Delight" to "Milk and dairy", "Auto" to "Auto and cab", "Rapido" to "Auto and cab", "Blinkit" to "Quick delivery", "Zepto order" to "Quick delivery",
+            "Sabzi" to "Vegetables and fruit", "Petrol" to "Fuel", "Movie" to "Movies", "Rent" to "Rent", "Jio" to "Recharge and Wi-Fi", "Recharge" to "Recharge and Wi-Fi", "Bijli" to "Electricity and gas",
+            "Maid" to "House help", "Dhobi" to "House help", "Netflix" to "Subscriptions", "Dmart" to "Groceries",
+        )) assertEquals(title, category to true, guess(title, mine = mine))
+        assertEquals("a courier isn't ten-minute shopping", "Other" to false, guess("Courier", mine = mine))
+    }
+
     @Test fun nothingToGoOnIsMarkedAsAGuess() {
         assertEquals("Other" to false, guess("Hello"))
         assertEquals("Other" to false, guess(""))

@@ -1,5 +1,7 @@
 package app.leftover.ui.split
 
+import app.leftover.domain.Scene
+import app.leftover.ui.components.SceneHint
 import app.leftover.ui.components.Travels
 import app.leftover.ui.components.travels
 import app.leftover.ui.components.travelsAsTitle
@@ -38,7 +40,6 @@ import app.leftover.ui.components.Amount
 import app.leftover.ui.components.BackButton
 import app.leftover.ui.components.ButtonKind
 import app.leftover.ui.components.Card
-import app.leftover.ui.components.CenteredHint
 import app.leftover.ui.components.Chip
 import app.leftover.ui.components.Divider
 import app.leftover.ui.components.IconTile
@@ -80,7 +81,7 @@ fun PersonScreen(
     if (person == null) {
         Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding().padding(20.dp)) {
             BackButton(onBack)
-        CenteredHint("This friend isn't here any more.")
+        SceneHint(Scene.GONE, "This friend isn't here any more.")
         }
         return
     }
@@ -166,7 +167,7 @@ fun PersonScreen(
 
             SectionLabel("History")
             if (history.isEmpty()) {
-                Card { CenteredHint("Nothing shared yet. Split a bill and it shows up here.") }
+                Card { SceneHint(Scene.NOTHING_SHARED, "Nothing shared yet. Split a bill and it shows up here.") }
             } else {
                 Card {
                     history.forEachIndexed { index, entry ->

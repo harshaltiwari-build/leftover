@@ -58,6 +58,8 @@ object Routes {
 
     /** [pick] is a name from the bill catalog; without one you choose there first. */
     fun addBill(pick: String? = null) = "plan/bills/add" + if (pick == null) "" else "?pick=${java.net.URLEncoder.encode(pick, "UTF-8").replace("+", "%20")}"
+    const val BILL = "plan/bills/{id}"
+    fun bill(id: Long) = "plan/bills/$id"
     const val TAGS = "plan/tags"
     const val TAG = "plan/tags/{id}"
     fun tag(id: Long) = "plan/tags/$id"

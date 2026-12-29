@@ -48,7 +48,7 @@ fun RulesScreen(snapshot: Snapshot, onBack: () -> Unit, onAdd: (String, Long) ->
     var categoryId by rememberSaveable { mutableStateOf<Long?>(null) }
     val valid = pattern.trim().length >= 2 && categoryId != null
 
-    app.leftover.ui.components.SheetPage({ app.leftover.ui.components.PageHead("Capture rules", onBack) }) {
+    app.leftover.ui.components.SheetPage({ app.leftover.ui.components.PageHead("Capture rules", onBack, scene = app.leftover.domain.Scene.RULES) }) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).imePadding().navigationBarsPadding().padding(horizontal = 20.dp).padding(top = 20.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(
                 "When a bank text names a merchant that contains the words below, Leftover files it under the category you pick. Capital letters and punctuation don't matter.",

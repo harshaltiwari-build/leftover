@@ -176,7 +176,7 @@ fun ToastHost(toast: Toast?, onUndo: () -> Unit, modifier: Modifier = Modifier) 
                     .semantics { contentDescription = "${shown.title}. ${shown.subtitle}" },
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Box(Modifier.size(34.dp).clip(Radius.pill).background(c.lime), contentAlignment = Alignment.Center) { Icon(LeftoverIcons.Check, null, tint = c.onLime, modifier = Modifier.size(17.dp)) }
+                Box(Modifier.size(34.dp).clip(Radius.pill).background(c.lime), contentAlignment = Alignment.Center) { val pal = app.leftover.ui.components.LocalBuddy.current.keeping; if (pal != null && shown.undoTransactionId ?: shown.undoTransactionIds.firstOrNull() != null) app.leftover.ui.components.BuddyView(pal, 30.dp, mood = app.leftover.domain.Mood.CHEERING, shadow = false) else Icon(LeftoverIcons.Check, null, tint = c.onLime, modifier = Modifier.size(17.dp)) }
                 Column(Modifier.weight(1f, fill = false).padding(end = 6.dp)) {
                     Text(shown.title, style = Type.captionBold, color = c.ink)
                     if (shown.subtitle.isNotBlank()) Text(shown.subtitle, style = Type.small, color = c.muted)

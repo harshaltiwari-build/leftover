@@ -29,7 +29,7 @@ class GoalsBehindJourneyTest : JourneyBase() {
         navigate { compose.onNodeWithText("All goals").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick) }
         waitForText("Goa trip is behind")
         compose.onNodeWithText("Save ₹10,000 a payday").performClick()
-        compose.waitUntil(5_000) { runBlocking { app.repository.snapshot.first().goals.single().perCycle } == rupees(10_000) }
+        until { runBlocking { app.repository.snapshot.first().goals.single().perCycle } == rupees(10_000) }
         compose.waitUntil(5_000) { compose.onAllNodes(androidx.compose.ui.test.hasText("Goa trip is behind")).fetchSemanticsNodes().isEmpty() }
         assertEquals(date.toEpochDay(), runBlocking { app.repository.snapshot.first().goals.single().targetEpochDay })
     }

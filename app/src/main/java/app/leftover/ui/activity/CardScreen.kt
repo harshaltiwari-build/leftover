@@ -1,5 +1,7 @@
 package app.leftover.ui.activity
 
+import app.leftover.domain.Scene
+import app.leftover.ui.components.SceneHint
 import app.leftover.ui.components.travelsAsTitle
 import app.leftover.ui.components.PinnedNumber
 import app.leftover.ui.components.RollingAmount
@@ -46,7 +48,6 @@ import app.leftover.ui.components.Amount
 import app.leftover.ui.components.BackButton
 import app.leftover.ui.components.ButtonKind
 import app.leftover.ui.components.Card
-import app.leftover.ui.components.CenteredHint
 import app.leftover.ui.components.Divider
 import app.leftover.ui.components.LButton
 import app.leftover.ui.components.LabeledField
@@ -65,7 +66,7 @@ fun CardScreen(snapshot: Snapshot, id: Long, onBack: () -> Unit, onSave: (Accoun
     if (card == null) {
         Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding().padding(20.dp)) {
             BackButton(onBack)
-        CenteredHint("This card isn't here any more.")
+        SceneHint(Scene.GONE, "This card isn't here any more.")
         }
         return
     }

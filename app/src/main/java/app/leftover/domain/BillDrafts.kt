@@ -1,10 +1,16 @@
 package app.leftover.domain
 
+import java.time.LocalDate
+
 /** A bill picked during setup, as it goes to the repository: name, amount, and its day of the month (null: the day before payday). */
 data class BillAnswer(val name: String, val amount: Paise, val dueDay: Int? = null)
 
 /** One chip on the setup bills step. [rupees] is whole rupees, as typed. */
-data class BillDraft(val id: Int, val name: String, val rupees: Long, val dueDay: Int? = null, val on: Boolean = false)
+data class BillDraft(val id: Int, val name: String, val rupees: Long, val dueDay: Int? = null, val on: Boolean = false) {
+    /** True when it's next due after the coming payday, so it doesn't lower what's left until then. One due on payday itself does, as on Today. */
+    fun afterPayday(paydayDay: Int, today: LocalDate): Boolean =
+        DueDates.nextUnpaid(dueDay ?: BillDrafts.dayBeforePayday(paydayDay), null, today) > PayCycle.forPayday(paydayDay, today).nextPayday
+}
 
 /**
  * The bills on the setup screen. Every one, suggestions included, can be switched on, edited or removed, and your own
@@ -18,6 +24,11 @@ data class BillDrafts(val items: List<BillDraft>) {
 
     val selected: List<BillDraft> get() = items.filter { it.on }
     val totalRupees: Long get() = selected.sumOf { it.rupees }
+
+    /** What these bills take before the next payday, by the same due dates the home page uses. One due after payday isn't in it. */
+    fun rupeesBeforePayday(paydayDay: Int, today: LocalDate): Long {
+        return selected.filterNot { it.afterPayday(paydayDay, today) }.sumOf { it.rupees }
+    }
 
     fun toggle(id: Int) = BillDrafts(items.map { if (it.id == id) it.copy(on = !it.on) else it })
 
@@ -48,6 +59,9 @@ data class BillDrafts(val items: List<BillDraft>) {
     }
 
     companion object {
+        /** When a bill with no day of its own is due. Before the 1st comes a month's last day, and a due day of 31 is that in every month. */
+        fun dayBeforePayday(paydayDay: Int): Int = if (paydayDay > 1) paydayDay - 1 else 31
+
         const val MAX_NAME = 24
         const val MAX_BILLS = 30
         const val MAX_RUPEES = 99_99_999L

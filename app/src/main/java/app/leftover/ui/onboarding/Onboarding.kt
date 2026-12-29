@@ -87,7 +87,7 @@ class OnboardingDraft {
     /** The day of the month chosen, e.g. "5th" is 5. "Last working day" is treated as the 28th and "It varies" as the 1st. */
     val paydayDay: Int get() = paydayLabel.takeWhile { it.isDigit() }.toIntOrNull() ?: if (paydayLabel == "Last working day") 28 else 1
 
-    val billsTotalRupees: Long get() = bills.totalRupees
+    val billsTotalRupees: Long get() = bills.rupeesBeforePayday(paydayDay, LocalDate.now())
     val balanceRupees: Long get() = balanceDigits.toLongOrNull() ?: 0L
 
     fun toAnswers() = OnboardingAnswers(
@@ -150,7 +150,11 @@ fun FirstExpenseScreen(draft: OnboardingDraft, onBack: () -> Unit, onNext: () ->
             AmountDisplay(draft.firstDigits)
             Spacer(Modifier.height(8.dp))
             Text(
-                if (draft.firstDigits.isEmpty()) "Tap the keypad to enter an amount" else "Now pick what it was for",
+                when {
+                    draft.firstDigits.isEmpty() -> "Tap the keypad to enter an amount"
+                    draft.firstCategory == null -> "Now pick what it was for"
+                    else -> "That's all it takes"
+                },
                 style = Type.caption, color = c.muted, textAlign = TextAlign.Center,
             )
         }
@@ -337,7 +341,7 @@ fun BalanceScreen(draft: OnboardingDraft, onBack: () -> Unit, onNext: () -> Unit
                                 IconBadge(LeftoverIcons.forKey(app.leftover.data.LeftoverRepository.billIcon(bill.name)), c.track, c.ink, size = 34.dp)
                                 Column(Modifier.weight(1f)) {
                                     Text(bill.name, style = Type.bodyStrong, color = c.ink, maxLines = 1)
-                                    Text(bill.dueDay?.let { "Due on the $it${ordinal(it)}" } ?: "Due the day before payday", style = Type.small, color = c.muted)
+                                    Text(bill.dueDay?.let { "Due on the $it${ordinal(it)}" + if (bill.afterPayday(draft.paydayDay, today)) ", after payday" else "" } ?: "Due the day before payday", style = Type.small, color = c.muted)
                                 }
                                 Text(Money.format(rupees(bill.rupees)), style = Type.captionBold, color = c.ink)
                                 Text(

@@ -148,22 +148,22 @@ fun SplitBillScreen(
         Text(if (editing != null) "Edit split" else "Split a bill", style = Type.h2, color = c.ink)
     }
         Column(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Total bill", style = Type.caption, color = c.onHeroMuted)
+            Text("Total bill", style = Type.caption, color = c.muted)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("₹", style = Type.display36, color = c.onHeroMuted, modifier = Modifier.padding(end = 6.dp))
+                Text("₹", style = Type.display36, color = c.muted, modifier = Modifier.padding(end = 6.dp))
                 Box(Modifier.weight(1f)) {
-                    if (digits.isEmpty()) Text("0", style = Type.display48, color = c.onHeroMuted.copy(alpha = 0.6f))
+                    if (digits.isEmpty()) Text("0", style = Type.display48, color = c.muted.copy(alpha = 0.6f))
                     BasicTextField(
-                        digits, { digits = it.filter(Char::isDigit).take(7) }, textStyle = Type.display48.copy(color = c.heroNumber), cursorBrush = SolidColor(c.heroNumber),
+                        digits, { digits = it.filter(Char::isDigit).take(7) }, textStyle = Type.display48.copy(color = c.ink), cursorBrush = SolidColor(c.ink),
                         singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
-            Box(Modifier.fillMaxWidth().height(1.dp).background(c.onHeroMuted.copy(alpha = 0.25f)))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(c.muted.copy(alpha = 0.25f)))
             Box(Modifier.fillMaxWidth().heightIn(min = 40.dp), contentAlignment = Alignment.CenterStart) {
-                if (title.isEmpty()) Text("What was it for? (optional)", style = Type.bodyStrong, color = c.onHeroMuted)
+                if (title.isEmpty()) Text("What was it for? (optional)", style = Type.bodyStrong, color = c.muted)
                 BasicTextField(
-                    title, { title = it.take(40) }, textStyle = Type.bodyStrong.copy(color = c.onHero), cursorBrush = SolidColor(c.onHero), singleLine = true,
+                    title, { title = it.take(40) }, textStyle = Type.bodyStrong.copy(color = c.ink), cursorBrush = SolidColor(c.ink), singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, capitalization = KeyboardCapitalization.Words), modifier = Modifier.fillMaxWidth(),
                 )
             }

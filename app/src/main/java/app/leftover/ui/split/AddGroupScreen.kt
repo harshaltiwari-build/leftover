@@ -86,6 +86,7 @@ fun AddGroupScreen(snapshot: Snapshot, onClose: () -> Unit, onAddPerson: () -> U
                 SectionLabel("Who's in it")
                 if (people.isEmpty()) {
                     Card(padding = PaddingValues(16.dp)) {
+                        app.leftover.ui.components.SceneBuddy(app.leftover.domain.Scene.FRIENDS)
                         Text("No friends yet", style = Type.bodyExtra, color = c.ink)
                         Text("Add the people in this group first. You're always part of it.", style = Type.caption, color = c.muted)
                         Spacer(Modifier.height(12.dp))

@@ -146,6 +146,7 @@ class SettingsRepository(private val context: Context) {
         val buddy = stringPreferencesKey("buddy")
         val buddyPeeks = booleanPreferencesKey("buddy_peeks")
         val buddyEmpty = booleanPreferencesKey("buddy_empty")
+        val buddyOthers = booleanPreferencesKey("buddy_others")
         val buddyPicture = booleanPreferencesKey("buddy_picture")
         val tipsLeft = stringSetPreferencesKey("tips_left")
         val dailyLog = booleanPreferencesKey("daily_log")
@@ -205,7 +206,7 @@ class SettingsRepository(private val context: Context) {
                 NO_BUDDY -> null
                 else -> app.leftover.domain.Buddy.entries.firstOrNull { it.name == name } ?: app.leftover.domain.Buddy.PENNY
             },
-            peeks = this[Keys.buddyPeeks] ?: true, onEmptyPages = this[Keys.buddyEmpty] ?: true, asPicture = this[Keys.buddyPicture] ?: false,
+            peeks = this[Keys.buddyPeeks] ?: true, onEmptyPages = this[Keys.buddyEmpty] ?: true, asPicture = this[Keys.buddyPicture] ?: false, others = this[Keys.buddyOthers] ?: true,
         ),
         tipsLeft = this[Keys.tipsLeft].orEmpty(),
         dailyLog = this[Keys.dailyLog] ?: false,
@@ -309,6 +310,7 @@ class SettingsRepository(private val context: Context) {
         it[Keys.buddyPeeks] = value.peeks
         it[Keys.buddyEmpty] = value.onEmptyPages
         it[Keys.buddyPicture] = value.asPicture
+        it[Keys.buddyOthers] = value.others
     }
     suspend fun setTipsLeft(pages: Set<String>) = context.dataStore.edit { it[Keys.tipsLeft] = pages }
     suspend fun finishTips(page: String) = context.dataStore.edit { it[Keys.tipsLeft] = it[Keys.tipsLeft].orEmpty() - page }

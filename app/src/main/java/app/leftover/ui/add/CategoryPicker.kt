@@ -137,12 +137,15 @@ fun CategoryPicker(
                 }
                 Rows(sorted, withNew = true)
                 if (ideas.isNotEmpty()) {
-                    Text("More you can add", style = Type.caption, color = c.muted, modifier = Modifier.padding(start = 8.dp, top = 26.dp))
-                    Rows(ideas, withNew = false)
+                    Text("More you can add", style = Type.bodyExtra, color = c.ink, modifier = Modifier.padding(start = 8.dp, top = 26.dp).semantics { heading() })
+                    CategoryShelf.grouped(ideas).forEach { (title, list) ->
+                        Text(title, style = Type.caption, color = c.muted, modifier = Modifier.padding(start = 8.dp, top = 14.dp))
+                        Rows(list, withNew = false)
+                    }
                 }
             } else {
                 val found = remember(query, categories, ideas, yours) { CategoryShelf.search(query, categories, ideas, yours) }
-                if (found.isEmpty()) Text("Nothing called “${query.trim()}” yet. Make it a category below.", style = Type.body, color = c.muted, modifier = Modifier.padding(start = 8.dp, top = 8.dp))
+                if (found.isEmpty()) app.leftover.ui.components.SceneHint(app.leftover.domain.Scene.CATEGORIES, "Nothing called “${query.trim()}” yet. Make it a category below.")
                 (found.take(23) + listOf(null)).chunked(columns).forEach { row ->
                     Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         row.forEach { pick ->

@@ -37,18 +37,20 @@ object CategoryGuess {
     /** What kind of thing it is. A shop's own name says more than the words around it. */
     internal fun topic(title: String): String? = Brands.find(title)?.let { byBrand[it.key] } ?: EntryPictures.find(title)?.let { byPicture[it] }
 
-    /** The first of a topic's words that starts a word in one of your category names. A word ending in a dot must match whole. */
-    private fun closest(topic: String, mine: List<CategoryEntity>): CategoryEntity? = names.getValue(topic).split(' ').firstNotNullOfOrNull { start ->
-        mine.firstOrNull { cat -> cat.name.lowercase().split(Regex("[^\\p{L}\\p{M}\\p{N}]+")).any { if (start.endsWith('.')) it == start.dropLast(1) else it.startsWith(start) } }
-    }
+    /** The first of a topic's words, read as [CategoryWords] does, that fits one of your category names. "Subscriptions" is closer than "Fun & subscriptions". */
+    private fun closest(topic: String, mine: List<CategoryEntity>): CategoryEntity? =
+        names.getValue(topic).split(' ').firstNotNullOfOrNull { token -> mine.filter { CategoryWords.fits(it.name, token) }.minByOrNull { CategoryWords.of(it.name).size } }
 
     /** For each topic, how categories for it tend to be named, the closest first. */
     internal val names = mapOf(
         "food" to "eat food dining restaurant",
         "coffee" to "coffee chai tea. cafe eat food",
         "groceries" to "grocer kirana ration vegetable supermarket household food",
+        "dairy" to "milk dairy grocer kirana ration vegetable supermarket household food",
+        "produce" to "vegetable veg. sabzi sabji fruit grocer kirana ration supermarket household food",
+        "quick" to "quick grocer kirana ration vegetable supermarket household food",
         "snacks" to "snack sweet eat food",
-        "ride" to "transport commut cab taxi ride travel",
+        "ride" to "auto. rickshaw cab taxi transport commut ride travel",
         "fuel" to "fuel petrol car. bike transport commut travel",
         "trip" to "travel trip holiday vacation flight transport",
         "shopping" to "shop online",
@@ -59,15 +61,18 @@ object CategoryGuess {
         "movies" to "movie cinema event entertain fun",
         "streaming" to "subscription ott stream fun entertain",
         "games" to "gam fun entertain subscription",
-        "bills" to "bill utilit recharge phone internet electric",
-        "home" to "rent home house household",
+        "bills" to "bill utilit",
+        "phone" to "recharge phone mobile internet broadband wifi wi. bill utilit",
+        "power" to "electric gas. power. bill utilit",
+        "home" to "rent home house-help",
+        "help" to "help maid cook. laundry home house rent",
         "learning" to "educat learn school college book stud",
         "gifts" to "gift shop",
         "investing" to "invest saving stock sip.",
         "loans" to "loan emi",
         "insurance" to "insurance bill",
         "pets" to "pet",
-        "delivery" to "deliver courier",
+        "delivery" to "courier parcel deliver-quick",
         "party" to "social party friend fun entertain",
         "kids" to "kid baby child shop",
     )
@@ -77,7 +82,9 @@ object CategoryGuess {
     internal val byBrand = lookup(
         "food" to "swiggy zomato dominos mcdonalds kfc pizzahut burgerking subway tacobell eatsure wowmomo haldirams magicpin dineout ubereats",
         "coffee" to "starbucks ccd chaayos thirdwave bluetokai",
-        "groceries" to "blinkit zepto swiggyinstamart bigbasket jiomart dmart reliancefresh countrydelight licious",
+        "quick" to "blinkit zepto swiggyinstamart",
+        "dairy" to "countrydelight",
+        "groceries" to "bigbasket jiomart dmart reliancefresh licious",
         "snacks" to "baskinrobbins",
         "ride" to "uber ola rapido nammayatri indrive",
         "fuel" to "indianoil bharatpetroleum hindustanpetroleum shell ather",
@@ -90,7 +97,8 @@ object CategoryGuess {
         "movies" to "bookmyshow district pvr cinepolis insider",
         "streaming" to "netflix primevideo hotstar sonyliv youtube spotify zee5 applemusic youtubemusic jiosaavn gaana crunchyroll appletv mubi audible kindle icloud googleone googleplay chatgpt claude gemini perplexity cursor notion figma github canva dropbox linkedin telegram microsoft365 adobe x snapchat reddit discord patreon medium substack grammarly protonvpn nordvpn surfshark replit elevenlabs zoom hostinger godaddy",
         "games" to "playstation xbox steam roblox twitch dream11",
-        "bills" to "airtel jio vi bsnl actfibernet hathway tataplay dishtv sundirect tatapower adani indane",
+        "phone" to "airtel jio vi bsnl actfibernet hathway tataplay dishtv sundirect",
+        "power" to "tatapower adani indane",
         "home" to "nobroker mygate housing",
         "learning" to "udemy coursera duolingo byjus unacademy physicswallah skillshare leetcode",
         "gifts" to "fnp igp archies",
@@ -103,7 +111,9 @@ object CategoryGuess {
     internal val byPicture = lookup(
         "food" to "🍕 🍔 🥪 🌯 🍜 🍛 🍽️ 🍗 🐟",
         "coffee" to "🍵 ☕",
-        "groceries" to "🥚 🥛 🍞 🥦 🍎 🍌 🥭 💧 🛒",
+        "dairy" to "🥛 🥚 🍞",
+        "produce" to "🥦 🍎 🍌 🥭",
+        "groceries" to "💧 🛒",
         "snacks" to "🥟 🥤 🍦 🎂 🍫 🍬 🍿",
         "ride" to "🛺 🚕 🚇 🚌 🚆 🅿️ 🛣️ 🚲",
         "fuel" to "⛽ 🏍️ 🚗",
@@ -115,8 +125,11 @@ object CategoryGuess {
         "fitness" to "🏋️ 🧘 🏏 ⚽ 🏸 🏊",
         "movies" to "🎬 🎤",
         "games" to "🎮",
-        "bills" to "💡 🔥 📶 📱 📰",
-        "home" to "🏠 🧹 🧺 🔧",
+        "bills" to "📰",
+        "phone" to "📶 📱",
+        "power" to "💡 🔥",
+        "home" to "🏠 🔧",
+        "help" to "🧹 🧺",
         "learning" to "🎓 📚 🖨️",
         "gifts" to "🎁 💐 💒",
         "investing" to "📈",

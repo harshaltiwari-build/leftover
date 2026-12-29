@@ -1,5 +1,6 @@
 package app.leftover.ui.plan
 
+import app.leftover.domain.Scene
 import app.leftover.domain.BillCalendar
 import app.leftover.ui.components.ProgressBar
 import app.leftover.data.db.canSpend
@@ -86,7 +87,7 @@ import java.time.LocalDate
 fun BillsScreen(
     snapshot: Snapshot, onSelectTab: (String) -> Unit, onAddBill: (String?) -> Unit, onMarkPaid: (BillEntity, LocalDate) -> Unit,
     onOpenEmi: (Long) -> Unit, onAddEmi: () -> Unit, onMarkEmiPaid: (app.leftover.data.db.EmiEntity, LocalDate) -> Unit,
-    onKeepSubscription: (Long) -> Unit,
+    onKeepSubscription: (Long) -> Unit, onOpenBill: (Long) -> Unit,
 ) {
     val c = Leftover.colors
     val ledger = snapshot.ledger
@@ -126,18 +127,18 @@ fun BillsScreen(
 
         if (tab == "Upcoming") {
             BillCalendarCard(snapshot)
-            if (upcoming.isEmpty()) EmptyCard("No bills yet", "Add rent, recharges and EMIs so they never surprise you.")
+            if (upcoming.isEmpty()) EmptyCard(Scene.BILLS, "No bills yet", "Add rent, recharges and EMIs so they never surprise you.")
             upcoming.forEach { (bill, due) ->
                 val soon = !due.isAfter(snapshot.today.plusDays(1))
                 val from = snapshot.accounts.firstOrNull { it.id == bill.accountId } ?: snapshot.accounts.firstOrNull { it.type == AccountType.BANK }
                 val canPay = from != null && !due.isAfter(snapshot.today.plusDays(7))
                 val remind = if (bill.remindDaysBefore == 0) "Reminds same day" else "Reminds ${bill.remindDaysBefore}d before"
-                Card(padding = PaddingValues(14.dp)) {
+                Card(Modifier.clip(Radius.lg).clickable(onClickLabel = "Change this bill", role = Role.Button) { onOpenBill(bill.id) }, padding = PaddingValues(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         BillPicture(bill.name, bill.icon, 48.dp)
                         Column(Modifier.weight(1f)) {
                             Text(bill.name, style = Type.bodyStrong, color = c.ink, maxLines = 1)
-                            Text("${UiFormat.shortDay(due, snapshot.today)} · ${UiFormat.dayMonth(due)}", style = Type.smallBold, color = if (soon) c.emberText else c.muted)
+                            Text("${app.leftover.domain.TodayNeeds.whenDue(due, snapshot.today)} · ${UiFormat.dayMonth(due)}", style = Type.smallBold, color = if (soon) c.emberText else c.muted)
                             Text(remind, style = Type.small, color = c.muted)
                         }
                         Amount(bill.amount, hidden, Type.bodyExtra, color = c.ink)
@@ -185,12 +186,12 @@ fun BillsScreen(
                 }
             }
             nudgeMessage?.let { Text(it, style = Type.caption, color = c.muted) }
-            if (subscriptions.isEmpty()) EmptyCard("No subscriptions tracked", "Mark a bill as a subscription when you add it and it'll show up here.")
+            if (subscriptions.isEmpty()) EmptyCard(Scene.SUBSCRIPTIONS, "No subscriptions tracked", "Mark a bill as a subscription when you add it and it'll show up here.")
             Card(padding = PaddingValues(horizontal = 14.dp, vertical = 2.dp)) {
                 subscriptions.forEachIndexed { index, bill ->
                     if (index > 0) Divider()
                     val due = ledger.billNextDue(bill)
-                    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(Modifier.fillMaxWidth().clickable(onClickLabel = "Change this bill", role = Role.Button) { onOpenBill(bill.id) }.heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         BillPicture(bill.name, bill.icon, 44.dp)
                         Column(Modifier.weight(1f)) {
                             Text(bill.name, style = Type.bodyStrong, color = c.ink)
@@ -214,10 +215,10 @@ fun BillsScreen(
 
 
 @Composable
-private fun EmptyCard(title: String, body: String) {
+private fun EmptyCard(scene: Scene, title: String, body: String) {
     val c = Leftover.colors
     Card(padding = PaddingValues(20.dp)) {
-        app.leftover.ui.components.EmptyBuddy(app.leftover.domain.Mood.CALM, 76.dp)
+        app.leftover.ui.components.SceneBuddy(scene)
         Text(title, style = Type.bodyExtra, color = c.ink)
         Text(body, style = Type.caption, color = c.muted)
     }
@@ -250,6 +251,14 @@ fun AddBillScreen(snapshot: Snapshot, onClose: () -> Unit, onSave: (BillEntity) 
     }
 }
 
+/** Change a bill's name, amount or day, or take it off the list. What was already paid stays where it is. */
+@Composable
+fun EditBillScreen(snapshot: Snapshot, id: Long, onClose: () -> Unit, onSave: (BillEntity) -> Unit) {
+    val bill = snapshot.bills.firstOrNull { it.id == id }
+    if (bill == null) TitledPage("This bill is gone", onClose) { app.leftover.ui.components.SceneHint(Scene.GONE, "It was removed from your list.") }
+    else BillDetails(snapshot, BillIdea(bill.name), onBack = onClose, onSave = { onSave(it); onClose() }, bill = bill)
+}
+
 @Composable
 private fun BillCatalogPage(onBack: () -> Unit, onPick: (BillIdea) -> Unit) {
     val c = Leftover.colors
@@ -260,7 +269,7 @@ private fun BillCatalogPage(onBack: () -> Unit, onPick: (BillIdea) -> Unit) {
         "What do you pay for?", onBack, head = { SearchPill(query, { query = it }, "Netflix, rent, gym…", Modifier.padding(top = 14.dp)) },
         footer = { LButton(if (own.isEmpty()) "Add your own" else "Add “$own”", { onPick(BillIdea(own.replaceFirstChar(Char::titlecase))) }, kind = ButtonKind.Outline) }, spacing = 28.dp,
     ) {
-        if (found.isEmpty()) Text("Nothing called “$own” here. Add it as your own below.", style = Type.body, color = c.muted)
+        if (found.isEmpty()) app.leftover.ui.components.SceneHint(Scene.NO_MATCH, "Nothing called “$own” here. Add it as your own below.")
         found.forEach { (title, ideas) ->
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text(title, style = Type.title, color = c.ink, modifier = Modifier.semantics { heading() })
@@ -272,25 +281,26 @@ private fun BillCatalogPage(onBack: () -> Unit, onPick: (BillIdea) -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun BillDetails(snapshot: Snapshot, idea: BillIdea, onBack: () -> Unit, onSave: (BillEntity) -> Unit) {
+private fun BillDetails(snapshot: Snapshot, idea: BillIdea, onBack: () -> Unit, onSave: (BillEntity) -> Unit, bill: BillEntity? = null) {
     val c = Leftover.colors
     var name by rememberSaveable { mutableStateOf(idea.name) }
-    var amountDigits by rememberSaveable { mutableStateOf(idea.usual.takeIf { it > 0 }?.toString().orEmpty()) }
-    var dueDay by rememberSaveable { mutableStateOf("5") }
-    var remind by rememberSaveable { mutableStateOf(3) }
-    var subscription by rememberSaveable { mutableStateOf(idea.subscription) }
+    var amountDigits by rememberSaveable { mutableStateOf((bill?.let { it.amount / 100 } ?: idea.usual).takeIf { it > 0 }?.toString().orEmpty()) }
+    var removing by rememberSaveable { mutableStateOf(false) }
+    var dueDay by rememberSaveable { mutableStateOf((bill?.dueDay ?: 5).toString()) }
+    var remind by rememberSaveable { mutableStateOf(bill?.remindDaysBefore ?: 3) }
+    var subscription by rememberSaveable { mutableStateOf(bill?.isSubscription ?: idea.subscription) }
     val payFrom = snapshot.accounts.filter { !it.archived && it.type.canSpend }
-    var accountId by rememberSaveable { mutableStateOf(payFrom.firstOrNull { it.type == AccountType.BANK }?.id ?: payFrom.firstOrNull()?.id) }
+    var accountId by rememberSaveable { mutableStateOf(bill?.accountId?.takeIf { id -> payFrom.any { it.id == id } } ?: payFrom.firstOrNull { it.type == AccountType.BANK }?.id ?: payFrom.firstOrNull()?.id) }
     val amount = amountDigits.toLongOrNull() ?: 0L
     val day = dueDay.toIntOrNull()?.takeIf { it in 1..31 }
 
-    app.leftover.ui.components.SheetPage({ app.leftover.ui.components.PageHead("Add a bill", onBack) }) {
+    app.leftover.ui.components.SheetPage({ app.leftover.ui.components.PageHead(if (bill == null) "Add a bill" else "Change this bill", onBack) }) {
         Column(Modifier.weight(1f).imePadding()) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 20.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 HeroForm(
                     name, { name = it.take(BillDrafts.MAX_NAME) }, "Name", "Name this bill", amountDigits, { amountDigits = it.filter(Char::isDigit).trimStart('0').take(7) },
                     "Amount", if (idea.usual > 0 && amount == idea.usual) "A usual amount. Change it to yours." else "How much each month?",
-                ) { BillPicture(name, if (name == idea.name) idea.icon else "", 44.dp) }
+                ) { BillPicture(name, if (name == idea.name) bill?.icon ?: idea.icon else "", 44.dp) }
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     app.leftover.ui.components.LabeledField("Due on day", dueDay, "5", { dueDay = it.filter(Char::isDigit).take(2) }, KeyboardType.Number)
                     Text(if (day == null) "Pick a day from 1 to 31" else "Every month. Short months use their last day.", style = Type.small, color = if (day == null) c.emberText else c.muted)
@@ -310,16 +320,37 @@ private fun BillDetails(snapshot: Snapshot, idea: BillIdea, onBack: () -> Unit, 
                     }
                 }
                 ToggleRow("It's a subscription", "Shows up under Subscriptions with a yearly total", subscription, { subscription = it })
+                if (bill != null) {
+                    if (!removing) LButton("Remove bill", { removing = true }, kind = ButtonKind.Outline)
+                    else Card(padding = PaddingValues(16.dp)) {
+                        Text("Remove ${bill.name}?", style = Type.bodyExtra, color = c.ink)
+                        Text("Leftover stops setting money aside for it. Payments you've logged stay.", style = Type.caption, color = c.muted, modifier = Modifier.padding(top = 2.dp))
+                        Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            LButton("Keep it", { removing = false }, modifier = Modifier.weight(1f), height = 48.dp)
+                            LButton("Remove", { onSave(bill.copy(archived = true)) }, modifier = Modifier.weight(1f), kind = ButtonKind.Outline, height = 48.dp)
+                        }
+                    }
+                }
             }
             PageFooter {
                 val clean = name.trim()
                 LButton(
-                    "Add ${clean.ifEmpty { "bill" }}", enabled = amount > 0 && clean.isNotEmpty() && day != null,
+                    if (bill == null) "Add ${clean.ifEmpty { "bill" }}" else "Save changes", enabled = amount > 0 && clean.isNotEmpty() && day != null,
                     onClick = {
-                        onSave(BillEntity(name = clean, amount = rupees(amount), dueDay = day ?: 1, icon = LeftoverRepository.billIcon(clean), accountId = accountId, remindDaysBefore = remind, isSubscription = subscription))
+                        if (bill != null) onSave(bill.changed(clean, if (amount == bill.amount / 100) bill.amount else rupees(amount), day ?: bill.dueDay, accountId, remind, subscription))
+                        else onSave(BillEntity(name = clean, amount = rupees(amount), dueDay = day ?: 1, icon = LeftoverRepository.billIcon(clean), accountId = accountId, remindDaysBefore = remind, isSubscription = subscription))
                     },
                 )
             }
         }
     }
 }
+
+/** The same bill with new details. A month that was paid stays paid when the due day moves, so it isn't asked for twice. */
+internal fun BillEntity.changed(name: String, amount: Long, dueDay: Int, accountId: Long?, remindDaysBefore: Int, isSubscription: Boolean): BillEntity = copy(
+    name = name, amount = amount, dueDay = dueDay, accountId = accountId, remindDaysBefore = remindDaysBefore, isSubscription = isSubscription,
+    icon = if (name == this.name) icon else LeftoverRepository.billIcon(name),
+    paidThroughEpochDay = paidThroughEpochDay?.let {
+        if (dueDay == this.dueDay) it else app.leftover.domain.DueDates.occurrence(dueDay, java.time.YearMonth.from(LocalDate.ofEpochDay(it))).toEpochDay()
+    },
+)

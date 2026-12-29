@@ -53,6 +53,8 @@ keyPassword=...
 
 Without it, `./gradlew :app:assembleRelease` produces an unsigned APK and everything else (debug builds, tests) works as before. Keep a backup of the key: an app signed with a different key can't update an installed one.
 
-The release key's SHA-256 certificate fingerprint, to check a download with `apksigner verify --print-certs`:
+The release key's SHA-256 certificate fingerprint, from v0.10.0 on, to check a download with `apksigner verify --print-certs`:
 
-`C7:A8:75:78:36:F9:5E:21:21:78:9C:D6:D2:78:A1:F4:B2:EA:C1:AF:65:8E:8D:EE:7F:7D:68:B7:7B:51:46:91`
+`2A:D4:B4:0B:40:30:D9:3E:98:26:AB:94:F3:B3:F1:4D:2A:01:98:B2:96:26:26:F1:D2:EB:99:40:93:24:48:60`
+
+v0.9.0 and v0.9.1 used an older key, `C7:A8:75:78:36:F9:5E:21:21:78:9C:D6:D2:78:A1:F4:B2:EA:C1:AF:65:8E:8D:EE:7F:7D:68:B7:7B:51:46:91`, which is no longer used.

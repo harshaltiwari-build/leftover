@@ -1,5 +1,7 @@
 package app.leftover.ui.plan
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -73,6 +75,8 @@ fun CategoriesScreen(snapshot: Snapshot, onBack: () -> Unit, onUpdate: (Category
     val counts = remember(snapshot.transactions) { snapshot.transactions.groupingBy { it.categoryId }.eachCount() }
     val yours = remember(snapshot.transactions) { CategoryShelf.yours(snapshot.transactions) }
     val sorted = if (byName) categories.sortedWith(compareBy({ it.hidden }, { it.name.startsWith("Other", true) }, { it.name.lowercase() })) else categories.sortedWith(compareBy({ it.hidden }, { -(counts[it.id] ?: 0) }, { it.sortOrder }))
+    // Four across, or three when the names wouldn't fit under them.
+    val columns = if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp / LocalDensity.current.fontScale < 330) 3 else 4
     val shown = if (query.isBlank()) sorted.map { CategoryPick(it) } else CategoryShelf.search(query, sorted, emptyList(), yours).take(24)
 
     Box(Modifier.fillMaxSize()) {
@@ -92,9 +96,20 @@ fun CategoriesScreen(snapshot: Snapshot, onBack: () -> Unit, onUpdate: (Category
                 }
             }
             if (query.isBlank()) {
-                TileGrid<CategoryEntity?>(sorted + listOf(null), columns = if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp / LocalDensity.current.fontScale < 330) 3 else 4, rowGap = 12.dp) { cat ->
+                TileGrid<CategoryEntity?>(sorted + listOf(null), columns = columns, rowGap = 12.dp) { cat ->
                     if (cat == null) GridTile("New", { adding = true }, Modifier.weight(1f), muted = true, bare = true) { DashedTile(58.dp) }
                     else CategoryCell(cat, yours[cat.id].orEmpty(), Modifier.weight(1f)) { editingId = cat.id; lastId = cat.id }
+                }
+                val ideas = remember(snapshot.categories) { CategoryShelf.grouped(CategoryShelf.ideas(snapshot.categories)) }
+                if (!income && ideas.isNotEmpty()) {
+                    Column(Modifier.padding(top = 10.dp)) {
+                        Text("More you can add", style = Type.bodyExtra, color = c.ink, modifier = Modifier.semantics { heading() })
+                        Text("Tap one and it joins your list.", style = Type.caption, color = c.muted)
+                    }
+                    ideas.forEach { (title, list) ->
+                        Text(title, style = Type.caption, color = c.muted)
+                        TileGrid(list, columns = columns, rowGap = 12.dp) { idea -> CategoryCell(idea, emptyList(), Modifier.weight(1f), "Add") { onAdd(idea) } }
+                    }
                 }
             } else TileGrid(shown, rowGap = 16.dp) { pick ->
                 GridTile(
@@ -119,11 +134,11 @@ fun CategoriesScreen(snapshot: Snapshot, onBack: () -> Unit, onUpdate: (Category
 
 /** One category: its picture, its name, and the logos of places in it, yours first. */
 @Composable
-private fun CategoryCell(category: CategoryEntity, yours: List<String>, modifier: Modifier, onClick: () -> Unit) {
+private fun CategoryCell(category: CategoryEntity, yours: List<String>, modifier: Modifier, does: String = "Edit", onClick: () -> Unit) {
     val c = Leftover.colors
     val logos = rememberLogos(remember(category, yours) { yours + CategoryShelf.places(category) })
     Column(
-        modifier.clip(Radius.md).alpha(if (category.hidden) 0.5f else 1f).clickable(onClickLabel = "Edit", role = Role.Button, onClick = onClick).padding(vertical = 4.dp),
+        modifier.clip(Radius.md).alpha(if (category.hidden) 0.5f else 1f).clickable(onClickLabel = does, role = Role.Button, onClick = onClick).padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         PickPicture(CategoryPick(category), 58.dp)
