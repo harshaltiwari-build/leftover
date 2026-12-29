@@ -6,7 +6,11 @@ import java.time.LocalDate
 data class BillAnswer(val name: String, val amount: Paise, val dueDay: Int? = null)
 
 /** One chip on the setup bills step. [rupees] is whole rupees, as typed. */
-data class BillDraft(val id: Int, val name: String, val rupees: Long, val dueDay: Int? = null, val on: Boolean = false)
+data class BillDraft(val id: Int, val name: String, val rupees: Long, val dueDay: Int? = null, val on: Boolean = false) {
+    /** True when it's next due after the coming payday, so it doesn't lower what's left until then. One due on payday itself does, as on Today. */
+    fun afterPayday(paydayDay: Int, today: LocalDate): Boolean =
+        DueDates.nextUnpaid(dueDay ?: BillDrafts.dayBeforePayday(paydayDay), null, today) > PayCycle.forPayday(paydayDay, today).nextPayday
+}
 
 /**
  * The bills on the setup screen. Every one, suggestions included, can be switched on, edited or removed, and your own
@@ -23,8 +27,7 @@ data class BillDrafts(val items: List<BillDraft>) {
 
     /** What these bills take before the next payday, by the same due dates the home page uses. One due after payday isn't in it. */
     fun rupeesBeforePayday(paydayDay: Int, today: LocalDate): Long {
-        val payday = PayCycle.forPayday(paydayDay, today).nextPayday
-        return selected.filter { DueDates.nextUnpaid(it.dueDay ?: dayBeforePayday(paydayDay), null, today) < payday }.sumOf { it.rupees }
+        return selected.filterNot { it.afterPayday(paydayDay, today) }.sumOf { it.rupees }
     }
 
     fun toggle(id: Int) = BillDrafts(items.map { if (it.id == id) it.copy(on = !it.on) else it })

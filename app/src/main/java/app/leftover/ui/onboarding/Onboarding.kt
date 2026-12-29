@@ -341,7 +341,7 @@ fun BalanceScreen(draft: OnboardingDraft, onBack: () -> Unit, onNext: () -> Unit
                                 IconBadge(LeftoverIcons.forKey(app.leftover.data.LeftoverRepository.billIcon(bill.name)), c.track, c.ink, size = 34.dp)
                                 Column(Modifier.weight(1f)) {
                                     Text(bill.name, style = Type.bodyStrong, color = c.ink, maxLines = 1)
-                                    Text(bill.dueDay?.let { "Due on the $it${ordinal(it)}" } ?: "Due the day before payday", style = Type.small, color = c.muted)
+                                    Text(bill.dueDay?.let { "Due on the $it${ordinal(it)}" + if (bill.afterPayday(draft.paydayDay, today)) ", after payday" else "" } ?: "Due the day before payday", style = Type.small, color = c.muted)
                                 }
                                 Text(Money.format(rupees(bill.rupees)), style = Type.captionBold, color = c.ink)
                                 Text(

@@ -12,11 +12,13 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.leftover.domain.Money
 import app.leftover.domain.rupees
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.time.LocalDate
 import org.junit.runner.RunWith
 
 /** First run: edit a suggested bill, remove one, add your own, and the app starts with exactly those. */
@@ -61,7 +63,11 @@ class OnboardingBillsJourneyTest : JourneyBase() {
         field("Due on").performTextInput("10")
         compose.onNodeWithText("Add bill").performScrollTo().performClick()
 
-        compose.onNodeWithText("₹10,000 − ₹12,599 in bills").assertExists()
+        // Paid on the 1st, so of these days only one still to come this month falls before payday.
+        val today = LocalDate.now().dayOfMonth
+        val before = (if (5 >= today) 12_000L else 0L) + (if (10 >= today) 599L else 0L)
+        compose.onNodeWithText("₹10,000 − ${Money.format(rupees(before))} in bills").assertExists()
+        compose.onAllNodesWithText("Due on the 5th, after payday").assertCountEquals(if (5 >= today) 0 else 1)
         navigate { compose.onNodeWithText("Looks right").performClick() }
         waitForText("Go to home")
         navigate { compose.onNodeWithText("Go to home").performClick() }
@@ -70,6 +76,8 @@ class OnboardingBillsJourneyTest : JourneyBase() {
         navigate { compose.onNodeWithText("Skip").performClick() }
         compose.waitUntilAtLeastOneExists(hasContentDescription("Your profile"), 20_000)
 
+        // Home starts from the same number setup showed.
+        assertEquals(rupees(10_000 - before), runBlocking { app.repository.snapshot.first() }.ledger.leftToSpend.left)
         val bills = runBlocking { app.repository.snapshot.first().bills }.associateBy { it.name }
         assertEquals(setOf("Flat rent", "Wi-Fi"), bills.keys)
         assertEquals(rupees(12_000), bills.getValue("Flat rent").amount)

@@ -114,6 +114,17 @@ class RepositoryIntegrationTest {
         assertTrue(s.ledger.billNextDue(bills.getValue("Odd")) >= s.today)
     }
 
+    // The number setup promises and the one Today opens with, for every due day: before payday, on it, and after it.
+    @Test fun `setup and today agree on what is left, whatever day a bill is due`() = runBlocking {
+        val today = java.time.LocalDate.now()
+        for (payday in listOf(1, 10, 28)) for (due in listOf<Int?>(null) + (1..31)) {
+            repo.deleteEverything()
+            val draft = app.leftover.domain.BillDrafts(listOf(app.leftover.domain.BillDraft(1, "Rent", 9_000, due, on = true)))
+            repo.completeOnboarding(OnboardingAnswers(null, null, "Salary", rupees(45_000), payday, rupees(32_000), draft.answers()))
+            assertEquals("payday $payday, due $due", rupees(32_000 - draft.rupeesBeforePayday(payday, today)), repo.snapshot.first().ledger.leftToSpend.left)
+        }
+    }
+
     @Test fun `a setup bill with no day is due before payday, whatever today is`() = runBlocking {
         for (payday in listOf(1, 2, 5, 15, 28)) {
             repo.deleteEverything()
