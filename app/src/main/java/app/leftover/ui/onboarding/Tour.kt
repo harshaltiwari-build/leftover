@@ -261,7 +261,7 @@ fun CompanyScreen(name: String, onName: (String) -> Unit, chosen: Buddy?, onChoo
                 Text("Who keeps you company?", style = Type.h1, color = c.ink, modifier = Modifier.semantics { heading() })
                 Text("They peek in now and then and sit with you on empty pages. Change them any time in Settings.", style = Type.body, color = c.muted)
             }
-            Column(Modifier.fillMaxWidth().clip(Radius.xl).background(c.surface).padding(vertical = 16.dp, horizontal = 16.dp)) { BuddyStage(chosen, 120.dp) }
+            Column(Modifier.fillMaxWidth().clip(Radius.xl).background(c.surface).padding(vertical = 16.dp, horizontal = 16.dp)) { BuddyStage(chosen, 102.dp) }
             LabeledField("Your name, if you like", name, "What should they call you?", { onName(it.take(24)) }, androidx.compose.ui.text.input.KeyboardType.Text, capitalize = true)
             BuddyShelves(chosen, onChoose)
             Spacer(Modifier.height(4.dp))

@@ -100,7 +100,7 @@ fun LockScreen(hasPin: Boolean, onTryPin: (String, (String?) -> Unit) -> Unit, o
 
     Box(Modifier.fillMaxSize().background(c.ground).statusBarsPadding().navigationBarsPadding().clickable(enabled = false) {}, contentAlignment = Alignment.Center) {
         Column(Modifier.padding(horizontal = 32.dp, vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (app.leftover.ui.components.LocalBuddy.current.keeping != null) app.leftover.ui.components.SceneBuddy(app.leftover.domain.Scene.LOCKED, 120.dp)
+            if (app.leftover.ui.components.LocalBuddy.current.keeping != null) app.leftover.ui.components.SceneBuddy(app.leftover.domain.Scene.LOCKED, 102.dp)
             else Box(Modifier.size(72.dp).clip(RoundedCornerShape(22.dp)).background(c.hero), contentAlignment = Alignment.Center) {
                 Icon(LeftoverIcons.Lock, null, tint = c.heroNumber, modifier = Modifier.size(32.dp))
             }

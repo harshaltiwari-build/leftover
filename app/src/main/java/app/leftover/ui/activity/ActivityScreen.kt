@@ -197,7 +197,7 @@ fun ActivityScreen(
                 item {
                     Column(side.fillMaxWidth().padding(top = 40.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         val quiet = snapshot.transactions.isNotEmpty() && within.isEmpty()
-                        if (app.leftover.ui.components.LocalBuddy.current.keeping != null) app.leftover.ui.components.SceneBuddy(if (quiet) app.leftover.domain.Scene.QUIET_CYCLE else if (snapshot.transactions.isEmpty()) app.leftover.domain.Scene.NO_ENTRIES else app.leftover.domain.Scene.NO_MATCH, 92.dp)
+                        if (app.leftover.ui.components.LocalBuddy.current.keeping != null) app.leftover.ui.components.SceneBuddy(if (quiet) app.leftover.domain.Scene.QUIET_CYCLE else if (snapshot.transactions.isEmpty()) app.leftover.domain.Scene.NO_ENTRIES else app.leftover.domain.Scene.NO_MATCH, 78.dp)
                         else app.leftover.ui.components.IconBadge(if (quiet) LeftoverIcons.Calendar else LeftoverIcons.Receipt, c.track, c.muted, 56.dp)
                         Text(if (snapshot.transactions.isEmpty()) "Nothing here yet" else if (quiet) "No entries ${UiFormat.cycle(cycle)}" else "No matches", style = Type.title, color = c.ink)
                         if (quiet) app.leftover.ui.components.LButton("Back to this cycle", { cyclesBack = 0 }, Modifier.padding(top = 8.dp).width(220.dp), kind = app.leftover.ui.components.ButtonKind.Outline, height = 48.dp, icon = LeftoverIcons.Calendar)

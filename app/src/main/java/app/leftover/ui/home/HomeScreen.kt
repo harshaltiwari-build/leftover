@@ -752,7 +752,7 @@ private fun Recent(snapshot: Snapshot, hidden: Boolean, onSeeAll: () -> Unit, on
             val recent = snapshot.transactions.take(5)
             if (recent.isEmpty()) {
                 Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    app.leftover.ui.components.EmptyBuddy(app.leftover.domain.Mood.HAPPY, 104.dp)
+                    app.leftover.ui.components.EmptyBuddy(app.leftover.domain.Mood.HAPPY, 88.dp)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("No spending yet", style = Type.bodyStrong, color = c.ink)
                         Text("Tap + to add your first one — it takes 5 seconds.", style = Type.caption, color = c.muted)

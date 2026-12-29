@@ -200,7 +200,7 @@ fun VoiceScreen(snapshot: Snapshot, onClose: () -> Unit, onUndo: (List<Long>) ->
                 // In the middle when there's room, and it scrolls when there isn't.
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
-                    app.leftover.ui.components.EmptyBuddy(app.leftover.domain.Mood.HAPPY, 128.dp, Modifier.rise(0), headphones = true)
+                    app.leftover.ui.components.EmptyBuddy(app.leftover.domain.Mood.HAPPY, 108.dp, Modifier.rise(0), headphones = true)
                     Spacer(Modifier.height(10.dp))
                     Text("What did you spend?", style = Type.h1, color = c.ink, textAlign = TextAlign.Center)
                     Spacer(Modifier.height(8.dp))

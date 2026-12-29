@@ -33,7 +33,7 @@ private const val WHERE = "Where they show"
 @Composable
 fun CharactersScreen(choice: BuddyChoice, onBack: () -> Unit, onChange: (BuddyChoice) -> Unit) {
     var view by rememberSaveable { mutableStateOf(WHO) }
-    SheetPage({ PageHead("Characters", onBack, folds = { BuddyStage(choice.buddy, 148.dp, Modifier.padding(top = 4.dp)) }) }) {
+    SheetPage({ PageHead("Characters", onBack, folds = { BuddyStage(choice.buddy, 126.dp, Modifier.padding(top = 4.dp)) }) }) {
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 16.dp).padding(top = 18.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(22.dp),

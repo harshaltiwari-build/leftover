@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
@@ -105,7 +106,9 @@ class FeaturesByTabJourneyTest : JourneyBase() {
         launchHome()
         waitForText("Can I afford this?")
         compose.onNodeWithText("Can I afford this?").performScrollTo().assertIsDisplayed()
-        navigate { compose.onNodeWithText("Day by day").performScrollTo().performClick() }
+        // The last thing on Home: scrolled all the way, or the floating bar is over it.
+        repeat(3) { compose.onRoot().performTouchInput { swipeUp() }; compose.mainClock.advanceTimeBy(1_000) }
+        navigate { compose.onNodeWithText("Day by day").performClick() }
         waitForText("Until payday")
         navigate { compose.onNodeWithContentDescription("Back").performClick() }
         navigate { tab("Money").performClick() }

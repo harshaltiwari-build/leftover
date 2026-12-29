@@ -349,7 +349,7 @@ fun GoalDetailScreen(
             if (progress.saved >= goal.target) Card { app.leftover.ui.components.SceneHint(app.leftover.domain.Scene.GOAL_REACHED, "Every rupee of it is set aside.", title = "You did it") }
             SectionLabel("History")
             Card(padding = PaddingValues(horizontal = 16.dp, vertical = 2.dp)) {
-                if (history.isEmpty()) app.leftover.ui.components.SceneHint(app.leftover.domain.Scene.GOAL_JUST_SET, "No money moved yet. Add some to get started.", size = 96.dp)
+                if (history.isEmpty()) app.leftover.ui.components.SceneHint(app.leftover.domain.Scene.GOAL_JUST_SET, "No money moved yet. Add some to get started.", size = 82.dp)
                 history.forEachIndexed { index, tx ->
                     if (index > 0) Divider()
                     Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {

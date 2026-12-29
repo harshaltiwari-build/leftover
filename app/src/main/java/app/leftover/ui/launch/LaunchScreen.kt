@@ -285,7 +285,7 @@ fun WelcomeContent(progress: (Int) -> Float, enabled: Boolean, restoreError: Str
             // Two of the characters, come to say hello.
             Row(Modifier.align(Alignment.BottomEnd).offset(y = 14.dp), horizontalArrangement = Arrangement.spacedBy((-14).dp)) {
                 listOf(app.leftover.domain.Buddy.CUTTING, app.leftover.domain.Buddy.PENNY).forEachIndexed { i, buddy ->
-                    app.leftover.ui.components.BuddyView(buddy, 78.dp, mood = if (i == 0) app.leftover.domain.Mood.CALM else app.leftover.domain.Mood.HAPPY)
+                    app.leftover.ui.components.BuddyView(buddy, 68.dp, mood = if (i == 0) app.leftover.domain.Mood.CALM else app.leftover.domain.Mood.HAPPY)
                 }
             }
         }

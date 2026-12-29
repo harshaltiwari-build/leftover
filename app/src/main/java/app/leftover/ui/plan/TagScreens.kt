@@ -89,7 +89,7 @@ fun TagsScreen(snapshot: Snapshot, onBack: () -> Unit, onOpen: (Long) -> Unit, o
     ) {
             val shared = snapshot.shared.groups.filter { it.kind == GroupKind.TRIP || it.kind == GroupKind.EVENT }
             if (snapshot.tags.isEmpty() && shared.isEmpty()) {
-                Card(padding = PaddingValues(20.dp)) { app.leftover.ui.components.SceneBuddy(Scene.TRIPS); Text("No trips yet. Add one below, or while you add an expense.", style = Type.caption, color = c.muted) }
+                Card(padding = PaddingValues(20.dp)) { app.leftover.ui.components.SceneHint(Scene.TRIPS, "No trips yet. Add one below, or while you add an expense.") }
             }
             snapshot.tags.forEach { tag ->
                 val spent = TagTotals.spent(tag.id, snapshot.transactions, snapshot.txTags)

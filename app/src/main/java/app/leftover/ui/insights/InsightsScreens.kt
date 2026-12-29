@@ -346,7 +346,7 @@ fun RecapScreen(snapshot: Snapshot, onClose: () -> Unit) {
             BackButton(onClose, "Close recap", close = true)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-            if (index == 0) app.leftover.ui.components.SceneBuddy(app.leftover.domain.Scene.RECAP, 144.dp, Modifier.padding(bottom = 20.dp))
+            if (index == 0) app.leftover.ui.components.SceneBuddy(app.leftover.domain.Scene.RECAP, 122.dp, Modifier.padding(bottom = 20.dp))
             Text(card.kicker, style = Type.bodyStrong, color = foreground.copy(alpha = 0.85f))
             Spacer(Modifier.height(16.dp))
             Text(card.big, style = if (card.big.length > 8) Type.display48 else Type.display64, color = numberColor)

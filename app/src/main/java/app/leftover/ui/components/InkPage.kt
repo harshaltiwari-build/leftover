@@ -205,7 +205,7 @@ fun InkListPage(
 /** What's left under a short page once its head has folded: someone asleep, and a word to say that's all there is. It fades in as the head goes. */
 @Composable
 private fun PageEnd(text: String, scene: Scene?, done: () -> Float) = Column(Modifier.fillMaxWidth().graphicsLayer { alpha = ((done() - 0.3f) / 0.7f).coerceIn(0f, 1f) }.padding(horizontal = 24.dp, vertical = 8.dp), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
-    LocalBuddy.current.let { if (scene == null) it.keeping else it.at(scene) }?.let { BuddyView(it, 96.dp, mood = Mood.ASLEEP) }
+    LocalBuddy.current.let { if (scene == null) it.keeping else it.at(scene) }?.let { BuddyView(it, 82.dp, mood = Mood.ASLEEP) }
     Text(text, style = Type.caption, color = Leftover.colors.muted, textAlign = TextAlign.Center)
 }
 

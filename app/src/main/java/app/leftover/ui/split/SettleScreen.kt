@@ -100,7 +100,7 @@ fun SettleScreen(
     if (person != null && recorded != null) {
         Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding().navigationBarsPadding().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.weight(1f))
-        if (app.leftover.ui.components.LocalBuddy.current.keeping != null) app.leftover.ui.components.SceneBuddy(Scene.SETTLED, 152.dp)
+        if (app.leftover.ui.components.LocalBuddy.current.keeping != null) app.leftover.ui.components.SceneBuddy(Scene.SETTLED, 130.dp)
         else Box(Modifier.size(84.dp).clip(Radius.xl).background(c.lime), contentAlignment = Alignment.Center) {
             Icon(LeftoverIcons.Check, null, tint = c.onLime, modifier = Modifier.size(40.dp))
         }

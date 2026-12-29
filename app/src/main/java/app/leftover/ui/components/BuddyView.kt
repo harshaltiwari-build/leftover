@@ -188,19 +188,19 @@ private fun DrawScope.snore(t: Float, moving: Boolean) {
 
 /** The chosen character on a page with nothing on it yet, or nothing at all when it's switched off. */
 @Composable
-fun EmptyBuddy(mood: Mood = Mood.CALM, size: Dp = 108.dp, modifier: Modifier = Modifier, headphones: Boolean = false) {
+fun EmptyBuddy(mood: Mood = Mood.CALM, size: Dp = 92.dp, modifier: Modifier = Modifier, headphones: Boolean = false) {
     LocalBuddy.current.keeping?.let { BuddyView(it, size, modifier, mood, shadow = !headphones, headphones = headphones) }
 }
 
 /** Whoever suits [scene], or nothing at all when characters are switched off. */
 @Composable
-fun SceneBuddy(scene: Scene, size: Dp = 96.dp, modifier: Modifier = Modifier, shadow: Boolean = true) {
+fun SceneBuddy(scene: Scene, size: Dp = 82.dp, modifier: Modifier = Modifier, shadow: Boolean = true) {
     LocalBuddy.current.at(scene)?.let { BuddyView(it, size, modifier, scene.mood, shadow = shadow) }
 }
 
 /** Whoever suits the page, at the end of its title row. Taller than the row, so it hangs over a little instead of pushing the page down. */
 @Composable
-fun TitleBuddy(scene: Scene, size: Dp = 72.dp) {
+fun TitleBuddy(scene: Scene, size: Dp = 62.dp) {
     val buddy = LocalBuddy.current.at(scene) ?: return
     BuddyView(
         buddy, size, Modifier.layout { measurable, _ ->
@@ -214,7 +214,7 @@ fun TitleBuddy(scene: Scene, size: Dp = 72.dp) {
 
 /** What a page or card says when there's nothing to show, with whoever suits it above the words. */
 @Composable
-fun SceneHint(scene: Scene, text: String, modifier: Modifier = Modifier, title: String? = null, size: Dp = 108.dp) {
+fun SceneHint(scene: Scene, text: String, modifier: Modifier = Modifier, title: String? = null, size: Dp = 92.dp) {
     val c = Leftover.colors
     Column(modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
         SceneBuddy(scene, size, Modifier.padding(bottom = 6.dp))

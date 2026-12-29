@@ -27,7 +27,7 @@ class BudgetJourneyTest : JourneyBase() {
         compose.onNode(hasSetTextAction() and hasContentDescription("Spending budget")).performScrollTo().performTextInput("12000")
         compose.onNodeWithText("Set ₹12,000").performScrollTo().performClick()
 
-        compose.waitUntilAtLeastOneExists(hasText("spent of ₹12,000"), 10_000)
+        compose.waitUntilAtLeastOneExists(hasText("of ₹12,000"), 10_000)
         compose.onNodeWithText("₹1,500").assertExists()
         assertEquals(rupees(12_000), runBlocking { app.settings.settings.first().spendingBudget })
     }
