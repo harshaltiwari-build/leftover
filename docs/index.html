@@ -88,7 +88,7 @@ img{display:block}
 .js .cycle{--p:0;display:block;position:absolute;left:0;right:0;top:100%;height:0}
 .cycle i{position:absolute;left:0;top:-2px;height:3px;width:100%;background:var(--hot);transform:scaleX(var(--p));transform-origin:left}
 .cycle img{position:absolute;top:-19px;left:calc(var(--p)*(100% - 34px));rotate:calc(var(--p)*2160deg)}
-.cycle b{position:absolute;top:18px;left:calc(var(--p)*(100% - 34px) + 17px);transform:translateX(calc(var(--p)*-100% + (var(--p) - .5)*-34px - 17px*(1 - 2*var(--p))));background:var(--lime);color:var(--ink);border-radius:9px;padding:0 9px;font-size:14px;line-height:23px;white-space:nowrap}
+.cycle b{position:absolute;top:18px;left:calc(var(--p)*(100% - 34px) + 17px);transform:translateX(calc(var(--p)*-100% + (var(--p) - .5)*-34px - 17px*(1 - 2*var(--p))));background:var(--lime);color:var(--ink);border-radius:9px;padding:0 9px;font-size:14px;line-height:23px;white-space:nowrap;opacity:0;transition:opacity .25s}.cycle.go b{opacity:1}
 :root[data-theme="light"] .cycle b{background:var(--ink);color:var(--lime)}
 
 /* Scenes. Each holds still while its story plays: --t runs 0 to 1 as you scroll, --o when it leaves again. */
@@ -541,6 +541,7 @@ function frame(now){
   if(!moving)return;
   var far=clamp(scrollY/Math.max(1,root.scrollHeight-vh)),day=Math.min(31,1+Math.floor(far*31));
   set(cycle,"--p",far.toFixed(4));var says=far>.985?"Payday!":"Day "+day;if(dayLabel.textContent!==says)dayLabel.textContent=says;
+  cycle.classList.toggle("go",scrollY>vh*.6);
   if(scrollY<vh*1.2)set(star,"--l",clamp(scrollY/vh).toFixed(4));
   var e=end.getBoundingClientRect();if(e.top<vh*1.1)set(end,"--v",clamp((vh-e.top)/(vh*.72)).toFixed(4));
   var m=belts.getBoundingClientRect();
