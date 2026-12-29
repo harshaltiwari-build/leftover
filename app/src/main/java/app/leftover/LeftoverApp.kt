@@ -46,7 +46,7 @@ open class LeftoverApp : Application() {
         Shortcuts.publish(this)
         // Keep the home-screen widgets in step with the data: redraw whenever what they show changes.
         appScope.launch {
-            repository.snapshot.map { WidgetModel.from(it) to app.leftover.widget.BillsWidgetModel.from(it) }.distinctUntilChanged().debounce(400).collect { Widgets.refreshAll(this@LeftoverApp) }
+            repository.snapshot.map { Triple(WidgetModel.from(it), app.leftover.widget.BillsWidgetModel.from(it), app.leftover.widget.PadModel.from(it)) }.distinctUntilChanged().debounce(400).collect { Widgets.refreshAll(this@LeftoverApp) }
         }
     }
 }

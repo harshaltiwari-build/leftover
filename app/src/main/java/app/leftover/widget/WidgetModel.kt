@@ -8,7 +8,7 @@ import app.leftover.domain.Paise
 import app.leftover.domain.toLocalDate
 
 /** A repeat spend the widget can log with one tap. */
-data class QuickPreset(val label: String, val amount: Paise, val categoryId: Long?, val accountId: Long, val merchant: String = "")
+data class QuickPreset(val label: String, val amount: Paise, val categoryId: Long?, val accountId: Long, val merchant: String = "", val icon: String = "other", val category: String = "")
 
 object QuickPresets {
     const val LOOKBACK_DAYS = 90L
@@ -34,7 +34,7 @@ object QuickPresets {
                 val merchants = list.map { it.merchant }.distinct()
                 val label = merchants.singleOrNull()?.takeIf { it.isNotBlank() } ?: ledger.category(key.first)?.name ?: "Expense"
                 val account = list.groupBy { it.accountId }.maxByOrNull { it.value.size }?.key ?: fallbackAccount
-                QuickPreset(label = label, amount = key.second, categoryId = key.first, accountId = account, merchant = merchants.singleOrNull().orEmpty())
+                QuickPreset(label = label, amount = key.second, categoryId = key.first, accountId = account, merchant = merchants.singleOrNull().orEmpty(), icon = ledger.category(key.first)?.icon ?: "other", category = ledger.category(key.first)?.name.orEmpty())
             }
     }
 }
@@ -59,6 +59,9 @@ data class WidgetModel(
     val locked: Boolean = false,
     /** "₹385 of ₹615 safe today", or "Hidden · tap to open". */
     val safe: String = "",
+    /** Your spending on each day of this cycle, and which of them is today. Empty when balances are hidden. */
+    val days: List<Paise> = emptyList(),
+    val today: Int = 0,
 ) {
     companion object {
         val Empty = WidgetModel(false, false, 0, 0, 0, emptyList(), emptyList(), null)
@@ -72,6 +75,11 @@ data class WidgetModel(
                 copy.of.startsWith("over ") -> "${copy.amount} over today's ${copy.of.removePrefix("over ")}"
                 else -> copy.title
             }
+        }
+
+        fun daily(transactions: List<TransactionEntity>, cycle: app.leftover.domain.PayCycle): List<Paise> {
+            val byDay = transactions.groupBy { it.occurredAt.toLocalDate() }
+            return List(cycle.totalDays) { i -> byDay[cycle.start.plusDays(i.toLong())]?.let(app.leftover.domain.ActivityFilter::daySpend) ?: 0L }
         }
 
         fun from(snapshot: Snapshot): WidgetModel {
@@ -91,12 +99,14 @@ data class WidgetModel(
                 left = left.left,
                 perDay = left.perDay,
                 daysToPayday = ledger.cycle.daysUntilPayday(ledger.today),
-                presets = QuickPresets.from(ledger),
+                presets = QuickPresets.from(ledger, limit = 4),
                 budgets = budgets,
                 last = last,
                 todaySpent = app.leftover.domain.ActivityFilter.daySpend(snapshot.transactions.filter { it.occurredAt.toLocalDate() == ledger.today }),
                 locked = snapshot.settings.appLock,
                 safe = safeLine(ledger, snapshot.settings.hideBalances),
+                days = if (snapshot.settings.hideBalances) emptyList() else daily(snapshot.transactions, ledger.cycle),
+                today = ledger.cycle.dayOfCycle(ledger.today) - 1,
             )
         }
     }

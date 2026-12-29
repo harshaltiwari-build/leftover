@@ -237,6 +237,47 @@
                 android:resource="@xml/bills_widget_info" />
         </receiver>
 
+        <receiver
+            android:name=".widget.PadWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_pad_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_pad_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.TapWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_tap_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_tap_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.BarWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_bar_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_bar_info" />
+        </receiver>
+
+        <!-- Taps on the widgets that save by themselves. Not exported, so no other app can add or undo entries. -->
+        <receiver
+            android:name=".widget.PadTapReceiver"
+            android:exported="false" />
+
         <!-- Only the system can deliver SMS_RECEIVED, hence the BROADCAST_SMS permission on the receiver. -->
         <receiver
             android:name=".sms.SmsReceiver"
@@ -276,6 +317,15 @@
             android:excludeFromRecents="true"
             android:taskAffinity=""
             android:noHistory="true"
+            android:theme="@style/Theme.Leftover.Sheet"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".VoiceEntryActivity"
+            android:screenOrientation="portrait"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
             android:theme="@style/Theme.Leftover.Sheet"
             android:windowSoftInputMode="adjustResize" />
 

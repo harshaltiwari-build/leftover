@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The amount being typed, or what was just saved. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="56dp" android:accessibilityLiveRegion="polite">
+    <LinearLayout android:id="@+id/typing" android:layout_width="match_parent" android:layout_height="52dp" android:gravity="center_vertical" android:orientation="vertical" android:paddingStart="4dp" android:paddingEnd="4dp">
+        <ImageView android:id="@+id/amount" android:layout_width="match_parent" android:layout_height="32dp" android:contentDescription="@string/widget_no_amount" android:scaleType="fitStart" android:tint="@color/widget_ink" />
+        <ImageView android:id="@+id/status" android:scaleType="matrix" android:layout_width="match_parent" android:layout_height="18dp" android:tint="@color/widget_muted" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/saved" android:layout_width="match_parent" android:layout_height="52dp" android:background="@drawable/widget_saved" android:gravity="center_vertical" android:orientation="horizontal" android:paddingStart="14dp" android:paddingEnd="4dp" android:visibility="gone">
+        <ImageView android:id="@+id/saved_text" android:scaleType="matrix" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:tint="@color/widget_dark" />
+        <ImageView android:id="@+id/undo" android:layout_width="72dp" android:layout_height="44dp" android:background="@drawable/widget_undo" android:scaleType="center" android:tint="@color/widget_lime" />
+    </LinearLayout>
+</FrameLayout>

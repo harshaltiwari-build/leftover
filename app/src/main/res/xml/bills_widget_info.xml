@@ -2,6 +2,7 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_bills_description"
     android:initialLayout="@layout/glance_default_loading_layout"
+    android:previewImage="@drawable/preview_widget_bills"
     android:minWidth="180dp"
     android:minHeight="110dp"
     android:minResizeWidth="140dp"

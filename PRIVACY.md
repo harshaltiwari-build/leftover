@@ -41,7 +41,7 @@ Entries and bills show a shop's or service's logo when Leftover knows its name. 
 
 ## Home-screen widgets (v0.2)
 
-Widgets read the same on-device data. Amounts follow **Hide balances**: when it's on, widgets show `₹ ••••`. The Quick log widget writes entries only when you tap a button.
+Widgets read the same on-device data. Amounts follow **Hide balances**: when it's on, widgets show `₹ ••••` for your balance, budgets and bills. Quick log's buttons still name the amount each one saves. Number pad, Tap and save and Quick log write an entry only when you tap to save it, and offer Undo for ten minutes. Their taps can only come from the widgets themselves, not from another app. With **App lock** on, Number pad and Tap and save show plain categories instead of the places you use.
 
 ## Split and friends (v0.3)
 
