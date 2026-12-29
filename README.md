@@ -4,6 +4,15 @@
 
 <p align="center"><b>Know what you can spend. Track it quickly. Save for what matters.</b></p>
 
+<p align="center"><a href="https://harshaltiwari-build.github.io/leftover/">Website</a> · <a href="https://github.com/harshaltiwari-build/leftover/releases/latest">Download for Android</a></p>
+
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/app/home-dark.webp"><img src="docs/img/app/home-light.webp" alt="Today, with one number for what is left until payday" width="23%"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/app/add-dark.webp"><img src="docs/img/app/add-light.webp" alt="Adding an expense, with real logos" width="23%"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/app/bills-dark.webp"><img src="docs/img/app/bills-light.webp" alt="Recurring bills on a calendar" width="23%"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/app/insights-dark.webp"><img src="docs/img/app/insights-light.webp" alt="Reports" width="23%"></picture>
+</p>
+
 Leftover is a free, open-source Android money app for students, first-job earners and freelancers in India. Its one big idea is a single number you can trust, **Left to spend**: the money you can use before your next payday, after bills, card dues and goal savings are set aside.
 
 - **Offline-first and private.** Everything lives in a database on your phone. No account, no bank login, no analytics, no ads.
