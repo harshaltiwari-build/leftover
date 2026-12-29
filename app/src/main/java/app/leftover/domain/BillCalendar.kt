@@ -25,9 +25,9 @@ object BillCalendar {
         return (fromBills + fromEmis).sortedWith(compareBy({ it.date }, { it.name }))
     }
 
-    /** How many of the cycle's payments are marked paid, out of all of them. */
+    /** How many of the cycle's payments are marked paid, out of all of them but the days it can't speak for. */
     fun paidOf(bills: List<BillEntity>, emis: List<EmiEntity>, cycle: PayCycle, today: LocalDate): Pair<Int, Int> {
-        val all = of(bills, emis, cycle, today)
+        val all = of(bills, emis, cycle, today).filter { it.state != BillDayState.PAST }
         return all.count { it.state == BillDayState.PAID } to all.size
     }
 

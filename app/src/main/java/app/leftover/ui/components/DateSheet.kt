@@ -58,6 +58,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.leftover.ui.theme.Leftover
+import app.leftover.ui.theme.ticking
 import app.leftover.ui.theme.LeftoverIcons
 import app.leftover.ui.theme.Type
 import java.time.LocalDate
@@ -169,7 +170,7 @@ private fun MonthDays(month: YearMonth, today: LocalDate, latest: LocalDate?, se
                     Box(
                         Modifier.weight(1f).heightIn(min = 46.dp)
                             .drawBehind { if (to > from) { val h = 38.dp.toPx(); drawRect(c.track, Offset(size.width * from, (size.height - h) / 2), Size(size.width * (to - from), h)) } }
-                            .selectable(on, enabled = can, role = Role.RadioButton) { onPick(day) }.semantics { contentDescription = fullDay.format(day) + if (day == today) ", today" else "" },
+                            .selectable(on, enabled = can, role = Role.RadioButton, onClick = ticking { onPick(day) }).semantics { contentDescription = fullDay.format(day) + if (day == today) ", today" else "" },
                         contentAlignment = Alignment.Center,
                     ) {
                         Box(
@@ -264,7 +265,7 @@ fun WindowSheet(open: Boolean, onDismiss: () -> Unit, footer: (@Composable () ->
 fun MonthArrow(name: String, back: Boolean, enabled: Boolean, onClick: () -> Unit) {
     val c = Leftover.colors
     Box(
-        Modifier.size(46.dp).clip(CircleShape).background(c.track.copy(alpha = if (enabled) 1f else 0.4f)).clickable(enabled = enabled, onClickLabel = name, role = Role.Button, onClick = onClick).semantics { contentDescription = name },
+        Modifier.size(46.dp).clip(CircleShape).background(c.track.copy(alpha = if (enabled) 1f else 0.4f)).clickable(enabled = enabled, onClickLabel = name, role = Role.Button, onClick = ticking(onClick)).semantics { contentDescription = name },
         contentAlignment = Alignment.Center,
     ) { Icon(LeftoverIcons.Chevron, null, tint = c.ink.copy(alpha = if (enabled) 1f else 0.35f), modifier = Modifier.size(18.dp).graphicsLayer { if (back) rotationZ = 180f }) }
 }

@@ -55,6 +55,10 @@ import androidx.compose.ui.unit.dp
 import app.leftover.ui.components.FeatureIcon
 import app.leftover.ui.theme.FeatureIcons
 import app.leftover.ui.theme.Leftover
+import app.leftover.ui.theme.ticking
+import app.leftover.ui.theme.Buzz
+import app.leftover.ui.theme.rememberHaptics
+import androidx.compose.runtime.LaunchedEffect
 import app.leftover.ui.theme.LeftoverIcons
 import app.leftover.ui.theme.Radius
 import app.leftover.ui.theme.Type
@@ -122,14 +126,14 @@ private fun AddPair(onAdd: () -> Unit, onVoice: () -> Unit) {
     Row(Modifier.padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(BarSize.gap)) {
         Box(
             Modifier.tipSpot("add").pressScale(add, 0.92f).size(BarSize.addSize).clip(leftHalf).background(c.hero)
-                .combinedClickable(add, LocalIndication.current, role = Role.Button, onLongClickLabel = "Say it", onLongClick = onVoice, onClick = onAdd)
+                .combinedClickable(add, LocalIndication.current, role = Role.Button, onLongClickLabel = "Say it", onLongClick = onVoice, onClick = ticking(onAdd))
                 .semantics { contentDescription = "Add an expense" },
             contentAlignment = Alignment.Center,
         ) { Icon(LeftoverIcons.Plus, null, tint = c.heroNumber, modifier = Modifier.size(26.dp)) }
         // In dark, Add is the lime half, so voice is the pale lavender one.
         Box(
             Modifier.tipSpot("voice").pressScale(voice, 0.92f).size(BarSize.addSize).clip(rightHalf).background(if (c.isDark) c.lavenderInk else c.lime)
-                .clickable(voice, LocalIndication.current, role = Role.Button, onClick = onVoice)
+                .clickable(voice, LocalIndication.current, role = Role.Button, onClick = ticking(onVoice))
                 .semantics { contentDescription = "Add by voice" },
             contentAlignment = Alignment.Center,
         ) { Icon(LeftoverIcons.Mic, null, tint = if (c.isDark) c.lavender else c.onLime, modifier = Modifier.size(25.dp)) }
@@ -142,7 +146,7 @@ private fun TabItem(tab: Tab, selected: Boolean, onTab: (String) -> Unit, modifi
     val press = remember { MutableInteractionSource() }
     val on by animateFloatAsState(if (selected) 1f else 0f, tween(200), label = "tab")
     Column(
-        modifier.fillMaxHeight().clickable(press, indication = null, role = Role.Tab) { onTab(tab.route) }
+        modifier.fillMaxHeight().clickable(press, indication = null, role = Role.Tab, onClick = ticking { onTab(tab.route) })
             .semantics { this.selected = selected }.pressScale(press, 0.92f),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
     ) {
@@ -167,6 +171,9 @@ fun ToastHost(toast: Toast?, onUndo: () -> Unit, modifier: Modifier = Modifier) 
     // Kept while it slides away, so it doesn't vanish first.
     var last by remember { mutableStateOf(toast) }
     if (toast != null) last = toast
+    // Something was saved: you feel it as well as see it.
+    val haptics = rememberHaptics()
+    LaunchedEffect(toast) { if (toast?.undoTransactionId != null || toast?.undoTransactionIds?.isNotEmpty() == true) haptics.play(Buzz.DONE) }
     AnimatedVisibility(visible = toast != null, enter = slideInVertically { -it }, exit = slideOutVertically { -it }, modifier = modifier) {
         val shown = last
         if (shown != null) {

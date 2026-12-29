@@ -147,10 +147,7 @@ class Ledger(
             val due = billNextDue(bill)
             if (!due.isAfter(cycle.nextPayday)) Deduction(bill.name, bill.amount, "Due ${due.format(dayMonth)}") else null
         }
-        val emiLines = emis.filter { !it.archived && it.remainingMonths > 0 }.mapNotNull { emi ->
-            val due = EmiSchedule.summary(emi, today).nextDue ?: return@mapNotNull null
-            if (!due.isAfter(cycle.nextPayday)) Deduction(emi.name, emi.monthlyAmount, "EMI · due ${due.format(dayMonth)}") else null
-        }
+        val emiLines = EmiSchedule.dueBy(emis, today, cycle.nextPayday).map { (emi, due) -> Deduction(emi.name, emi.monthlyAmount, "EMI · due ${due.format(dayMonth)}") }
         val cardLines = accounts.filter { it.type == AccountType.CARD && it.includeInLeft }.mapNotNull { card ->
             val owed = cardOwed(card)
             val cycle = cardCycle(card)

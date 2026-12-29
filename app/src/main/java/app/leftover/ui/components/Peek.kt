@@ -12,6 +12,8 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,20 +28,36 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import app.leftover.domain.Mood
+import app.leftover.ui.theme.Buzz
+import app.leftover.ui.theme.rememberHaptics
 import app.leftover.ui.theme.rememberReduceMotion
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 private val DEEPEST = 84.dp
 private val TALL = 92.dp
+private const val AWAKE = 0.55f
+
+/** Where the character waits after you let go, and for how long. */
+private const val STAYS_AT = 0.8f
+private const val STAYS_MS = 420L
 
 /** How far a page has been pulled down past its top. The pull gets heavier the further it goes, and springs back when let go. */
-class Peek(private val deepest: Float) : NestedScrollConnection {
+class Peek(private val deepest: Float, private val scope: CoroutineScope, private val onBuzz: (Buzz) -> Unit = {}) : NestedScrollConnection {
     var pulled by mutableFloatStateOf(0f)
         private set
+
+    /** Pulled far enough for the character to see you. */
+    val awake: Boolean get() = share > AWAKE
+    private var closing: Job? = null
     val share: Float get() = (pulled / deepest).coerceIn(0f, 1f)
 
     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
         if (pulled <= 0f || available.y >= 0f) return Offset.Zero
+        closing?.cancel()
         val taken = available.y.coerceAtLeast(-pulled)
         pulled += taken
         return Offset(0f, taken)
@@ -47,13 +65,25 @@ class Peek(private val deepest: Float) : NestedScrollConnection {
 
     override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
         if (available.y <= 0f || source != NestedScrollSource.UserInput) return Offset.Zero
+        closing?.cancel()
+        val before = awake
         pulled = (pulled + available.y * 0.55f * (1f - share)).coerceAtMost(deepest)
+        if (awake && !before) onBuzz(Buzz.CLICK)
         return Offset(0f, available.y)
     }
 
     override suspend fun onPreFling(available: Velocity): Velocity {
         if (pulled <= 0f) return Velocity.Zero
-        Animatable(pulled).animateTo(0f, spring(dampingRatio = 0.7f, stiffness = 320f)) { pulled = value.coerceAtLeast(0f) }
+        val seen = awake
+        if (seen) onBuzz(Buzz.TICK)
+        // On its own, so the page scrolls again at once if you touch it.
+        closing?.cancel()
+        closing = scope.launch {
+            val at = Animatable(pulled)
+            // Someone who came all the way up stays long enough to be seen, even after a quick flick.
+            if (seen) { at.animateTo(deepest * STAYS_AT, spring(dampingRatio = 0.7f, stiffness = 420f)) { pulled = value.coerceIn(0f, deepest) }; delay(STAYS_MS) }
+            at.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 320f)) { pulled = value.coerceAtLeast(0f) }
+        }
         return available
     }
 }
@@ -61,7 +91,11 @@ class Peek(private val deepest: Float) : NestedScrollConnection {
 @Composable
 fun rememberPeek(): Peek {
     val deepest = with(LocalDensity.current) { DEEPEST.toPx() }
-    return remember(deepest) { Peek(deepest) }
+    val scope = rememberCoroutineScope()
+    val haptics = rememberHaptics()
+    // Nobody comes up when animations are off or the character is away, so there's nothing to feel either.
+    val quiet by rememberUpdatedState(rememberReduceMotion() || LocalBuddy.current.peeking == null)
+    return remember(deepest, scope, haptics) { Peek(deepest, scope) { if (!quiet) haptics.play(it) } }
 }
 
 /** The room a pull opens above the sheet, and the character that looks over its edge. It's only for fun, so a screen reader skips it. */
@@ -78,7 +112,7 @@ fun PeekRoom(peek: Peek) {
     ) {
         if (still || buddy == null || peek.pulled <= 0f) return@Box
         // Half asleep until it has come up far enough to see you.
-        val awake by remember(peek) { derivedStateOf { peek.share > 0.55f } }
+        val awake by remember(peek) { derivedStateOf { peek.awake } }
         BuddyView(
             buddy, TALL, Modifier.align(Alignment.BottomEnd).padding(end = 28.dp).offset { IntOffset(0, (TALL.toPx() * (1.1f - peek.share)).roundToInt()) }.requiredSize(TALL),
             if (awake) Mood.HAPPY else Mood.CALM, shadow = false,

@@ -50,9 +50,9 @@ internal fun RemoteViews.setWords(context: Context, view: Int, text: String, sp:
 
 /** Words in a Glance widget, in Figtree. */
 @Composable
-internal fun Words(text: String, sp: Int, color: ColorProvider, bold: Boolean = false, maxWidthDp: Int = 220, modifier: GlanceModifier = GlanceModifier) {
+internal fun Words(text: String, sp: Int, color: ColorProvider, bold: Boolean = false, maxWidthDp: Int = 220, lines: Int = 1, modifier: GlanceModifier = GlanceModifier) {
     Image(
-        ImageProvider(WidgetText.picture(LocalContext.current, text, sp, if (bold) 700 else 500, maxWidthDp)), text, modifier,
+        ImageProvider(WidgetText.picture(LocalContext.current, text, sp, if (bold) 700 else 500, maxWidthDp, lines)), text, modifier,
         colorFilter = ColorFilter.tint(color),
     )
 }

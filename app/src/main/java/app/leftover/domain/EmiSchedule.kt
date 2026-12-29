@@ -17,6 +17,15 @@ data class EmiSummary(
 )
 
 object EmiSchedule {
+    fun running(emis: List<EmiEntity>): List<EmiEntity> = emis.filter { !it.archived && it.remainingMonths > 0 }
+
+    /** What the plans still running take each month. */
+    fun monthly(emis: List<EmiEntity>): Paise = running(emis).sumOf { it.monthlyAmount }
+
+    /** The plans whose next instalment falls on or before [last], with the day it does. */
+    fun dueBy(emis: List<EmiEntity>, today: LocalDate, last: LocalDate): List<Pair<EmiEntity, LocalDate>> =
+        running(emis).mapNotNull { emi -> summary(emi, today).nextDue?.takeIf { !it.isAfter(last) }?.let { emi to it } }
+
     fun monthlyRate(annualRateBps: Int?): Double = (annualRateBps ?: 0) / 10_000.0 / 12.0
 
     /** Principal still owed: the value today of the instalments left, at the monthly interest rate. */

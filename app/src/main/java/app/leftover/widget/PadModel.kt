@@ -15,24 +15,26 @@ import app.leftover.domain.QuickPicks
 data class PadModel(val ready: Boolean, val hidden: Boolean, val picks: List<CategoryPick>) {
     companion object {
         const val MOST_TILES = 6
+        /** Two rows of them. */
+        const val MOST_PICKS = 12
 
-        fun from(snapshot: Snapshot): PadModel {
-            val categories = snapshot.categories.filter { !it.hidden && it.kind == CategoryKind.EXPENSE }
+        fun from(snapshot: Snapshot, income: Boolean = false): PadModel {
+            val categories = snapshot.categories.filter { !it.hidden && it.kind == if (income) CategoryKind.INCOME else CategoryKind.EXPENSE }
             // With app lock on, the home screen shows plain categories, not where you've been spending.
             val history = if (snapshot.settings.appLock) emptyList() else snapshot.transactions
-            return PadModel(snapshot.settings.onboarded, snapshot.settings.hideBalances, QuickPicks.of(history, categories, MOST_TILES))
+            return PadModel(snapshot.settings.onboarded, snapshot.settings.hideBalances, QuickPicks.of(history, categories, MOST_PICKS))
         }
 
-        /** How many tiles fit across, each at least 44 dp wide. */
-        fun tilesIn(widthDp: Int): Int = ((widthDp - 24) / 48).coerceIn(4, MOST_TILES)
+        /** How many tiles fit across, with room for names like "Eating out" side by side. */
+        fun tilesIn(widthDp: Int): Int = ((widthDp - 24) / 56).coerceIn(3, MOST_TILES)
 
         /** The entry a tile saves, or null when its category or every account to pay from is gone. */
         fun entry(snapshot: Snapshot, amount: Paise, categoryId: Long, place: String, now: Long): TransactionEntity? {
             if (amount <= 0) return null
-            val category = snapshot.categories.firstOrNull { it.id == categoryId && it.kind == CategoryKind.EXPENSE } ?: return null
+            val category = snapshot.categories.firstOrNull { it.id == categoryId } ?: return null
             val account = snapshot.accounts.firstOrNull { !it.archived && it.type.canSpend } ?: return null
             return TransactionEntity(
-                type = TxType.EXPENSE, amount = amount, accountId = account.id, categoryId = category.id,
+                type = if (category.kind == CategoryKind.INCOME) TxType.INCOME else TxType.EXPENSE, amount = amount, accountId = account.id, categoryId = category.id,
                 merchant = place, occurredAt = now, source = TxSource.WIDGET,
             )
         }

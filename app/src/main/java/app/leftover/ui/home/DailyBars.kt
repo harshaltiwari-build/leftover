@@ -1,17 +1,21 @@
 package app.leftover.ui.home
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -23,17 +27,20 @@ import androidx.compose.ui.unit.dp
 import app.leftover.domain.Money
 import app.leftover.domain.PayCycle
 import app.leftover.domain.SpendingPace
+import app.leftover.ui.theme.Buzz
 import app.leftover.ui.theme.Leftover
 import app.leftover.ui.theme.Motion
 import app.leftover.ui.theme.Type
 import app.leftover.ui.theme.rememberGrow
+import app.leftover.ui.theme.rememberHaptics
 
 /**
  * What went out each day of this cycle, growing up from a dashed line: today's bar solid, days with nothing left as
- * dashes. With balances hidden only the line shows, since the shape alone gives spending away.
+ * dashes. With balances hidden only the line shows, since the shape alone gives spending away. Dragging along it picks a
+ * day (counted from 0) and ticks at each one; a tap opens the reports.
  */
 @Composable
-fun DailyBars(pace: SpendingPace, cycle: PayCycle, hidden: Boolean, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+fun DailyBars(pace: SpendingPace, cycle: PayCycle, hidden: Boolean, onOpen: () -> Unit, modifier: Modifier = Modifier, picked: Int? = null, onPick: (Int) -> Unit = {}) {
     val c = Leftover.colors
     val grow = rememberGrow(900, delayMs = 220)
     val measurer = rememberTextMeasurer()
@@ -43,9 +50,19 @@ fun DailyBars(pace: SpendingPace, cycle: PayCycle, hidden: Boolean, onOpen: () -
     }
     val daily = if (hidden) emptyList() else pace.daily
     val top = daily.maxOrNull()?.coerceAtLeast(1L) ?: 1L
+    val haptics = rememberHaptics()
+    val at by rememberUpdatedState(picked)
+    val pick by rememberUpdatedState(onPick)
     val said = if (hidden) "Daily spending, hidden" else "Daily spending. ${Money.format(pace.spent)} so far this cycle"
     Spacer(
         modifier.fillMaxWidth().height(92.dp)
+            .then(if (hidden) Modifier else Modifier.pointerInput(pace.totalDays, pace.day) {
+                fun touch(x: Float) {
+                    val day = dayAt(x, size.width, pace.totalDays, pace.day)
+                    if (day != at) { haptics.play(Buzz.PASS); pick(day) }
+                }
+                detectHorizontalDragGestures(onDragStart = { touch(it.x) }) { change, _ -> change.consume(); touch(change.position.x) }
+            })
             .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onOpen)
             .clearAndSetSemantics { contentDescription = said; role = Role.Button; onClick("Open insights") { onOpen(); true } }
             .drawBehind {
@@ -56,13 +73,12 @@ fun DailyBars(pace: SpendingPace, cycle: PayCycle, hidden: Boolean, onOpen: () -
                 for (i in 0 until pace.totalDays) {
                     val x = slot * i + (slot - bar) / 2
                     val spent = daily.getOrElse(i) { 0L }
-                    val isToday = i == pace.day - 1
                     if (spent <= 0) {
-                        drawRoundRect(c.ink.copy(alpha = if (i < pace.day) 0.45f else 0.2f), Offset(x, base - dash), Size(bar, dash), CornerRadius(dash / 2))
+                        drawRoundRect(if (i == picked) c.lime else c.ink.copy(alpha = if (i < pace.day) 0.45f else 0.2f), Offset(x, base - dash), Size(bar, dash), CornerRadius(dash / 2))
                     } else {
                         val full = (base * spent / top).coerceAtLeast(bar)
                         val height = (full * Motion.barProgress(grow.value, i, pace.day)).coerceAtLeast(dash)
-                        drawRoundRect(if (isToday) c.lime else c.ink.copy(alpha = 0.5f), Offset(x, base - height), Size(bar, height), CornerRadius(minOf(bar, height) / 2))
+                        drawRoundRect(if (i == (picked ?: (pace.day - 1))) c.lime else c.ink.copy(alpha = if (picked == null) 0.5f else 0.3f), Offset(x, base - height), Size(bar, height), CornerRadius(minOf(bar, height) / 2))
                     }
                 }
                 marks.forEach { (day, label) ->
@@ -72,3 +88,6 @@ fun DailyBars(pace: SpendingPace, cycle: PayCycle, hidden: Boolean, onOpen: () -
             },
     )
 }
+
+/** The day under a finger at [x], never one that hasn't come yet. */
+internal fun dayAt(x: Float, width: Int, totalDays: Int, soFar: Int): Int = (x / width.coerceAtLeast(1) * totalDays).toInt().coerceIn(0, (soFar - 1).coerceAtLeast(0))

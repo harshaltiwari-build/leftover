@@ -65,6 +65,6 @@ class WidgetModelTest {
         val shown = WidgetModel.safeLine(l, hidden = false)
         val safe = app.leftover.domain.SafeToday.of(l)
         assertEquals("${app.leftover.domain.Money.format(safe.leftToday)} of ${app.leftover.domain.Money.format(safe.target)} safe today", shown)
-        assertEquals("Hidden · tap to open", WidgetModel.safeLine(l, hidden = true))
+        assertEquals("Hidden", WidgetModel.safeLine(l, hidden = true))
     }
 }

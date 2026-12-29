@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.leftover.ui.theme.Leftover
+import app.leftover.ui.theme.ticking
 import app.leftover.ui.theme.LeftoverIcons
 import app.leftover.ui.theme.Type
 import app.leftover.ui.theme.pressScale
@@ -49,7 +50,7 @@ fun PickTile(
     val press = remember { MutableInteractionSource() }
     Column(
         modifier.fillMaxWidth().pressScale(press, 0.92f).graphicsLayer { alpha = if (faded) 0.42f else 1f }
-            .selectable(selected, press, indication = null, role = if (opened != null) Role.Button else role, onClick = onClick)
+            .selectable(selected, press, indication = null, role = if (opened != null) Role.Button else role, onClick = ticking(onClick))
             .semantics { if (opened != null) stateDescription = if (opened) "Showing its places" else "Opens its places" },
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
