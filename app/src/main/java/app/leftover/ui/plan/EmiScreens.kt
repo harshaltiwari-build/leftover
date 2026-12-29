@@ -97,7 +97,7 @@ fun EmiList(snapshot: Snapshot, onOpen: (Long) -> Unit, onAdd: () -> Unit, onMar
             ProgressBar(emi.paidMonths.toFloat() / emi.totalMonths, height = 8.dp)
             if (due != null) {
                 Spacer(Modifier.height(10.dp))
-                Text("Next ${UiFormat.shortDay(due, snapshot.today)} · ${UiFormat.dayMonth(due)}", style = Type.smallBold, color = if (!due.isAfter(snapshot.today.plusDays(1))) c.emberText else c.muted)
+                Text("Next ${UiFormat.dayAndDate(due, snapshot.today)}", style = Type.smallBold, color = if (!due.isAfter(snapshot.today.plusDays(1))) c.emberText else c.muted)
             }
             if (canPay && due != null) {
                 Spacer(Modifier.height(12.dp))
@@ -203,7 +203,7 @@ fun EmiDetailScreen(snapshot: Snapshot, id: Long, onBack: () -> Unit, onMarkPaid
             
             Card(padding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)) {
                 DetailLine("Each month", Money.display(emi.monthlyAmount, hidden))
-                due?.let { DetailLine("Next instalment", "${UiFormat.dayMonth(it)} · ${UiFormat.shortDay(it, snapshot.today)}") }
+                due?.let { DetailLine("Next instalment", UiFormat.dayAndDate(it, snapshot.today)) }
                 summary.lastDue?.let { DetailLine("Last instalment", UiFormat.dayMonth(it) + " " + it.year) }
                 if (emi.annualRateBps != null) {
                     DetailLine("Interest", "${emi.annualRateBps / 100.0}% a year")

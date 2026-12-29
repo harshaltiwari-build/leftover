@@ -1,5 +1,6 @@
 package app.leftover.ui.plan
 
+import app.leftover.domain.EmiSchedule
 import app.leftover.domain.Scene
 import app.leftover.domain.BillCalendar
 import app.leftover.ui.components.ProgressBar
@@ -95,6 +96,8 @@ fun BillsScreen(
     var tab by rememberSaveable { mutableStateOf("Upcoming") }
     val upcoming = snapshot.bills.map { it to ledger.billNextDue(it) }.sortedBy { it.second }
     val beforePayday = upcoming.filter { !it.second.isAfter(snapshot.cycle.nextPayday) }
+    val emisBeforePayday = EmiSchedule.dueBy(snapshot.emis, snapshot.today, snapshot.cycle.nextPayday)
+    val payments = beforePayday.size + emisBeforePayday.size
     val subscriptions = snapshot.bills.filter { it.isSubscription }
     val monthly = subscriptions.sumOf { it.amount }
 
@@ -112,9 +115,9 @@ fun BillsScreen(
     PlanScaffold(current = Routes.BILLS, onSelectTab = onSelectTab, action = { IconTile(LeftoverIcons.Plus, { onAddBill(null) }, "Add a bill", filled = true) }, headline = {
         val c = Leftover.colors
         Text("Before payday", style = Type.body, color = c.muted)
-        RollingAmount(beforePayday.sumOf { it.first.amount }, hidden, Type.display48, color = c.heroNumber)
+        RollingAmount(beforePayday.sumOf { it.first.amount } + emisBeforePayday.sumOf { it.first.monthlyAmount }, hidden, Type.display48, color = c.heroNumber)
         Text(
-            (if (beforePayday.isEmpty()) "Nothing due before payday" else "${UiFormat.count(beforePayday.size, "payment")} in ${UiFormat.count(snapshot.cycle.daysUntilPayday(snapshot.today), "day")}") + " · ${Money.display(snapshot.bills.sumOf { it.amount }, hidden)} a month in all",
+            (if (payments == 0) "Nothing due before payday" else "${UiFormat.count(payments, "payment")} in ${UiFormat.count(snapshot.cycle.daysUntilPayday(snapshot.today), "day")}") + " · ${Money.display(snapshot.bills.sumOf { it.amount } + EmiSchedule.monthly(snapshot.emis), hidden)} a month in all",
             style = Type.caption, color = c.muted,
         )
         val (paid, all) = remember(snapshot) { BillCalendar.paidOf(snapshot.bills, snapshot.emis, snapshot.cycle, snapshot.today) }
