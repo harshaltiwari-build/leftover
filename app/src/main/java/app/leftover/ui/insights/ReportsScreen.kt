@@ -96,8 +96,10 @@ fun ReportsScreen(snapshot: Snapshot, onBack: () -> Unit, onOpenRecap: () -> Uni
         head = { c ->
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             app.leftover.ui.components.BackButton(onBack)
-            Text("Reports", style = Type.h2, color = c.ink, modifier = Modifier.weight(1f))
-            app.leftover.ui.components.TitleBuddy(app.leftover.domain.Scene.REPORTS)
+            Text("Reports", style = Type.h2, color = c.ink, maxLines = 1, softWrap = false, modifier = Modifier.weight(1f))
+            // The title and the recap button come first: on a narrow phone or with large text there's no room for all three.
+            val room = androidx.compose.ui.platform.LocalConfiguration.current.run { screenWidthDp / fontScale }
+            if (room >= 400 || room >= 330 && snapshot.ledger.totalSpent(snapshot.cycle.previous()) <= 0) app.leftover.ui.components.TitleBuddy(app.leftover.domain.Scene.REPORTS)
             // A recap of a cycle with nothing in it would be five empty cards.
             if (snapshot.ledger.totalSpent(snapshot.cycle.previous()) > 0) Text(
                 "${snapshot.cycle.previous().start.month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH)} recap", style = Type.captionBold, color = c.ink,
