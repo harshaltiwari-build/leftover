@@ -38,8 +38,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-private val DEEPEST = 158.dp
-private val TALL = 142.dp
+private val DEEPEST = 136.dp
+private val TALL = 120.dp
 private const val AWAKE = 0.34f
 
 /** Where the character waits after you let go, and for how long. */

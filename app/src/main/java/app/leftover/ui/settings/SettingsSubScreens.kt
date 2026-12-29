@@ -283,7 +283,7 @@ fun AboutScreen(onBack: () -> Unit) {
     SubPage("About Leftover", onBack, scene = Scene.ABOUT) {
         Card(padding = PaddingValues(16.dp)) {
             Text("Leftover ${BuildConfig.VERSION_NAME}", style = Type.title, color = c.ink)
-            Text("A money app for knowing what's safe to spend. Built for people who earn once a month and want it to last.", style = Type.caption, color = c.muted, modifier = Modifier.padding(top = 6.dp))
+            Text("A money app that shows where your money goes, and what's left until payday. Built for people who earn once a month and want it to last.", style = Type.caption, color = c.muted, modifier = Modifier.padding(top = 6.dp))
         }
         val context = androidx.compose.ui.platform.LocalContext.current
         Column {

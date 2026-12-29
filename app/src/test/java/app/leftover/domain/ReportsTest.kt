@@ -61,6 +61,7 @@ class ReportsTest {
         assertEquals(7, r.buckets.size)
         assertEquals(r.spent, r.buckets.sumOf { it.spent })
         assertEquals(93, r.savingsRate)
+        assertEquals("The two always make 100", 100, r.savingsRate!! + r.spendRate!!)
     }
 
     @Test fun `each month has its own total, and they add up to the period`() {
