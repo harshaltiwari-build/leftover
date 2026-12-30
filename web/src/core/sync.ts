@@ -9,14 +9,14 @@ export interface Change { name: string; base: number; blob: string }
 export interface Remote { name: string; rev: number; blob: string }
 export interface Reply { seq: number; done: { name: string; rev: number }[]; clash: Remote[]; epoch: string }
 export interface Page { seq: number; more: boolean; rows: Remote[]; epoch: string }
-/** The synced copy was started again on another device, so this one has to join it afresh with the new passphrase. */
+/** The synced copy was started again on another device, so this one has to join it afresh with the new password. */
 export class StartedAgain extends Error { constructor() { super('Sync was started again on another device.') } }
 export interface Api { pull(since: number): Promise<Page>; push(changes: Change[]): Promise<Reply> }
 export interface Local { rows(): Iterable<Row>; get(key: string): Row | undefined; put(rows: Row[], seq?: number): Promise<void>; seq(): number; epoch(): string | null; setEpoch(e: string): Promise<void> }
 
 export const keyOf = (t: Table, id: string) => `${t}/${id}`
-/** Two copies of one record: the later change wins, and a tie goes the same way on every device. */
-const newer = (a: Sealed, b: Sealed) => a.at !== b.at ? a.at > b.at : JSON.stringify(a.d) > JSON.stringify(b.d)
+/** Two copies of one record: the later change wins. On a tie the server's copy does, so every device ends up with the same one. */
+const newer = (mine: Sealed, theirs: Sealed) => mine.at > theirs.at
 const BATCH = 200
 
 /** Brings this device and the server to the same place. Safe to stop anywhere: whatever wasn't agreed is still marked to send. */

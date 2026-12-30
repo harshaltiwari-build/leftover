@@ -8,8 +8,9 @@
     "dev": "vite build && wrangler dev --env local --port 8799 --ip 127.0.0.1",
     "check": "tsc --noEmit && tsc --noEmit -p worker",
     "test": "vitest run",
+    "test:chrome": "node test/chrome.mjs",
     "build": "npm run check && vite build",
-    "deploy": "npm run build && wrangler deploy --env=\"\""
+    "deploy": "npm run build && wrangler deploy"
   },
   "dependencies": {
     "react": "^19.2.6",

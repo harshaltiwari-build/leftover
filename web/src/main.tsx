@@ -30,7 +30,7 @@ const Root = ({ store, sync }: { store: Store; sync: Account }) => {
   const go = useCallback((to: string) => { clearTimeout(leaving.current); leaving.current = 0; setSheet(null); if (up.current) history.replaceState(null, '', to); else if (to !== location.pathname) history.pushState(null, '', to); up.current = false; setPath(to); scrollTo(0, 0) }, [])
   const say = useCallback((text: string, undo?: () => Promise<unknown>) => setToast({ text, undo, n: Math.random() }), [])
   useEffect(() => {
-    const q = new URLSearchParams(location.search); if (q.size) history.replaceState(null, '', q.has('signed-in') ? '/sync' : location.pathname); if (q.has('signed-in')) setPath('/sync'); if (q.has('sign-in')) say('Signing in didn’t finish. Try again.'); if (q.has('add') && store.hasData) open(<Add />)
+    const q = new URLSearchParams(location.search); if (q.size) history.replaceState(null, '', location.pathname); if (q.has('add') && store.hasData) open(<Add />)
     const back = () => { up.current = history.state?.sheet === true && up.current; if (!up.current) setSheet(null); setPath(location.pathname) }, tick = () => setDay(today())
     addEventListener('popstate', back); addEventListener('visibilitychange', tick); const every = setInterval(tick, 60_000); return () => { removeEventListener('popstate', back); removeEventListener('visibilitychange', tick); clearInterval(every) }
   }, [])

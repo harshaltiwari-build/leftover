@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { type Id, type Kind, type Tx } from '../core/types'
 import { at, fromInput, toInput as dateInput, today } from '../core/dates'
 import { calculate, parseRupees, rupees, toInput } from '../core/money'
@@ -22,8 +22,9 @@ export const Add = () => {
     const t = entry({ type: mode, amount: amount!, accountId: account, merchant: title.trim(), occurredAt: at(days!), ...(mode === 'TRANSFER' ? { toAccountId: to || others[0]?.id } : { categoryId: category }) })
     localStorage.setItem(lastAccount, account); const undo = await store.write(['transactions', t]); close(); toast(`Saved ${rupees(t.amount, { paise: true })}`, undo)
   }
-  const type = (e: React.KeyboardEvent) => { if ((e.target as HTMLElement).tagName !== 'DIV' && (e.target as HTMLElement).tagName !== 'BUTTON') return; const k = ({ '*': '×', '/': '÷', '-': '−', Backspace: '⌫' } as Record<string, string>)[e.key] ?? e.key; if (/^[\d.+−×÷⌫]$/.test(k)) { e.preventDefault(); press(k) } }
-  return <Sheet title="Add"><div onKeyDown={type} className="stack" style={{ gap: 18 }}>
+  // On a computer the amount can be typed, whatever has the focus, except inside a text box.
+  useEffect(() => { const type = (e: KeyboardEvent) => { if (/INPUT|SELECT|TEXTAREA/.test((e.target as HTMLElement).tagName) || e.metaKey || e.ctrlKey) return; const k = ({ '*': '×', '/': '÷', '-': '−', Backspace: '⌫' } as Record<string, string>)[e.key] ?? e.key; if (/^[\d.+−×÷⌫]$/.test(k)) { e.preventDefault(); press(k) } }; addEventListener('keydown', type); return () => removeEventListener('keydown', type) }, [])
+  return <Sheet title="Add"><div className="stack" style={{ gap: 18 }}>
     <div className="chips wrap" role="group" aria-label="Kind">{([['EXPENSE', 'Expense'], ['INCOME', 'Income'], ['TRANSFER', 'Transfer']] as [Mode, string][]).map(([k, n]) => <button key={k} className={`chip ${k === mode ? 'on' : ''}`} aria-pressed={k === mode} disabled={k === 'TRANSFER' && l.accounts.length < 2} onClick={() => { setMode(k); setChosen(undefined) }}>{n}</button>)}</div>
     <div><div className={`amount ${sum ? '' : 'none'}`} aria-live="polite">₹{sum || '0'}</div>{amount && /[+−×÷]/.test(sum) ? <p className="quiet" style={{ textAlign: 'center' }}>= {rupees(amount, { paise: true })}</p> : mode === 'EXPENSE' && <p className="quiet small" style={{ textAlign: 'center' }}>Left until payday: <Money v={l.left.left - (amount ?? 0)} /></p>}</div>
     {mode === 'EXPENSE' && <div className="shops">{shops.map(s => <button key={s} className={s === title ? 'on' : ''} aria-pressed={s === title} onClick={() => { setTitle(s === title ? '' : s); setChosen(undefined) }}><Tile title={s} />{s.split(' ')[0]}</button>)}</div>}
