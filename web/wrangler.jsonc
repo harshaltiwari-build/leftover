@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "leftover-app",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-05-01",
+  "assets": { "directory": "dist", "binding": "ASSETS", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*"] },
+  "durable_objects": { "bindings": [{ "name": "VAULTS", "class_name": "UserVault" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["UserVault"] }],
+  "routes": [{ "pattern": "leftover.harshaltiwari.xyz", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
+  // GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and SESSION_SECRET are secrets: `wrangler secret put NAME`. Never write them here.
+  "observability": { "enabled": false }
+}
