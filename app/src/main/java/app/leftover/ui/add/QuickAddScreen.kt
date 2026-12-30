@@ -164,6 +164,8 @@ fun QuickAddScreen(
         if (!d.income && d.merchant.isNotBlank()) {
             categoryId = SmsPolicy.categoryFor(d.merchant, snapshot.transactions)
                 ?: SmsPolicy.ruleCategory(d.merchant, snapshot.rules.map { it.pattern to it.categoryId })
+                // A place Leftover knows, like Swiggy. Anything it would only be guessing at is left for you to pick.
+                ?: app.leftover.domain.CategoryGuess.of(d.merchant, false, snapshot.categories, snapshot.transactions)?.takeIf { it.sure }?.category?.id
                 ?: categoryId
         }
     }
@@ -415,7 +417,7 @@ fun QuickAddScreen(
                     type = type, amount = amount, accountId = fromAccount!!.id,
                     toAccountId = if (type == TxType.TRANSFER) toAccount?.id else null,
                     categoryId = selectedCategory?.id, merchant = merchant, note = note.trim(), occurredAt = moment,
-                    receiptFile = receipt, source = if (scanned?.read == true) TxSource.SCAN else TxSource.MANUAL,
+                    receiptFile = receipt, source = if (scanned?.read != true) TxSource.MANUAL else if (scanned?.fromText == true) TxSource.SMS else TxSource.SCAN,
                 )
                 val title = when (type) {
                     TxType.EXPENSE -> "Saved ${Money.format(amount, showPaise = true)} · ${selectedCategory?.name}"
@@ -576,6 +578,7 @@ private fun ScreenshotRow(
                     Text(
                         when {
                             d == null -> "Screenshot attached"
+                            d.fromText -> if (d.read) "Read from the text you shared" else "No payment found in that text"
                             !d.read -> "Couldn't read this screenshot"
                             d.app.isNotBlank() -> "Read from your ${d.app} screenshot"
                             else -> "Read from your screenshot"
@@ -585,9 +588,9 @@ private fun ScreenshotRow(
                     Text(
                         when {
                             d == null -> "Kept with this entry as its receipt."
-                            !d.read -> "Type the amount and pick a category. The screenshot stays as the receipt."
+                            !d.read -> "Type the amount and pick a category." + if (d.fromText) "" else " The screenshot stays as the receipt."
                             else -> listOfNotNull(
-                                d.amount?.let { "amount" }, d.merchant.takeIf { it.isNotBlank() }?.let { "who you paid" },
+                                d.amount?.let { "amount" }, d.merchant.takeIf { it.isNotBlank() }?.let { if (d.fromText) it else if (d.income) "who paid you" else "who you paid" },
                                 d.date?.let { "date" }, d.note.takeIf { it.isNotBlank() }?.let { "UPI ref" },
                             ).joinToString(", ").replaceFirstChar(Char::titlecase) + " filled in. Check them before saving."
                         },

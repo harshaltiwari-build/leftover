@@ -30,6 +30,8 @@ data class EntryDraft(
     /** False when the image couldn't be read at all (not a screenshot, blurry, or unreadable). */
     val read: Boolean,
     val app: String,
+    /** Shared as words, like a bank's text, with no picture. */
+    val fromText: Boolean = false,
 )
 
 /** Turns a shared or picked screenshot into an [EntryDraft]: keep a copy, read its text on the phone, pick out the payment. */
@@ -45,7 +47,7 @@ object ScreenshotIntake {
         val payment = ocr?.let { PaymentScreenshotParser.parse(it.text, today) }
         val readSomething = payment?.foundAnything == true
         return EntryDraft(
-            income = payment?.received == true,
+            income = payment?.received == true || fromText.income,
             // Text the payment app shared alongside the image is exact, so it wins over what was read off the picture.
             amount = fromText.amount ?: payment?.amount,
             merchant = fromText.payee.ifBlank { payment?.payee.orEmpty() },
@@ -56,6 +58,7 @@ object ScreenshotIntake {
             status = payment?.status ?: ScreenshotStatus.UNKNOWN,
             read = readSomething || fromText.amount != null,
             app = payment?.app.orEmpty(),
+            fromText = image == null,
         )
     }
 

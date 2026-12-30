@@ -586,7 +586,7 @@ private fun SectionHead(title: String, extra: String?, action: String, onAction:
             Text(title, style = Type.title, color = c.ink)
             if (extra != null) Text("  · $extra", style = Type.captionBold, color = c.muted, modifier = Modifier.padding(bottom = 2.dp))
         }
-        Text(action, style = Type.captionBold, color = c.muted, modifier = Modifier.clip(Radius.sm).clickable(role = Role.Button, onClick = onAction).padding(8.dp))
+        Text(action, style = Type.captionBold, color = c.muted, modifier = Modifier.clip(Radius.sm).clickable(role = Role.Button, onClick = onAction).padding(start = 8.dp, top = 8.dp, bottom = 8.dp))
     }
 }
 

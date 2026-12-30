@@ -43,7 +43,7 @@ object ReportPdf {
         if (report.categories.isEmpty()) writer.line("No spending in this period.", muted)
         val top = report.categories.maxOfOrNull { it.spent }?.coerceAtLeast(1) ?: 1
         report.categories.forEach { c ->
-            val share = if (report.spent > 0) c.spent * 100 / report.spent else 0
+            val share = app.leftover.domain.sharePercent(c.spent, report.spent)
             writer.barRow(c.category.name, "${Money.format(c.spent)} · $share%", c.spent.toFloat() / top)
         }
 

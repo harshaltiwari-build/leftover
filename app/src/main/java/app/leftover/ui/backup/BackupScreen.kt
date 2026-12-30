@@ -230,7 +230,7 @@ fun BackupScreen(
                     SettingsRow("Import from another app", "Splitwise, Money Manager, or a bank statement", onOpenImport)
                 }
             }
-            Text("Not included in backups: bank-text senders and waiting items, and the settings that belong to this phone (tracking switch, backup folder).", style = Type.small, color = c.muted)
+            Text("Not included in backups: payments waiting in the review queue, and settings that belong to this phone, like the backup folder.", style = Type.small, color = c.muted)
         }
     }
 

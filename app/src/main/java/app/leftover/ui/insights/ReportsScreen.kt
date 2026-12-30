@@ -314,7 +314,7 @@ private fun CategoryTable(r: RangeReport, hidden: Boolean) {
         TableRow(listOf("Category", "Share", "Spent"), header = true)
         r.categories.forEach { cat ->
             Divider()
-            TableRow(listOf(cat.category.name, "${cat.spent * 100 / total}%", Money.display(cat.spent, hidden)))
+            TableRow(listOf(cat.category.name, "${app.leftover.domain.sharePercent(cat.spent, total)}%", Money.display(cat.spent, hidden)))
         }
     }
 }

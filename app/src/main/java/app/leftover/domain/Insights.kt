@@ -81,3 +81,6 @@ object CsvExport {
         return (listOf("date,type,amount_inr,account,to_account,category,merchant,note") + rows).joinToString("\n") + "\n"
     }
 }
+
+/** How much of [total] this is, to the nearest whole percent: 180 of 420 is 43%, not 42%. */
+fun sharePercent(part: Long, total: Long): Int = if (total <= 0) 0 else ((part * 100 + total / 2) / total).toInt()

@@ -169,7 +169,7 @@ fun SplitBillScreen(
                 )
             }
         }
-        Column(Modifier.weight(1f).padding(top = 12.dp).verticalScroll(rememberScrollState()).padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        Column(Modifier.weight(1f).padding(top = 12.dp).verticalScroll(rememberScrollState()).padding(top = 20.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             FormSection("Category") {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(end = 4.dp)) {
                     items(categories) { cat -> Chip(cat.name, categoryId == cat.id, { categoryId = cat.id }) }
