@@ -13,6 +13,7 @@ npm test             # money rules, encryption and sync
 SERVER=http://localhost:8799 npm test             # and the server itself, while `npm run dev` runs
 SERVER=http://localhost:8799 PAIR=1 npm test      # and the Android app on the same account (needs the Android SDK)
 SERVER=http://localhost:8799 npm run test:chrome  # every page, in Chrome, as three devices
+node test/panels.mjs                              # every panel and welcome step, at five sizes, light and dark
 npm run deploy       # needs a Cloudflare account; the address is set in the Worker's Domains page
 ```
 

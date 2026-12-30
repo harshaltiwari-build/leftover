@@ -34,7 +34,7 @@ export const Add = () => {
     <div className="two"><Field label={mode === 'INCOME' ? 'Into' : 'From account'}><select value={account} onChange={e => setAccount(e.target.value)}>{l.accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></Field>
       {mode === 'TRANSFER' && <Field label="To account"><select value={to || others[0]?.id} onChange={e => setTo(e.target.value)}>{others.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></Field>}
       <Field label="Day"><input type="date" value={date} max={dateInput(today() + 366)} onChange={e => setDate(e.target.value)} /></Field></div>
-    <Save disabled={!amount || !account || days == null} act={save}>{amount ? `Save ${rupees(amount, { paise: true })}` : 'Enter an amount'}</Save>
+    <Save kind="last" disabled={!amount || !account || days == null} act={save}>{amount ? `Save ${rupees(amount, { paise: true })}` : 'Enter an amount'}</Save>
   </div></Sheet>
 }
 export const Categories = ({ kind, value, onPick }: { kind: Kind; value?: Id; onPick: (id: Id) => void }) => {
