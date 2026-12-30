@@ -171,7 +171,7 @@ fun ActivityScreen(
             if (snapshot.pendingSms.isNotEmpty()) item {
                 Box(side.padding(bottom = 14.dp)) {
                     Banner(
-                        "${UiFormat.count(snapshot.pendingSms.size, "auto-tracked payment")} ${if (snapshot.pendingSms.size == 1) "needs" else "need"} a look",
+                        "${UiFormat.count(snapshot.pendingSms.size, "payment")} ${if (snapshot.pendingSms.size == 1) "needs" else "need"} a look",
                         c.lavender, c.lavenderInk, trailing = "Review →", onClick = onOpenReview,
                     )
                 }

@@ -565,7 +565,7 @@ private fun ScreenshotRow(
     val image = preview
     if (scanned != null || (receipt != null && image != null)) {
         val d = scanned
-        // Same amount within a day of this one already in the books, most likely from a bank text.
+        // Same amount within a day of this one already in the books.
         val duplicate = d?.amount != null && amount > 0 && ledger.transactions.any { tx ->
             tx.amount == amount && tx.receiptFile != receipt && kotlin.math.abs(java.time.temporal.ChronoUnit.DAYS.between(tx.occurredAt.toLocalDate(), d.date ?: LocalDate.now())) <= 1
         }
@@ -599,7 +599,7 @@ private fun ScreenshotRow(
             when {
                 d?.status == app.leftover.domain.ScreenshotStatus.FAILED -> Warning("This screenshot says the payment failed. Only save it if money actually left your account.")
                 d?.status == app.leftover.domain.ScreenshotStatus.PENDING -> Warning("This payment was still pending. Save it once it goes through.")
-                duplicate -> Warning("You already have an entry for this amount around this date, maybe from a bank text. Check it isn't the same payment.")
+                duplicate -> Warning("You already have an entry for this amount around this date. Check it isn't the same payment.")
                 d?.income == true -> Text("Marked as income. If a friend paid you back, record it in People instead.", style = Type.small, color = c.muted)
             }
         }

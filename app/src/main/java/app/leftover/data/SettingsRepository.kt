@@ -38,10 +38,6 @@ data class Settings(
     val billReminders: Boolean = false,
     val paydayReminder: Boolean = false,
     val budgetAlerts: Boolean = false,
-    /** Master switch for reading bank texts. Off until the user turns it on. */
-    val smsTracking: Boolean = false,
-    /** After a restore: bank texts from this time on haven't been read yet. 0 when there's nothing to catch up on. */
-    val smsCatchUpSince: Long = 0,
     /** Backup protection: the salt and the key (wrapped by Android Keystore). Null when backups are not passphrase-protected. */
     /** Plan on the leanest recent month and treat the rest as a buffer. */
     val irregularIncome: Boolean = false,
@@ -51,24 +47,14 @@ data class Settings(
     val budgetView: app.leftover.domain.BudgetView = app.leftover.domain.BudgetView.PAYDAY,
     /** Lets other apps hand entries to Leftover through a link. They only ever land in the review queue. */
     val acceptLinks: Boolean = false,
-    /** Reads payment-app notifications from the apps in [notificationApps]. Needs Notification access in Android settings. */
-    val captureNotifications: Boolean = false,
-    /** Save a payment without asking when its account and merchant are known. Off means every payment waits for review. */
-    val smsAutoSave: Boolean = true,
-    val smsNotify: Boolean = true,
-    /** Counts only, never text: how many one-time-password and promotional texts were set aside. */
-    val smsSkippedOtp: Int = 0,
-    val smsSkippedPromo: Int = 0,
     /** Subscriptions the user said they still use, so Leftover stops asking about them. */
     val keptSubscriptions: Set<String> = emptySet(),
-    val notificationApps: Set<String> = emptySet(),
     val backupSalt: String? = null,
     val backupWrappedKey: String? = null,
     val autoBackup: Boolean = false,
     val backupFolder: String? = null,
     val backupEveryDays: Int = 7,
     val lastBackupAt: Long = 0,
-    /** Look for a new version once a day. Off until you switch it on: Leftover goes online only when asked. */
     val lastBackupError: String? = null,
     /** True black behind dark mode, for OLED screens. */
     val pureBlack: Boolean = false,
@@ -123,16 +109,8 @@ class SettingsRepository(context: Context, private val store: DataStore<Preferen
         val paydayReminder = booleanPreferencesKey("payday_reminder")
         val budgetAlerts = booleanPreferencesKey("budget_alerts")
         val reminderSent = stringSetPreferencesKey("reminder_sent")
-        val smsTracking = booleanPreferencesKey("sms_tracking")
-        val smsCatchUpSince = longPreferencesKey("sms_catch_up_since")
         val acceptLinks = booleanPreferencesKey("accept_links")
-        val captureNotifications = booleanPreferencesKey("capture_notifications")
-        val smsAutoSave = booleanPreferencesKey("sms_auto_save")
-        val smsNotify = booleanPreferencesKey("sms_notify")
-        val smsSkippedOtp = intPreferencesKey("sms_skipped_otp")
-        val smsSkippedPromo = intPreferencesKey("sms_skipped_promo")
         val keptSubscriptions = stringSetPreferencesKey("kept_subscriptions")
-        val notificationApps = stringSetPreferencesKey("notification_apps")
         val irregularIncome = booleanPreferencesKey("irregular_income")
         val voiceLanguage = stringPreferencesKey("voice_language")
         val budgetView = stringPreferencesKey("budget_view")
@@ -180,16 +158,8 @@ class SettingsRepository(context: Context, private val store: DataStore<Preferen
         billReminders = this[Keys.billReminders] ?: false,
         paydayReminder = this[Keys.paydayReminder] ?: false,
         budgetAlerts = this[Keys.budgetAlerts] ?: false,
-        smsTracking = this[Keys.smsTracking] ?: false,
-        smsCatchUpSince = this[Keys.smsCatchUpSince] ?: 0L,
         acceptLinks = this[Keys.acceptLinks] ?: false,
-        captureNotifications = this[Keys.captureNotifications] ?: false,
-        smsAutoSave = this[Keys.smsAutoSave] ?: true,
-        smsNotify = this[Keys.smsNotify] ?: true,
-        smsSkippedOtp = this[Keys.smsSkippedOtp] ?: 0,
-        smsSkippedPromo = this[Keys.smsSkippedPromo] ?: 0,
         keptSubscriptions = this[Keys.keptSubscriptions] ?: emptySet(),
-        notificationApps = this[Keys.notificationApps] ?: emptySet(),
         irregularIncome = this[Keys.irregularIncome] ?: false,
         voiceLanguage = this[Keys.voiceLanguage] ?: "en-IN",
         budgetView = app.leftover.domain.BudgetPeriod.parse(this[Keys.budgetView]),
@@ -252,7 +222,7 @@ class SettingsRepository(context: Context, private val store: DataStore<Preferen
         }
     }
 
-    /** The settings every synced device shares. Theme, reminders, bank texts and app lock belong to this phone and stay out. */
+    /** The settings every synced device shares. Theme, reminders and app lock belong to this phone and stay out. */
     suspend fun shared(): org.json.JSONObject {
         val s = settings.first()
         return org.json.JSONObject().put("name", s.name).put("paydayDay", s.paydayDay).put("incomeType", s.incomeType).put("usualIncome", s.usualIncome).put("monthlyBudget", s.spendingBudget)
@@ -310,19 +280,6 @@ class SettingsRepository(context: Context, private val store: DataStore<Preferen
     suspend fun setIncome(incomeType: String, usualIncome: Long) = store.edit { it[Keys.incomeType] = incomeType; it[Keys.usualIncome] = usualIncome }
     suspend fun setAcceptLinks(value: Boolean) = store.edit { it[Keys.acceptLinks] = value }
     suspend fun keepSubscription(id: Long) = store.edit { it[Keys.keptSubscriptions] = (it[Keys.keptSubscriptions] ?: emptySet()) + id.toString() }
-    suspend fun setSmsAutoSave(value: Boolean) = store.edit { it[Keys.smsAutoSave] = value }
-    suspend fun setSmsNotify(value: Boolean) = store.edit { it[Keys.smsNotify] = value }
-    suspend fun addSmsSkipped(otp: Int, promo: Int) = store.edit {
-        it[Keys.smsSkippedOtp] = (it[Keys.smsSkippedOtp] ?: 0) + otp
-        it[Keys.smsSkippedPromo] = (it[Keys.smsSkippedPromo] ?: 0) + promo
-    }
-    suspend fun setCaptureNotifications(value: Boolean) = store.edit { it[Keys.captureNotifications] = value }
-    suspend fun setNotificationApp(packageName: String, allowed: Boolean) = store.edit {
-        val current = it[Keys.notificationApps] ?: emptySet()
-        it[Keys.notificationApps] = if (allowed) current + packageName else current - packageName
-    }
-    suspend fun setSmsTracking(value: Boolean) = store.edit { it[Keys.smsTracking] = value }
-    suspend fun setSmsCatchUpSince(at: Long) = store.edit { it[Keys.smsCatchUpSince] = at }
     suspend fun setPaydayDay(value: Int) = store.edit { it[Keys.paydayDay] = value }
     suspend fun setUpiId(value: String?) = store.edit { if (value == null) it.remove(Keys.upiId) else it[Keys.upiId] = value }
     suspend fun setName(value: String) = store.edit { it[Keys.name] = value }

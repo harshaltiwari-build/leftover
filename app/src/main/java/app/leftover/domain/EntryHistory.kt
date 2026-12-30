@@ -40,7 +40,7 @@ object EntryHistory {
         TxSource.SMS -> "from a bank text"
         TxSource.IMPORT -> "from a file"
         TxSource.WIDGET -> "from a widget"
-        TxSource.NOTIFICATION -> "from a payment app"
+        TxSource.NOTIFICATION -> "from another app"
     }
 
     private fun TxType.word() = when (this) {

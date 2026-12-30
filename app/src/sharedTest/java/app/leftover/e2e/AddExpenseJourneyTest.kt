@@ -38,7 +38,8 @@ import org.junit.runner.RunWith
 class AddExpenseJourneyTest : JourneyBase() {
     @Test fun addingAnExpenseUpdatesHome() {
         launchHome()
-        compose.onNodeWithText("₹10,000").assertExists()
+        // On the last day before payday, safe to spend today is the same amount, so ask the right card.
+        compose.onNode(hasText("Left until payday") and hasText("₹10,000")).assertExists()
         navigate { compose.onNodeWithContentDescription("Add an expense").performClick() }
         compose.waitUntilAtLeastOneExists(hasContentDescription("3"), 10_000)
         listOf("3", "5", "0").forEach { compose.onNodeWithContentDescription(it).performClick() }

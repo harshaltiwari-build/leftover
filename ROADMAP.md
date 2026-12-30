@@ -43,15 +43,16 @@ Opening animation, onboarding, Home, Quick add, Activity, Accounts, Budgets, Goa
 
 ## v0.4: automatic tracking (Android only)
 
+**Removed in v0.12.** Google Play Protect blocks a downloaded app that lists SMS or notification access, so people couldn't install Leftover from the website. Sharing a payment text or screenshot, capture rules and the review queue stay. What was built:
+
 - [x] Opt-in **bank SMS** reading, parsed on the device. Only named senders (`AX-HDFCBK`) are read, never phone numbers; any text mentioning an OTP is discarded; the text is never stored, only amount, merchant, date, direction and the last four digits.
 - [x] **Notification** for each tracked item, with one-tap category buttons for new merchants and an Undo for items saved on their own. The lock screen shows no amounts.
 - [x] **Review queue** (also reachable from a Home banner) for new merchants, new accounts, money coming in, possible transfers and card payments, possible duplicates of something you typed, and texts the reader isn't sure about.
 - [x] **Per-sender control**, an optional one-time **scan of the last 30 days**, and **Turn off and delete SMS data**.
 - [x] **UPI-app notifications** as a second source, from an allow-list of apps you tick, with a separate Notification-access switch and de-duplication against bank texts.
-- [ ] More bank formats. The reader is tested on common shapes only, so unfamiliar wording goes to review; reports of texts it misreads (with the numbers and names removed) are welcome.
+- [ ] More bank formats for texts you share. The reader is tested on common shapes only; reports of texts it misreads (with the numbers and names removed) are welcome.
 - [x] **Linking an account to its digits** from the account screen (Edit account → last digits), not only from the review queue.
 - [x] **Catch up after a restore or reinstall**: a restored backup remembers when it was made, and the bank texts that arrived since then are read once the SMS permission is there (automatically if it already is; otherwise a note on Home leads to it). It never reaches back before the backup, so nothing is added twice.
-- ⚠️ Google Play restricts the SMS permission and requires a permission declaration. Google Play Protect can also block an app installed from a browser or file manager that asks for SMS or notification access, so a website download is affected.
 
 ## v0.5: money you owe, reminders and safety
 

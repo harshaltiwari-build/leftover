@@ -50,8 +50,6 @@ import app.leftover.domain.SmsPolicy
 import app.leftover.domain.LinkEntry
 import app.leftover.domain.ME
 import app.leftover.domain.toLocalDate
-import app.leftover.sms.ScanResult
-import app.leftover.sms.SmsInboxScanner
 import app.leftover.ui.split.PersonColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -119,8 +117,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { repository.ensureCategories() }
     }
 
-    // A catch-up left over from a restore runs as soon as the SMS permission is there (it may have been granted outside the app).
-    init { catchUpSms() }
 
     fun showToast(toast: Toast) {
         toastJob?.cancel()
@@ -325,8 +321,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     // Accounts and categories
     fun addAccount(account: AccountEntity) = run { repository.addAccount(account) }
     fun updateAccount(account: AccountEntity) = run { repository.updateAccount(account) }
-    suspend fun accountDigits(accountId: Long, isCard: Boolean) = repository.accountDigits(accountId, isCard)
-    fun setAccountDigits(accountId: Long, isCard: Boolean, digits: String?) = run { repository.setAccountDigits(accountId, isCard, digits) }
     fun setAccountHidden(account: AccountEntity, hidden: Boolean) = run { repository.setAccountHidden(account, hidden) }
     fun mergeCategory(from: Long, into: Long) = run { repository.mergeCategory(from, into) }
     fun addCategory(category: CategoryEntity) = run { repository.addCategory(category) }
@@ -435,47 +429,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun addSettlement(personId: Long, amount: Long, direction: SettleDirection, method: SettleMethod, accountId: Long, groupId: Long? = null, covers: Set<Long> = emptySet()) = run {
         repository.addSettlement(personId, amount, direction, method, accountId, groupId, covers = covers)
     }
-    fun setSmsTracking(on: Boolean) = run { repository.setSmsTracking(on) }
-    fun setSmsAutoSave(on: Boolean) = run { repository.setSmsAutoSave(on) }
-    fun setSmsNotify(on: Boolean) = run { repository.setSmsNotify(on) }
 
     /** Saves every waiting payment that is clear: a known account and category, and a plain spend. */
     fun acceptSuggested() = run {
         snapshot.value?.pendingSms.orEmpty().filter { SmsPolicy.isClear(it) }
             .forEach { repository.approvePending(it, TxType.EXPENSE, it.suggestedCategoryId, it.accountId!!) }
     }
-    fun setCaptureNotifications(on: Boolean) = run { repository.setCaptureNotifications(on) }
-    fun setNotificationApp(packageName: String, allowed: Boolean) = run { repository.setNotificationApp(packageName, allowed) }
-    fun setSenderTrusted(sender: String, trusted: Boolean) = run { repository.setSenderTrusted(sender, trusted) }
     fun approvePending(pending: PendingSmsEntity, type: TxType, categoryId: Long?, accountId: Long) = run { repository.approvePending(pending, type, categoryId, accountId) }
     fun dismissPending(id: Long) = run { repository.dismissPending(id) }
     fun deleteSmsData() = run { repository.deleteSmsData() }
-
-    /**
-     * After a restore: reads the bank texts that arrived since the backup was made. Does nothing until the SMS permission
-     * is granted (Home shows a note until then). [onDone] gets null when it couldn't run.
-     */
-    fun catchUpSms(onDone: (ScanResult?) -> Unit = {}) {
-        viewModelScope.launch {
-            val since = settings.settings.first().smsCatchUpSince
-            if (since <= 0 || !SmsInboxScanner.hasPermission(app)) { onDone(null); return@launch }
-            val result = SmsInboxScanner.scan(app, app.ingestor, since)
-            if (result != null) {
-                settings.setSmsCatchUpSince(0)
-                val found = result.saved + result.queued
-                showToast(Toast("Caught up on bank texts", if (found == 0) "Nothing new since your backup" else "${result.saved} added, ${result.queued} waiting for review"))
-            }
-            onDone(result)
-        }
-    }
-
-    /** Looks back through the inbox once. Returns null to [onDone] when the SMS permission is missing. */
-    fun scanInbox(days: Int, onDone: (ScanResult?) -> Unit) {
-        viewModelScope.launch {
-            val since = System.currentTimeMillis() - days * 86_400_000L
-            onDone(SmsInboxScanner.scan(app, app.ingestor, since))
-        }
-    }
 
     /** Writes a backup file to [uri], sealed with the passphrase key when protection is on. [onDone] gets null on success or a message. */
     fun writeBackup(uri: Uri, onDone: (String?) -> Unit) {
@@ -506,7 +468,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 if (BackupCrypto.looksEncrypted(text)) RestoreOutcome.NeedsPassphrase(text)
                 else {
                     repository.restoreBackup(BackupCodec.decode(text))
-                    catchUpSms()
                     RestoreOutcome.Done
                 }
             } catch (e: BackupException) {
@@ -524,7 +485,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             val outcome = try {
                 val plain = withContext(Dispatchers.Default) { BackupCrypto.decrypt(text, passphrase) }
                 repository.restoreBackup(BackupCodec.decode(plain))
-                catchUpSms()
                 RestoreOutcome.Done
             } catch (e: WrongPassphraseException) {
                 RestoreOutcome.Failed(e.message.orEmpty())
@@ -558,7 +518,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun addRule(pattern: String, categoryId: Long) = run { repository.addRule(pattern, categoryId) }
     fun deleteRule(id: Long) = run { repository.deleteRule(id) }
-    fun setSenderIgnored(sender: String, ignored: Boolean) = run { repository.setSenderIgnored(sender, ignored) }
     fun setAcceptLinks(on: Boolean) = run { repository.setAcceptLinks(on) }
     fun setMandateStatus(mandate: MandateEntity, status: MandateStatus) = run { repository.setMandateStatus(mandate, status) }
     fun trackMandate(mandate: MandateEntity) = run {
@@ -573,7 +532,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             onResult(
                 when {
                     entry == null -> "Leftover couldn't read that entry."
-                    !current.settings.acceptLinks -> "Turn on \"Accept entries from other apps\" in Bank SMS first."
+                    !current.settings.acceptLinks -> "Turn on \"Accept entries from other apps\" in Settings, Rules and other apps, first."
                     else -> { repository.queueFromApp(entry); "Added to your review queue." }
                 },
             )

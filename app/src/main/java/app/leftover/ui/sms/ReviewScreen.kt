@@ -54,18 +54,18 @@ import app.leftover.ui.theme.Leftover
 import app.leftover.ui.theme.Type
 
 private fun PendingReason.explain(): String = when (this) {
-    PendingReason.NEW_SENDER -> "New sender. Allow it on the Bank SMS page to save its clean spends on their own."
+    PendingReason.NEW_SENDER -> "Check this one before it's saved."
     PendingReason.NEW_MERCHANT -> "New merchant. Pick a category and Leftover remembers it next time."
-    PendingReason.NEW_ACCOUNT -> "Which account is this? Leftover remembers the answer for these digits."
+    PendingReason.NEW_ACCOUNT -> "Which account is this?"
     PendingReason.POSSIBLE_TRANSFER -> "Looks like a card payment or money moving between your own accounts. Skip it unless it's real spending or income."
     PendingReason.POSSIBLE_DUPLICATE -> "You may have added this already. Skip it if you did."
-    PendingReason.UNSURE -> "This text wasn't clear enough to read on its own. Check the details."
+    PendingReason.UNSURE -> "This one wasn't clear enough. Check the details."
     PendingReason.CREDIT -> "Money came in. Is it income, a refund, or a friend paying you back?"
     PendingReason.FROM_APP -> "Another app sent this to Leftover. Nothing is saved until you say so."
-    PendingReason.ASK_FIRST -> "You asked Leftover to check every payment first. Turn that off in Bank SMS to save clear ones by themselves."
+    PendingReason.ASK_FIRST -> "Check this one before it's saved."
 }
 
-/** Bank texts that need a human: new merchants, new accounts, money coming in, and anything that looks doubtful. */
+/** Payments sent by other apps, and any still waiting from versions that read bank texts. Nothing here counts until you save it. */
 @Composable
 fun ReviewScreen(
     snapshot: Snapshot,
@@ -84,7 +84,7 @@ fun ReviewScreen(
         app.leftover.ui.components.TitleBuddy(app.leftover.domain.Scene.TO_REVIEW)
     }
     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Stat("Auto-saved", autoSaved.toString(), Modifier.weight(1f))
+        Stat("From texts and apps", autoSaved.toString(), Modifier.weight(1f))
         Stat("Need you", snapshot.pendingSms.size.toString(), Modifier.weight(1f))
     }
     if (ready > 1) {
@@ -94,7 +94,7 @@ fun ReviewScreen(
     }
     AnimatedVisibility(visible = snapshot.pendingSms.isEmpty(), enter = fadeIn(tween(300)) + expandVertically(tween(300)), exit = fadeOut(tween(150))) {
         Box(Modifier.padding(horizontal = 20.dp)) {
-            Card { app.leftover.ui.components.SceneHint(app.leftover.domain.Scene.CAUGHT_UP, "All caught up. New bank texts that need your help show up here.") }
+            Card { app.leftover.ui.components.SceneHint(app.leftover.domain.Scene.CAUGHT_UP, "All caught up. Payments sent by other apps wait here until you save them.") }
         }
     }
         LazyColumn(

@@ -119,7 +119,7 @@ fun HomeScreen(
     onOpenSplit: () -> Unit = {},
     onOpenPlan: () -> Unit = onOpenBills,
     onOpenReminders: () -> Unit = {},
-    onOpenSms: () -> Unit = {},
+    onOpenMandates: () -> Unit = {},
     onOpenGoals: () -> Unit = {},
     onOpenGoal: (Long) -> Unit = {},
     onBillPaid: (app.leftover.data.db.BillEntity, java.time.LocalDate) -> Unit = { _, _ -> },
@@ -219,9 +219,8 @@ fun HomeScreen(
         val needs = remember(snapshot, asked) {
             app.leftover.domain.TodayNeeds.of(
                 app.leftover.domain.TodayNeeds.Inputs(
-                    ledger = ledger, bills = emptyList(), pendingTexts = snapshot.pendingSms.size,
+                    ledger = ledger, bills = emptyList(), waiting = snapshot.pendingSms.size,
                     newMandates = snapshot.mandates.count { it.status == app.leftover.data.db.MandateStatus.NEW },
-                    catchUpSince = snapshot.settings.smsCatchUpSince.takeIf { it > 0 }?.let { java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalDate() },
                     backupFailed = snapshot.settings.lastBackupError != null, hidden = hidden, askedBill = asked?.first?.id,
                 ),
             )
@@ -232,7 +231,7 @@ fun HomeScreen(
                 app.leftover.domain.NeedKind.REVIEW -> onOpenReview()
                 app.leftover.domain.NeedKind.BILL -> onOpenBills()
                 app.leftover.domain.NeedKind.OVER_PACE -> onOpenPlan()
-                app.leftover.domain.NeedKind.CATCH_UP, app.leftover.domain.NeedKind.MANDATES -> onOpenSms()
+                app.leftover.domain.NeedKind.MANDATES -> onOpenMandates()
                 app.leftover.domain.NeedKind.OWED -> onOpenSplit()
             }
         }
@@ -822,7 +821,7 @@ private fun NeedsYou(needs: List<app.leftover.domain.Need>, bills: List<app.left
 
 private fun needIcon(kind: NeedKind): ImageVector = when (kind) {
     NeedKind.BACKUP_FAILED -> LeftoverIcons.Shield
-    NeedKind.REVIEW, NeedKind.CATCH_UP -> LeftoverIcons.Message
+    NeedKind.REVIEW -> LeftoverIcons.Message
     NeedKind.BILL -> LeftoverIcons.Receipt
     NeedKind.OVER_PACE -> LeftoverIcons.Pie
     NeedKind.MANDATES -> LeftoverIcons.Repeat

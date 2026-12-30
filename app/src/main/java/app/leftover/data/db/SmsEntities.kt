@@ -7,7 +7,7 @@ import androidx.room.PrimaryKey
 import app.leftover.domain.PendingReason
 import app.leftover.domain.SmsKind
 
-/** A bank or wallet sender header such as `HDFCBK`. [trusted] lets clean debits from it save without asking. */
+/** Kept from versions up to 0.11.1, which could read bank texts; nothing adds to it now. A bank or wallet sender header such as `HDFCBK`. [trusted] lets clean debits from it save without asking. */
 @Entity(tableName = "sms_senders")
 data class SmsSenderEntity(
     @PrimaryKey val sender: String,
@@ -19,7 +19,7 @@ data class SmsSenderEntity(
 )
 
 /**
- * A recognised bank text waiting for the user. Only what was parsed is kept: the text itself is never stored.
+ * A payment waiting for the user: sent by another app, or read from a bank text by a version up to 0.11.1. No text is stored.
  */
 @Entity(tableName = "pending_sms")
 data class PendingSmsEntity(
@@ -37,7 +37,7 @@ data class PendingSmsEntity(
     val suggestedCategoryId: Long? = null,
 )
 
-/** A fingerprint of a text already handled, so the same message is never added twice. No text is kept. */
+/** Kept from versions up to 0.11.1, like the senders above. A fingerprint of a text already handled, so the same message is never added twice. No text is kept. */
 @Entity(tableName = "sms_keys", indices = [Index("fingerprint")])
 data class SmsKeyEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -45,7 +45,7 @@ data class SmsKeyEntity(
     val at: Long,
 )
 
-/** Remembers which of the user's accounts a set of last-four digits belongs to. */
+/** Kept from versions up to 0.11.1, like the senders above. Remembers which of the user's accounts a set of last-four digits belongs to. */
 @Entity(tableName = "sms_account_links")
 data class SmsAccountLinkEntity(
     @PrimaryKey val accountKey: String,

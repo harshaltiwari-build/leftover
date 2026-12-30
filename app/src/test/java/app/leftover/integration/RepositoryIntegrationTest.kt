@@ -261,17 +261,19 @@ class RepositoryIntegrationTest {
         assertEquals(0, cleared.pinFailures)
     }
 
-    @Test fun `restoring a backup with bank-text entries asks for a catch-up from the backup time`() = runBlocking {
-        val made = now() - 3 * 86_400_000L
-        val fromText = app.leftover.data.db.TransactionEntity(type = TxType.EXPENSE, amount = rupees(120), accountId = account(), occurredAt = made - 60_000, source = app.leftover.data.db.TxSource.SMS)
-        repo.addTransaction(fromText)
-        val backup = app.leftover.data.BackupCodec.decode(repo.createBackupText().text).copy(exportedAt = made)
-        repo.restoreBackup(backup)
-        assertEquals(made, settings.settings.first().smsCatchUpSince)
+    @Test fun `payments from texts and other apps are kept, and go only when asked`() = runBlocking {
+        val old = app.leftover.data.db.TransactionEntity(type = TxType.EXPENSE, amount = rupees(120), accountId = account(), occurredAt = now(), source = app.leftover.data.db.TxSource.SMS)
+        repo.addTransaction(old)
+        repo.addTransaction(old.copy(amount = rupees(80), source = app.leftover.data.db.TxSource.MANUAL))
+        repo.queueFromApp(app.leftover.domain.LinkEntry(app.leftover.domain.SmsKind.DEBIT, rupees(60), "Raju Chai", ""))
+        val waiting = repo.snapshot.first().pendingSms.single()
+        repo.approvePending(waiting, TxType.EXPENSE, food(), account())
+        assertEquals(setOf(rupees(120), rupees(80), rupees(60)), repo.snapshot.first().transactions.map { it.amount }.toSet())
+        assertEquals("from another app", app.leftover.domain.EntryHistory.origin(repo.snapshot.first().transactions.first { it.merchant == "Raju Chai" }.source))
 
-        val manualOnly = backup.copy(transactions = backup.transactions.map { it.copy(source = app.leftover.data.db.TxSource.MANUAL) })
-        repo.restoreBackup(manualOnly)
-        assertEquals(0L, settings.settings.first().smsCatchUpSince)
+        repo.deleteSmsData()
+        assertEquals(listOf(rupees(80)), repo.snapshot.first().transactions.map { it.amount })
+        assertTrue(repo.snapshot.first().pendingSms.isEmpty())
     }
 
     @Test fun `dividing a payment keeps its total, joins back, and deletes as one`() = runBlocking {

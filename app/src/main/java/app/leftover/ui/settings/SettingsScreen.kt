@@ -1,6 +1,5 @@
 package app.leftover.ui.settings
 
-import android.Manifest
 import android.content.Intent
 import android.provider.Settings
 import androidx.activity.compose.LocalActivity
@@ -37,7 +36,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.leftover.BuildConfig
 import app.leftover.data.Snapshot
 import app.leftover.data.ThemeMode
@@ -105,7 +103,7 @@ data class SettingsActions(
     val onSetPayday: (Int) -> Unit = {},
     val onOpenRhythm: () -> Unit,
     val onOpenSync: () -> Unit = {},
-    val onOpenSms: () -> Unit,
+    val onOpenOtherApps: () -> Unit,
     val onOpenReminders: () -> Unit,
     val onOpenLock: () -> Unit = {},
     val onOpenBackup: () -> Unit,
@@ -125,11 +123,6 @@ fun SettingsScreen(snapshot: Snapshot, actions: SettingsActions, sync: app.lefto
     val c = Leftover.colors
     val context = LocalContext.current
     val s = snapshot.settings
-    var smsGranted by remember { mutableStateOf(has(context, Manifest.permission.RECEIVE_SMS)) }
-    LifecycleResumeEffect(Unit) {
-        smsGranted = has(context, Manifest.permission.RECEIVE_SMS)
-        onPauseOrDispose { }
-    }
 
     val reminders = listOf(s.billReminders, s.paydayReminder, s.budgetAlerts, s.dailyLog, s.backupReminder).count { it }
     val backupAgeDays = if (s.lastBackupAt == 0L) null else Duration.between(Instant.ofEpochMilli(s.lastBackupAt), Instant.now()).toDays()
@@ -195,8 +188,8 @@ fun SettingsScreen(snapshot: Snapshot, actions: SettingsActions, sync: app.lefto
                 PlainRow(icons.getValue("Sync"), "Sync", actions.onOpenSync, helper = if (sync.state == app.leftover.sync.SyncState.OFF) "The same entries on your iPhone, computer or another phone. Optional." else null, value = sync.label(), warning = trouble)
             },
             {
-                val paused = s.smsTracking && !smsGranted
-                PlainRow(icons.getValue("Bank SMS"), "Bank SMS", actions.onOpenSms, value = if (paused) "Paused" else if (s.smsTracking || s.captureNotifications) "On" else "Off", warning = paused)
+                val waiting = snapshot.pendingSms.size
+                PlainRow(icons.getValue("Rules and other apps"), "Rules and other apps", actions.onOpenOtherApps, helper = "Always file a place under a category", value = if (waiting > 0) "$waiting to review" else null, warning = waiting > 0)
             },
             {
                 PlainToggle(

@@ -1,37 +1,16 @@
 package app.leftover.domain
 
 import app.leftover.data.db.TransactionEntity
-import app.leftover.data.db.TxSource
 import app.leftover.data.db.TxType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The sample texts are written in the common shapes Indian banks use; real wording varies, which is why unsure texts go to review. */
+/** The sample texts are written in the common shapes Indian banks use; real wording varies, which is why unsure ones open the form for you to check. Leftover reads only a text you share with it. */
 class SmsParserTest {
     private fun parse(text: String) = SmsParser.parse(text)
-
-    // ---- who is allowed to be read ----
-
-    @Test fun namedSendersAreReadAndPhoneNumbersAreNot() {
-        assertTrue(SmsParser.isTransactionalSender("AX-HDFCBK-S"))
-        assertTrue(SmsParser.isTransactionalSender("VM-SBIUPI"))
-        assertTrue(SmsParser.isTransactionalSender("ICICIB"))
-        assertFalse(SmsParser.isTransactionalSender("+919876543210"))
-        assertFalse(SmsParser.isTransactionalSender("9876543210"))
-        assertFalse(SmsParser.isTransactionalSender("56161"))
-        assertFalse(SmsParser.isTransactionalSender(""))
-        assertFalse(SmsParser.isTransactionalSender("Mum and Dad"))
-    }
-
-    @Test fun senderKeyIgnoresTheRoutingPrefixAndSuffix() {
-        assertEquals("HDFCBK", SmsParser.senderKey("AX-HDFCBK-S"))
-        assertEquals("HDFCBK", SmsParser.senderKey("VM-HDFCBK"))
-        assertEquals("HDFCBK", SmsParser.senderKey("hdfcbk"))
-    }
 
     // ---- what is never read ----
 
@@ -76,7 +55,6 @@ class SmsParserTest {
         assertEquals("Amazon Pay India", p.merchant)
         assertEquals("4321", p.last4)
         assertTrue(p.isCard)
-        assertEquals("card:4321", p.accountKey)
     }
 
     @Test fun theBalanceIsNeverMistakenForTheAmount() {
@@ -124,58 +102,15 @@ class SmsParserTest {
         assertEquals(Confidence.LOW, p.confidence)
     }
 
-    // ---- the same text twice ----
-
-    @Test fun theSameTextHasTheSameFingerprint() {
-        val a = parse("Sent Rs.180.00 From HDFC Bank A/C *1234 To BLUE TOKAI On 25/10/26 Ref 629912345678")!!
-        val b = parse("Sent Rs.180.00 From HDFC Bank A/C *1234 To BLUE TOKAI On 25/10/26 Ref 629912345678. Not You? Call 1800")!!
-        assertEquals(SmsParser.fingerprint("HDFCBK", a), SmsParser.fingerprint("HDFCBK", b))
-    }
-
-    @Test fun differentAmountsOrSendersDiffer() {
-        val a = parse("Sent Rs.180.00 From HDFC Bank A/C *1234 To BLUE TOKAI On 25/10/26 Ref 629912345678")!!
-        val b = a.copy(amount = 19000)
-        assertNotEquals(SmsParser.fingerprint("HDFCBK", a), SmsParser.fingerprint("HDFCBK", b))
-        assertNotEquals(SmsParser.fingerprint("HDFCBK", a), SmsParser.fingerprint("SBIINB", a))
-    }
-
-    // ---- the decision to save without asking ----
-
-    private val debit = ParsedSms(SmsKind.DEBIT, 18000, "Blue Tokai", "1234", false, "629912345678", false, Confidence.HIGH)
-    private val ready = SmsContext(senderTrusted = true, accountId = 1, categoryId = 3, duplicateOfExisting = false)
-
-    @Test fun onlyAKnownTrustedCleanDebitIsSavedWithoutAsking() {
-        assertEquals(SmsDecision.AutoSave, SmsPolicy.decide(debit, ready))
-    }
-
-    @Test fun everyMissingPieceSendsTheTextToReview() {
-        fun reason(parsed: ParsedSms = debit, context: SmsContext = ready) = (SmsPolicy.decide(parsed, context) as SmsDecision.Review).reason
-        assertEquals(PendingReason.NEW_SENDER, reason(context = ready.copy(senderTrusted = false)))
-        assertEquals(PendingReason.NEW_ACCOUNT, reason(context = ready.copy(accountId = null)))
-        assertEquals(PendingReason.NEW_MERCHANT, reason(context = ready.copy(categoryId = null)))
-        assertEquals(PendingReason.UNSURE, reason(parsed = debit.copy(confidence = Confidence.LOW)))
-        assertEquals(PendingReason.CREDIT, reason(parsed = debit.copy(kind = SmsKind.CREDIT)))
-        assertEquals(PendingReason.POSSIBLE_TRANSFER, reason(parsed = debit.copy(possibleTransfer = true)))
-        assertEquals(PendingReason.POSSIBLE_DUPLICATE, reason(context = ready.copy(duplicateOfExisting = true)))
-    }
-
     // ---- remembering merchants ----
 
-    private fun tx(merchant: String, category: Long?, at: Long, type: TxType = TxType.EXPENSE, amount: Long = 18000, source: TxSource = TxSource.MANUAL) =
-        TransactionEntity(type = type, amount = amount, accountId = 1, categoryId = category, merchant = merchant, occurredAt = at, source = source)
+    private fun tx(merchant: String, category: Long?, at: Long, type: TxType = TxType.EXPENSE) =
+        TransactionEntity(type = type, amount = 18000, accountId = 1, categoryId = category, merchant = merchant, occurredAt = at)
 
     @Test fun aRepeatMerchantReusesTheLatestCategory() {
         val history = listOf(tx("Blue Tokai", 2, at = 100), tx("blue  tokai", 5, at = 200), tx("Swiggy", 1, at = 300))
         assertEquals(5L, SmsPolicy.categoryFor("BLUE TOKAI", history))
         assertNull(SmsPolicy.categoryFor("Zepto", history))
         assertNull(SmsPolicy.categoryFor("", history))
-    }
-
-    @Test fun aManualEntryForTheSameAmountNearbyCountsAsAPossibleDuplicate() {
-        val now = 10_000_000L
-        assertTrue(SmsPolicy.looksLikeExisting(debit, now, listOf(tx("Coffee", 2, at = now - 3_600_000))))
-        assertFalse(SmsPolicy.looksLikeExisting(debit, now, listOf(tx("Coffee", 2, at = now - 8 * 3_600_000))))
-        assertFalse(SmsPolicy.looksLikeExisting(debit, now, listOf(tx("Coffee", 2, at = now, amount = 19000))))
-        assertFalse(SmsPolicy.looksLikeExisting(debit, now, listOf(tx("Coffee", 2, at = now, source = TxSource.SMS))))
     }
 }

@@ -295,11 +295,11 @@ fun BudgetsScreen(snapshot: Snapshot, onSelectTab: (String) -> Unit, onOpenEmi: 
                     Text(Money.display(line.amount, hidden), style = Type.bodyExtra, color = c.ink)
                 }
             }
-            // Found in bank texts, so there's nothing to show until those are read.
-            if (snapshot.settings.smsTracking || snapshot.mandates.isNotEmpty()) {
+            // Found in bank texts by versions up to 0.11.1. Kept for anyone who still has some to track.
+            if (snapshot.mandates.isNotEmpty()) {
                 val fresh = snapshot.mandates.count { it.status == app.leftover.data.db.MandateStatus.NEW }
                 Divider()
-                app.leftover.ui.components.SettingsRow("UPI AutoPay", "Recurring debits found in your texts", onOpenMandates, value = if (fresh > 0) "$fresh new" else null, warning = fresh > 0)
+                app.leftover.ui.components.SettingsRow("UPI AutoPay", "Recurring debits found earlier", onOpenMandates, value = if (fresh > 0) "$fresh new" else null, warning = fresh > 0)
             }
         }
 

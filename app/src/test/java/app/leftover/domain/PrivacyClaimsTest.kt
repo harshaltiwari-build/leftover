@@ -41,4 +41,11 @@ class PrivacyClaimsTest {
         assertTrue("network code outside sync: $networking", networking.isEmpty())
         assertTrue(File(root, "PRIVACY.md").readText().contains("Online only for Sync"))
     }
+
+    /** Google Play Protect refuses to install a downloaded app that lists any of these, whether or not it ever uses them. */
+    @Test fun `nothing asks for what Play Protect blocks`() {
+        val blocked = listOf("RECEIVE_SMS", "READ_SMS", "BIND_NOTIFICATION_LISTENER_SERVICE", "BIND_ACCESSIBILITY_SERVICE")
+        val used = appFiles.filter { it.extension == "xml" || it.extension == "kt" }.flatMap { f -> blocked.filter { it in f.readText() }.map { "${f.name}: $it" } }
+        assertTrue("Would be blocked at install: $used", used.isEmpty())
+    }
 }

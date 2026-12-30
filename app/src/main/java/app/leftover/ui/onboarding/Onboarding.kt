@@ -454,8 +454,6 @@ fun SetupDoneScreen(draft: OnboardingDraft, onFinish: (next: String?) -> Unit) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SectionLabel("Optional next steps")
             Card(padding = PaddingValues(horizontal = 16.dp, vertical = 2.dp)) {
-                SettingsRow("Track automatically", "Log payments from bank texts", { onFinish(Routes.SMS) })
-                Divider()
                 SettingsRow("Start a savings goal", "A phone, a trip, an emergency fund", { onFinish(Routes.addGoal()) })
                 Divider()
                 SettingsRow("Add rent and recharges", "So they never surprise you", { onFinish(Routes.addBill()) })

@@ -13,7 +13,7 @@ object SharedPaymentParser {
     private val payee = Regex("""\b(?:paid to|sent to|payment to|paying|to)\s+([A-Za-z0-9][A-Za-z0-9 &.'-]{1,39}?)(?=\s+(?:on|via|using|from|for|upi|at|ref|successfully)\b|[,.!\n]|$)""", RegexOption.IGNORE_CASE)
 
     fun parse(text: String?): SharedPayment {
-        // A bank's own text, shared from the messages app: read the way an incoming one is, with no SMS permission needed.
+        // A bank's own text, shared from the messages app. Leftover only ever sees the ones you share.
         SmsParser.parse(text.orEmpty().take(500))?.takeIf { it.kind == SmsKind.DEBIT && it.merchant.isNotBlank() }
             ?.let { return SharedPayment(it.amount, MerchantNames.of(it.merchant).take(40)) }
         val t = text.orEmpty().replace(' ', ' ').take(500)

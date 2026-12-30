@@ -44,14 +44,6 @@ data class SafeTodayCopy(val title: String, val amount: String, val of: String, 
             else -> if (hidden) "Takes you over today's safe amount" else "Safe today ${Money.format(safe.leftToday)} → ${Money.format(amount - safe.leftToday)} over"
         }
 
-        /** The line on a bank-text notification: what saving it would do to today. Null with Hide balances on (lock screen). */
-        fun notificationLine(safe: SafeToday, amount: Paise, hidden: Boolean): String? = when {
-            hidden -> null
-            safe.over -> "Today is already past its safe amount"
-            safe.leftToday - amount >= 0 -> "Save it and today goes ${Money.format(safe.leftToday)} → ${Money.format(safe.leftToday - amount)}"
-            else -> "Save it and today goes ${Money.format(safe.leftToday)} → ${Money.format(amount - safe.leftToday)} over"
-        }
-
         /** Whether this amount, spent today, goes past today's safe amount (or there was none to begin with). */
         fun goesOver(safe: SafeToday, amount: Paise): Boolean = safe.over || safe.leftNow <= 0 || amount > safe.leftToday
     }

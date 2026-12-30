@@ -250,7 +250,7 @@ private fun Kept() {
     val c = Leftover.colors
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("What the sync server keeps", style = Type.captionBold, color = c.ink)
-        Text("Your email address, the names of your devices and when each was last used, and your entries in locked form. It never gets your password, and can't see amounts, shops or notes. Receipt photos and bank texts stay on this phone.", style = Type.caption, color = c.muted)
+        Text("Your email address, the names of your devices and when each was last used, and your entries in locked form. It never gets your password, and can't see amounts, shops or notes. Receipt photos stay on this phone.", style = Type.caption, color = c.muted)
     }
 }
 

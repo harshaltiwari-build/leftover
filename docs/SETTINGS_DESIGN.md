@@ -50,7 +50,7 @@ Per-item settings (card statement day, cash wallet, festival funds, tags) live o
 | Accounts and cards | "Banks, cash wallet, credit cards" | Link, value "4 accounts" |
 | Categories and tags | "Names, colours, visibility" | Link |
 | Money rhythm | "Payday and income" | Link, value "Payday 28th" |
-| Automatic tracking | "Add spends from bank texts" | Link, value On/Off, warning if a permission was withdrawn |
+| Rules and other apps | "Always file a place under a category" | Link, value "n to review" when something waits |
 | Backup and restore | status line | Link, warning if never backed up or older than 30 days |
 | Privacy and permissions | "What Leftover can and can't access" | Link |
 | Appearance and language | "Theme and voice language" | Link, value "System" |
@@ -62,10 +62,10 @@ Rows share one `SettingsRow(title, helper, value, onClick)` component. Warning r
 ## 4. Sub-screens
 
 - **Backup and restore:** a status card (last backup, size, encrypted or not); *Back up now*; *Protect with a passphrase* (on by default, with a hard "no recovery" warning); optional automatic backup to a folder you pick; restore from a file (asks for the passphrase when needed and offers a safety backup first); export and import CSV; a note that bank-text senders and the tracking switch are not included.
-- **Automatic tracking:** master switch and status; review queue and 30-day scan; banks and wallets (trust per sender); capture rules; UPI app notifications with a per-app allow-list; entries from other apps by link (review queue only); delete SMS data.
+- **Rules and other apps:** how to share a payment text or screenshot; capture rules; review queue; entries from other apps by link (review queue only); delete payments that came from texts or apps. Leftover has no SMS or notification access.
 - **Money rhythm:** payday 1–31 plus last day of month; income type; usual income (respects Hide balances); irregular-income mode.
 - **Appearance and language:** theme; voice language.
-- **Privacy and permissions:** a plain list with live granted / not granted status (microphone, text messages, notifications, notification access, Internet: only for Sync) and a button to open Android's permission screen.
+- **Privacy and permissions:** a plain list with live granted / not granted status (microphone, notifications, Internet: only for Sync, and a line saying texts are never read) and a button to open Android's permission screen.
 - **About:** version, GPL-3.0, source link as copyable text, font credit, what's new.
 
 ## 5. Wireframe
@@ -106,7 +106,7 @@ Settings
 - Never backed up: "You haven't backed up yet. If this phone is lost, so is your data."
 - Passphrase: "Pick a passphrase you'll remember. We can't reset it for you."
 - Restore: "Replaces everything on this phone with what's in the file."
-- Automatic tracking: "Add spends from bank texts. Leftover only reads texts from bank names, never from people."
+- Rules and other apps: "Leftover can't read your messages, so it only sees what you share."
 - Permissions: "You can take any permission back in Android settings. Leftover goes online only for Sync, after you sign in."
 - Delete: "This removes every account, entry, goal and bill from this phone. It can't be undone."
 
@@ -116,4 +116,4 @@ Settings
 
 **P1:** regroup the page; shared `SettingsRow`; radio-button roles and heading semantics; Money rhythm screen with the full payday range and editable income; Backup and restore screen with status and passphrase encryption; Privacy and permissions screen; About screen; stronger switch contrast.
 
-**P2:** scheduled backup to a folder; rules editor and notification allow-list; weekly check-in reminder; voice language selector; CSV import; irregular-income mode; a 200% font pass.
+**P2:** scheduled backup to a folder; rules editor; weekly check-in reminder; voice language selector; CSV import; irregular-income mode; a 200% font pass.

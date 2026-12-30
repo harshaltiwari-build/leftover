@@ -14,14 +14,12 @@ Leftover is designed so that nobody but you can read your financial data.
 | Permission | Why |
 |---|---|
 | `RECORD_AUDIO` | Voice entry, requested only when you tap the mic |
-| `RECEIVE_SMS` | Automatic tracking. Declared in the app but requested at runtime only when you switch **Track from bank texts** on |
-| `READ_SMS` | The one-time **Scan the last 30 days**, requested only when you tap *Scan now*; and, after you restore a backup, one catch-up read of bank texts that arrived since that backup was made |
-| `POST_NOTIFICATIONS` | The note shown when a bank text is added or needs you, and the reminders you switch on. Requested the first time you switch one of those on (Android 13+) |
+| `POST_NOTIFICATIONS` | The reminders you switch on. Requested the first time you switch one on (Android 13+) |
 | `INTERNET` | Sync only, and only after you sign in to it. Android grants it without asking |
 | `USE_BIOMETRIC`, `USE_FINGERPRINT` | App lock, through Android's own prompt. Added by the AndroidX Biometric library. Leftover never sees your fingerprint or face, only whether Android said yes |
 | `WAKE_LOCK`, `RECEIVE_BOOT_COMPLETED`, `FOREGROUND_SERVICE`, `ACCESS_NETWORK_STATE` | Added automatically by AndroidX WorkManager, which refreshes the home-screen widgets and, if you use Sync, syncs about once an hour in the background. Leftover also uses `RECEIVE_BOOT_COMPLETED` to put your reminders back after the phone restarts. `ACCESS_NETWORK_STATE` only lets Android's scheduler know whether the phone is online. |
 
-**Notification access** is not a permission in this list. It is a special switch in Android settings, offered only if you turn on *Read UPI app notifications* (see below).
+**Leftover can't read your SMS or other apps' notifications.** Versions up to 0.11.1 could, if you turned it on. Since v0.12 the app doesn't have those permissions at all, so Android would refuse even if it tried.
 
 You can check this yourself: build the app and run `aapt2 dump permissions app-debug.apk`.
 
@@ -31,7 +29,7 @@ Sync is off until you create an account or sign in, on Android in **Settings →
 
 - **Locked before it leaves.** Each entry is encrypted on your device with AES-256-GCM. The key is random and is itself locked with a key made from your password (PBKDF2-HMAC-SHA256, 600,000 rounds). The server never receives your password or that key, so it can't read amounts, shops, names or notes, and neither can the people who run it.
 - **What the server keeps:** your email address, the names of your devices (such as "Motorola edge 40 neo") and when each was last used, how many records you have and when they changed, and the records in locked form. It also stores a scrambled value made from your password, to check that it's you.
-- **What isn't synced:** receipt photos, your profile photo, bank texts, their senders and waiting items, voice, app lock, and switches that belong to one phone.
+- **What isn't synced:** receipt photos, your profile photo, waiting items in the review queue, voice, app lock, and switches that belong to one phone.
 - **No emails.** Leftover doesn't send any and doesn't check that the address is yours. It is only the name of your account.
 - **If you forget your password,** the recovery code you were given is the way back in. Or, on a device that is still syncing, you can start again with a new password. With neither, the synced copy can't be opened by anyone. What's on your devices stays there.
 - **You can leave.** *Stop syncing this phone* keeps your entries on the phone and leaves the server copy. *Delete my synced copy* removes the account and everything the server held for it. Cloudflare's own recovery history can hold the locked records for up to 30 days after that.
@@ -65,28 +63,11 @@ Friends' names, their optional UPI ids, groups, split bills and settle-up record
 
 **Remind** writes a message with the friend's name, what they owe, up to a few bill names and, if you've added it, your own UPI id. You can edit it. Leftover then opens WhatsApp or the app you pick with that message (and a UPI QR, if you attach one); nothing is sent until you choose the chat and send it there. Your UPI id is kept on the phone with your other settings, in your backups, and in your synced copy if you use Sync.
 
-## Automatic tracking from bank texts (v0.4)
+## Payment texts you share
 
-Off by default. When you switch it on, Leftover reads incoming texts so it can add bank spends for you. What it does and doesn't do:
+Leftover never opens your messages. If you select a payment text and share it to Leftover, or share a payment screenshot, it reads the amount and the place from that one item on your phone and fills in an entry for you to check. The text itself isn't kept.
 
-- **Only named senders.** It looks at a text's body only when it comes from a bank-style sender name such as `AX-HDFCBK`. Texts from phone numbers, which is where your chats come from, are dropped before the body is read. The same rule applies to the optional inbox scan, which reads sender and date first and opens only the bank-style texts.
-- **OTPs are never used.** Any text mentioning an OTP, a verification code or similar is discarded.
-- **The text is not kept.** Only the amount, merchant, date, direction, the last four digits of the account and a short fingerprint (to avoid adding the same text twice) are stored, in the on-device database. The text and its sender never leave the phone. An entry saved from a text is an ordinary entry, so Sync includes it if you use Sync. A backup file does not include bank-text senders or waiting items, but transactions that were saved from texts are ordinary transactions and are in it like any other.
-- **You stay in control.** A spend is saved without asking only when its sender is allowed, its account and merchant are already known, and it reads cleanly. Anything else, and all money coming in, waits in a review queue. Each sender can be switched off, and **Turn off and delete SMS data** removes every transaction that came from texts, the queue and all sender settings. Entries you typed yourself are never touched.
-- **Notifications** show amounts on the shade but only a generic line on the lock screen, and show no amounts at all when Hide balances is on.
-- Android lets you remove the SMS permission at any time in the phone's settings.
-- Google Play restricts the SMS permission, so this feature is meant for builds you install yourself.
-
-Bank wording differs, so the reader is cautious: when it isn't sure, it asks you instead of guessing.
-
-## Payment-app notifications
-
-Off by default and separate from bank texts. If you switch on **Read UPI app notifications**, Android sends you to its *Notification access* screen, where you allow Leftover. Leftover then:
-
-- **Looks only at the apps you tick** in a short list (Google Pay, PhonePe, Paytm, BHIM, CRED, Navi, super.money). A notification from any other app is dropped by its package name before its text is touched.
-- **Reads each notification once**, keeps only the amount, who it was, and the time, and drops the text. Nothing leaves the phone.
-- **Treats each app like a bank sender.** Until you trust an app, everything it sends waits in the review queue. If your bank also texts the same payment, you get one entry, not two.
-- You can turn it off, or withdraw Notification access in Android settings, at any time.
+**If you used bank-text tracking in an older version:** the payments it saved stay as ordinary entries, and anything still waiting stays in the review queue. The names of the banks that texted you, and short fingerprints of texts already read, may still be in the database on your phone; they aren't used for anything now. To remove all of it, use **Settings → Rules and other apps → Delete payments from texts and apps**. Entries you typed yourself are never touched.
 
 ## Reminders
 
@@ -107,7 +88,7 @@ If you switch on **Accept entries from other apps**, a `leftover://capture` link
 - **Passphrase protection.** If you set a passphrase, the file is encrypted with AES-256-GCM, with a key derived from your passphrase (PBKDF2-HMAC-SHA256, 310,000 rounds). Leftover cannot recover a lost passphrase, because it never leaves your head: the app stores only a key wrapped by the Android Keystore so scheduled backups can run. Without a passphrase the file is plain text that anyone can read, and the screen says so before you save.
 - **Automatic backups.** You can pick a folder and a schedule. Leftover writes dated files there and keeps the newest five.
 - **Restore** replaces what is on the phone. If the file can't be read or the passphrase is wrong, nothing changes.
-- Not included: bank-text senders and waiting items, and phone-specific settings (tracking switches, notification access, app lock, reminders).
+- Not included: waiting items in the review queue, and phone-specific settings (app lock, reminders).
 
 ## Importing from a file
 

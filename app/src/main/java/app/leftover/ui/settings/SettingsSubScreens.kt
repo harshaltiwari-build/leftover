@@ -44,7 +44,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.leftover.BuildConfig
@@ -228,16 +227,10 @@ fun PrivacyScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     fun granted(permission: String) = ContextCompat.checkSelfPermission(context, permission) == android.content.pm.PackageManager.PERMISSION_GRANTED
     var mic by remember { mutableStateOf(granted(Manifest.permission.RECORD_AUDIO)) }
-    var sms by remember { mutableStateOf(granted(Manifest.permission.RECEIVE_SMS)) }
-    var readSms by remember { mutableStateOf(granted(Manifest.permission.READ_SMS)) }
     var notifications by remember { mutableStateOf(Build.VERSION.SDK_INT < 33 || granted(Manifest.permission.POST_NOTIFICATIONS)) }
-    var listener by remember { mutableStateOf(NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)) }
     LifecycleResumeEffect(Unit) {
         mic = granted(Manifest.permission.RECORD_AUDIO)
-        sms = granted(Manifest.permission.RECEIVE_SMS)
-        readSms = granted(Manifest.permission.READ_SMS)
         notifications = Build.VERSION.SDK_INT < 33 || granted(Manifest.permission.POST_NOTIFICATIONS)
-        listener = NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
         onPauseOrDispose { }
     }
     SubPage("Permissions", onBack, "What Leftover can and can't access.", Scene.PERMISSIONS) {
@@ -251,15 +244,11 @@ fun PrivacyScreen(onBack: () -> Unit) {
         Column {
             Perm("Microphone", "Only while you tap Voice, to hear a spend you say aloud.", if (mic) "Allowed" else "Not allowed", mic)
             Divider()
-            Perm("Receive texts", "Sees new texts from bank-style senders only, never phone numbers. Used for automatic tracking.", if (sms) "Allowed" else "Not allowed", sms)
-            Divider()
-            Perm("Read texts", "Only when you tap Scan, or once after a restore to pick up bank texts since the backup.", if (readSms) "Allowed" else "Not allowed", readSms)
-            Divider()
             Perm("Internet", "Only for Sync, once you've signed in. Android gives this to every app that asks, without a question.", "Only for Sync", true)
             Divider()
-            Perm("Notifications", "Shows reminders and bank-text results.", if (notifications) "Allowed" else "Not allowed", notifications)
+            Perm("Notifications", "Shows the reminders you switch on.", if (notifications) "Allowed" else "Not allowed", notifications)
             Divider()
-            Perm("Notification access", "Lets Leftover read notices from payment apps you choose. Off unless you turn it on.", if (listener) "On" else "Off", listener)
+            Perm("Text messages", "Leftover can't read your SMS or other apps' notifications. Share a payment text or screenshot to Leftover instead.", "Never", true)
         }
         LButton("Open Android settings", {
             context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

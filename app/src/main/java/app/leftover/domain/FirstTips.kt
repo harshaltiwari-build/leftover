@@ -11,7 +11,7 @@ enum class TipPage(val tips: List<Tip>) {
             Tip("Add a spend", "Amount, category, done. You can also share a payment screenshot to Leftover.", Mood.HAPPY, "add"),
             Tip("Or just say it", "“Chai 20 and auto 80” becomes two entries, each with its own category.", Mood.CHEERING, "voice"),
             Tip("One question, one page", "Money is where it went. Plan is what's coming. People is who owes whom.", Mood.CALM, "bar"),
-            Tip("Everything else", "Your picture opens Settings: bank texts, backup, app lock and your character.", Mood.HAPPY, "profile"),
+            Tip("Everything else", "Your picture opens Settings: sync, backup, app lock and your character.", Mood.HAPPY, "profile"),
         ),
     ),
     MONEY(listOf(Tip("Where it went", "Every entry, day by day. Swipe one right to change its category, or left to delete it. Reports has the charts.", Mood.HAPPY))),

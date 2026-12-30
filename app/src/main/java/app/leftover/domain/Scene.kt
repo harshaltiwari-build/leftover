@@ -34,7 +34,7 @@ enum class Scene(val buddy: Buddy, val mood: Mood, /** Lives at the top of a pag
     APP_LOCK(Buddy.TALA, Mood.HAPPY, true),
     COLOURS(Buddy.RANG, Mood.HAPPY, true),
     ABOUT(Buddy.DIYA, Mood.HAPPY, true),
-    BANK_SMS(Buddy.RING, Mood.HAPPY, true),
+    OTHER_APPS(Buddy.RING, Mood.HAPPY, true),
     AUTOPAY(Buddy.AUTO, Mood.HAPPY, true),
 
     // Money
@@ -67,9 +67,8 @@ enum class Scene(val buddy: Buddy, val mood: Mood, /** Lives at the top of a pag
     GROUP_TOTALS(Buddy.PAV, Mood.CALM),
     SETTLED(Buddy.LADDU, Mood.CHEERING),
 
-    // Bank texts, copies and the rest
+    // Copies and the rest
     CAUGHT_UP(Buddy.LADDU, Mood.CHEERING),
-    BANK_TEXTS(Buddy.RING, Mood.CALM),
     REMINDERS(Buddy.GHANTI, Mood.HAPPY, true),
     RULES(Buddy.MIRCHI, Mood.CALM, true),
     HISTORY(Buddy.CHITTHI, Mood.HAPPY, true),

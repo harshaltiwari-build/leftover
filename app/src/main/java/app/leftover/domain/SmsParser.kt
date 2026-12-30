@@ -1,6 +1,5 @@
 package app.leftover.domain
 
-import java.security.MessageDigest
 
 enum class SmsKind { DEBIT, CREDIT }
 
@@ -20,8 +19,6 @@ data class ParsedSms(
     val possibleTransfer: Boolean,
     val confidence: Confidence,
 ) {
-    /** Key used to remember which account or card this text belongs to. */
-    val accountKey: String? get() = last4?.let { (if (isCard) "card:" else "acct:") + it }
 }
 
 /**
@@ -30,32 +27,6 @@ data class ParsedSms(
  * then asks the user instead of guessing. Bank wording varies, so this is a heuristic, not a guarantee.
  */
 object SmsParser {
-    private val senderShape = Regex("^(?:[A-Za-z]{2}-)?[A-Za-z][A-Za-z0-9]{2,10}(?:-[A-Za-z])?$")
-    private val senderPrefix = Regex("^[A-Za-z]{2}-")
-    private val senderSuffix = Regex("-[A-Za-z]$")
-
-    /**
-     * Banks and wallets send from named headers such as `AX-HDFCBK-S`. People send from phone numbers.
-     * Only named headers are ever read, so personal chats are never touched.
-     */
-    fun isTransactionalSender(address: String): Boolean = senderShape.matches(address.trim())
-
-    /** `AX-HDFCBK-S` and `VM-HDFCBK` are the same bank, so both become `HDFCBK`. */
-    fun senderKey(address: String): String {
-        val trimmed = address.trim()
-        val withoutPrefix = if (trimmed.contains('-')) trimmed.replace(senderPrefix, "") else trimmed
-        return withoutPrefix.replace(senderSuffix, "").uppercase()
-    }
-
-    enum class Skipped { OTP, PROMO }
-
-    /** Why a text from a named sender was set aside rather than read as a payment, for the "what we skipped" count. */
-    fun skipKind(body: String): Skipped? = when {
-        otp.containsMatchIn(body) -> Skipped.OTP
-        promo.containsMatchIn(body) -> Skipped.PROMO
-        else -> null
-    }
-
     private val otp = Regex("(?i)\\b(otp|one[- ]time (?:password|pin)|verification code|do not share|never share|cvv|passcode|login code)\\b")
     private val failed = Regex("(?i)\\b(declined|failed|unsuccessful|reversed|could not|not processed|insufficient)\\b")
     private val reminder = Regex("(?i)(\\bis due\\b|\\bdue on\\b|\\bmin(?:imum)? (?:amount )?due\\b|\\btotal (?:amount )?due\\b|\\bbill (?:is )?generated\\b|\\bstatement\\b)")
@@ -164,15 +135,4 @@ object SmsParser {
 
     private const val MAX_PAISE = 10_00_00_000L * 100
 
-    /**
-     * A short fingerprint that stays the same when the same text is seen twice (live and during a scan).
-     * Texts with a reference number match whatever the time; others match only when they arrive within [windowMillis].
-     */
-    fun fingerprint(sender: String, parsed: ParsedSms): String {
-        val basis = listOf(sender, parsed.amount, parsed.last4.orEmpty(), parsed.reference ?: parsed.merchant.lowercase(), parsed.kind).joinToString("|")
-        val digest = MessageDigest.getInstance("SHA-256").digest(basis.toByteArray())
-        return digest.take(8).joinToString("") { "%02x".format(it) }
-    }
-
-    const val windowMillis = 2 * 60_000L
 }

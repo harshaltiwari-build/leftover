@@ -74,7 +74,7 @@ object ScreenshotAutoSave {
         return ledger.transactions.count { it.source == TxSource.SCAN && java.time.Instant.ofEpochMilli(it.createdAt).atZone(zone).toLocalDate() == day }
     }
 
-    /** Same amount within a day either side, or the same payment reference anywhere: most likely already logged, maybe from a bank text. */
+    /** Same amount within a day either side, or the same payment reference anywhere: most likely already logged. */
     internal fun alreadyHave(amount: Paise, date: LocalDate, reference: String, ledger: Ledger, zone: ZoneId): Boolean {
         val ref = reference.filter(Char::isDigit).takeIf { it.length >= 8 }
         return ledger.transactions.any { tx ->
