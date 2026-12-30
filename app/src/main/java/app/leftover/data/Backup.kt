@@ -90,7 +90,9 @@ object BackupCodec {
     const val FORMAT = "leftover-backup"
     const val VERSION = 1
 
-    fun encode(data: BackupData, exportedAt: Long): String = JSONObject().apply {
+    fun encode(data: BackupData, exportedAt: Long): String = toJson(data, exportedAt).toString()
+
+    internal fun toJson(data: BackupData, exportedAt: Long): JSONObject = JSONObject().apply {
         put("format", FORMAT)
         put("version", VERSION)
         put("exportedAt", exportedAt)
@@ -184,7 +186,7 @@ object BackupCodec {
             JSONObject().put("id", i.id).put("name", i.name).put("at", i.at).put("keptBalances", i.keptBalances).putOpt("groupId", i.groupId)
                 .put("madeGroup", i.madeGroup).put("people", i.people).put("categories", i.categories)
         })
-    }.toString()
+    }
 
     fun decode(text: String): BackupData {
         val root = try {
@@ -195,8 +197,19 @@ object BackupCodec {
         if (root.optString("format") != FORMAT) throw BackupException("That file isn't a Leftover backup.")
         if (root.optInt("version", 0) > VERSION) throw BackupException("This backup is from a newer version of Leftover. Update the app and try again.")
         try {
-            val s = root.getJSONObject("settings")
-            val data = BackupData(
+            if (!root.has("settings")) throw JSONException("no settings")
+            val data = read(root)
+            if (data.accounts.isEmpty()) throw BackupException("This backup is empty, so there is nothing to restore.")
+            return data
+        } catch (e: JSONException) {
+            throw BackupException("This backup is damaged and can't be read.")
+        }
+    }
+
+    /** The records in [root], whichever are there. Sync reads single records through this, so both use one set of rules. */
+    internal fun read(root: JSONObject): BackupData {
+            val s = root.optJSONObject("settings") ?: JSONObject()
+            return BackupData(
                 exportedAt = root.optLong("exportedAt", 0L),
                 settings = BackupSettings(
                     name = s.optString("name"),
@@ -285,11 +298,6 @@ object BackupCodec {
                     ImportEntity(o.getLong("id"), o.optString("name"), o.optLong("at"), o.optBoolean("keptBalances"), o.longOrNull("groupId"), o.optBoolean("madeGroup"), o.optString("people"), o.optString("categories"))
                 },
             )
-            if (data.accounts.isEmpty()) throw BackupException("This backup has no accounts, so there is nothing to restore.")
-            return data
-        } catch (e: JSONException) {
-            throw BackupException("This backup is damaged and can't be read.")
-        }
     }
 
     private fun <T> array(items: List<T>, encode: (T) -> JSONObject): JSONArray = JSONArray().also { out -> items.forEach { out.put(encode(it)) } }

@@ -242,9 +242,9 @@ fun PrivacyScreen(onBack: () -> Unit) {
     }
     SubPage("Permissions", onBack, "What Leftover can and can't access.", Scene.PERMISSIONS) {
         Card(color = c.lavender, bordered = false, padding = PaddingValues(16.dp)) {
-            Text("Everything stays on this phone", style = Type.bodyExtra, color = c.lavenderInk)
+            Text("Your entries stay on this phone unless you sync", style = Type.bodyExtra, color = c.lavenderInk)
             Text(
-                "Leftover has no accounts and no servers, and no internet permission: it can't go online at all. Your entries never leave the phone, and the file they're kept in is encrypted. You can take any permission back in Android settings.",
+                "Leftover goes online only for Sync, and only after you sign in to it. Until then it makes no connection at all. The file your entries are kept in is encrypted, and synced entries are locked before they leave the phone. You can take any permission back in Android settings.",
                 style = Type.caption, color = c.lavenderMuted, modifier = Modifier.padding(top = 6.dp),
             )
         }
@@ -254,6 +254,8 @@ fun PrivacyScreen(onBack: () -> Unit) {
             Perm("Receive texts", "Sees new texts from bank-style senders only, never phone numbers. Used for automatic tracking.", if (sms) "Allowed" else "Not allowed", sms)
             Divider()
             Perm("Read texts", "Only when you tap Scan, or once after a restore to pick up bank texts since the backup.", if (readSms) "Allowed" else "Not allowed", readSms)
+            Divider()
+            Perm("Internet", "Only for Sync, once you've signed in. Android gives this to every app that asks, without a question.", "Only for Sync", true)
             Divider()
             Perm("Notifications", "Shows reminders and bank-text results.", if (notifications) "Allowed" else "Not allowed", notifications)
             Divider()
@@ -296,7 +298,7 @@ fun AboutScreen(onBack: () -> Unit) {
             Divider()
             About("Font", "Figtree, under the SIL Open Font Licence.")
             Divider()
-            About("Your data", "Never sold, never shared, never uploaded. There is no account to delete because there is no account.")
+            About("Your data", "Never sold and never shared. It leaves this phone only if you turn on Sync, and then only in a form nobody else can open.")
         }
     }
 }
@@ -318,7 +320,7 @@ private fun About(title: String, text: String, onClick: (() -> Unit)? = null) {
 
 /** A page of its own, with the safe choice first. A backup is one tap away before anything is removed. */
 @Composable
-fun DeleteDataScreen(snapshot: Snapshot, onBack: () -> Unit, onBackup: () -> Unit, onDelete: () -> Unit) {
+fun DeleteDataScreen(snapshot: Snapshot, synced: Boolean = false, onBack: () -> Unit, onBackup: () -> Unit, onDelete: () -> Unit) {
     val c = Leftover.colors
     var understood by rememberSaveable { mutableStateOf(false) }
     val backedUp = snapshot.settings.lastBackupAt > 0
@@ -330,6 +332,7 @@ fun DeleteDataScreen(snapshot: Snapshot, onBack: () -> Unit, onBackup: () -> Uni
                 else "You haven't made a backup. Save one first if you might want this data again.",
                 style = Type.caption, color = c.muted, modifier = Modifier.padding(top = 8.dp),
             )
+            if (synced) Text("This phone stops syncing first. Your synced copy and other devices keep everything. To remove the synced copy as well, delete it in Sync before this.", style = Type.caption, color = c.muted, modifier = Modifier.padding(top = 8.dp))
         }
         LButton("Keep my data", onBack)
         LButton("Back up first", onBackup, kind = ButtonKind.Outline)

@@ -4,7 +4,7 @@ export interface Env { ASSETS: Fetcher; VAULTS: DurableObjectNamespace<UserVault
 type Change = { name: string; base: number; blob: string }
 type Remote = { name: string; rev: number; blob: string }
 
-const LIMITS = { blob: 12_000, batch: 200, rows: 60_000, bytes: 60_000_000, devices: 20, tries: 10 }
+const LIMITS = { blob: 64_000, batch: 200, rows: 60_000, bytes: 60_000_000, devices: 20, tries: 10 }
 const DAY = 86_400_000, SESSION = 180 * DAY, PAUSE = 15 * 60_000
 const enc = new TextEncoder()
 const b64 = (b: ArrayBuffer | Uint8Array) => btoa(String.fromCharCode(...new Uint8Array(b as ArrayBuffer))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')

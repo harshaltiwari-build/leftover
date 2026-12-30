@@ -550,9 +550,12 @@ class LeftoverRepository(private val db: LeftoverDatabase, private val settingsR
     // ---- backup and restore ----
 
     /** Everything the user entered, as the text of a backup file. */
-    suspend fun exportBackup(): String {
+    suspend fun exportBackup(): String = BackupCodec.encode(everything(), System.currentTimeMillis())
+
+    /** Every record, in the shape a backup and sync both use. */
+    suspend fun everything(): BackupData {
         val settings = settingsRepository.settings.first()
-        val data = BackupData(
+        return BackupData(
             settings = BackupSettings(settings.name, settings.paydayDay, settings.incomeType, settings.usualIncome, settings.hideBalances, settings.themeMode, settings.billReminders, settings.irregularIncome, settings.voiceLanguage, settings.upiId, yearTarget = settings.yearTarget, yearTargetYear = settings.yearTargetYear),
             accounts = db.accounts().all(), categories = db.categories().all(), transactions = db.transactions().all(), goals = db.goals().all(),
             bills = db.bills().all(), wishes = db.wishlist().all(), people = db.shared().allPeople(), groups = db.shared().allGroups(),
@@ -560,7 +563,6 @@ class LeftoverRepository(private val db: LeftoverDatabase, private val settingsR
             emis = db.emis().all(), rules = db.more().allRules(), tags = db.more().allTags(), txTags = db.more().allTxTags(),
             templates = db.more().allTemplates(), perks = db.more().allPerks(), challenges = db.more().allChallenges(), recurring = db.more().allRecurring(), imports = db.imports().all(), changes = db.more().allChanges(),
         )
-        return BackupCodec.encode(data, System.currentTimeMillis())
     }
 
     /** A backup ready to save: sealed with the user's passphrase key when protection is on. */
@@ -589,7 +591,10 @@ class LeftoverRepository(private val db: LeftoverDatabase, private val settingsR
     suspend fun restoreBackup(data: BackupData) {
         withContext(Dispatchers.IO) {
             db.withTransaction {
+                // Sync's own notes stay, so a restored backup reaches the other devices as changes instead of cutting them off.
+                val synced = db.sync().rows(); val facts = db.sync().facts()
                 db.clearAllTables()
+                db.sync().save(synced); db.sync().saveFacts(facts)
                 db.categories().insertAll(data.categories)
                 db.accounts().insertAll(data.accounts)
                 db.transactions().insertAll(data.transactions)

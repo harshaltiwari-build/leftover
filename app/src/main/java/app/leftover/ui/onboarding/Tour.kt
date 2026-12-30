@@ -83,7 +83,7 @@ private val tour = listOf(
     TourPage(Buddy.CUTTING, "Add it in seconds", "Type it, say it, or share a payment screenshot. Leftover picks the category and the logo.") { AddDemo(it) },
     TourPage(Buddy.GHADI, "Nothing sneaks up on you", "Rent, recharges and EMIs show up before they're due, and goals grow a little every payday.") { ComingDemo(it) },
     TourPage(Buddy.NOTE, "Split without the chasing", "Leftover remembers who owes whom. Friends don't need the app: they scan a UPI QR and it's settled.") { SplitDemo(it) },
-    TourPage(Buddy.TIJORI, "It stays on this phone", "Leftover can't go online, so nobody else sees your money. Back it up yourself whenever you like.") { PrivateDemo(it) },
+    TourPage(Buddy.TIJORI, "Only you can see it", "Nobody else sees your money. Back it up yourself, or turn on Sync to have it on all your devices.") { PrivateDemo(it) },
 )
 
 /** What Leftover does, one page each, with one of the characters showing it. Opens on the first run and again from Settings. */
@@ -241,7 +241,7 @@ private fun SplitDemo(progress: () -> Float) {
 private fun PrivateDemo(progress: () -> Float) {
     val c = Leftover.colors
     val facts: List<Pair<ImageVector, String>> = listOf(
-        LeftoverIcons.Shield to "No internet permission at all", LeftoverIcons.Person to "No account, no bank login", LeftoverIcons.EyeOff to "No ads, nothing tracked", LeftoverIcons.Lock to "Opens with your fingerprint, if you like",
+        LeftoverIcons.Shield to "Never online unless you sync", LeftoverIcons.Person to "No bank login, account optional", LeftoverIcons.EyeOff to "No ads, nothing tracked", LeftoverIcons.Lock to "Opens with your fingerprint, if you like",
     )
     facts.forEachIndexed { i, (icon, text) ->
         Row(Modifier.comes(progress, i).fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {

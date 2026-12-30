@@ -14,6 +14,10 @@ object Routes {
     /** The same tour, opened again from Settings. */
     const val TOUR = "settings/tour"
     const val CHARACTERS = "settings/characters"
+    const val SYNC = "settings/sync"
+
+    /** Signing in from the first screen, before anything is set up. */
+    const val JOIN = "join"
 
     const val HOME = "home"
     const val LEFT = "home/left"

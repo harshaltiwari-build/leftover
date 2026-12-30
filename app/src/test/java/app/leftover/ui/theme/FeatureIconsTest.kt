@@ -24,7 +24,7 @@ class FeatureIconsTest {
         "settings", FeatureIcons.settings,
         listOf(
             "Payday and income", "Theme", "Colours", "Characters", "Notifications", "Voice language", "App lock", "Hide balance", "Permissions",
-            "Bank SMS", "Payment screenshots", "Storage and backup", "Bring in your history", "Delete all data", "How Leftover works", "Website and updates", "About Leftover",
+            "Sync", "Bank SMS", "Payment screenshots", "Storage and backup", "Bring in your history", "Delete all data", "How Leftover works", "Website and updates", "About Leftover",
         ),
     )
 

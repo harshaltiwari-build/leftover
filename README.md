@@ -4,7 +4,7 @@
 
 <p align="center"><b>Know where your money goes. Track it quickly. Save for what matters.</b></p>
 
-<p align="center"><a href="https://harshaltiwari-build.github.io/leftover/">Website</a> · <a href="https://github.com/harshaltiwari-build/leftover/releases/latest">Download for Android</a></p>
+<p align="center"><a href="https://harshaltiwari-build.github.io/leftover/">Website</a> · <a href="https://github.com/harshaltiwari-build/leftover/releases/latest">Download for Android</a> · <a href="https://leftover.harshaltiwari.xyz">Web app for iPhone and computer</a></p>
 
 <p align="center">
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/app/home-dark.webp"><img src="docs/img/app/home-light.webp" alt="Today, with what you have spent this cycle and a bar for each day" width="23%"></picture>
@@ -13,16 +13,17 @@
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/app/insights-dark.webp"><img src="docs/img/app/insights-light.webp" alt="Reports" width="23%"></picture>
 </p>
 
-Leftover is a free, open-source Android money app for students, first-job earners and freelancers in India. It shows **what you've spent**, day by day, and right under it **what's left until payday**: the money you can still use after bills, card dues and goal savings are set aside.
+Leftover is a free, open-source money app for Android, iPhone and computer, made for students, first-job earners and freelancers in India. It shows **what you've spent**, day by day, and right under it **what's left until payday**: the money you can still use after bills, card dues and goal savings are set aside.
 
-- **Offline-first and private.** Everything lives in a database on your phone. No account, no bank login, no analytics, no ads.
+- **Offline-first and private.** Everything lives in a database on your phone. No bank login, no analytics, no ads.
+- **On every device, if you want.** The [web app](https://leftover.harshaltiwari.xyz) installs on iPhone, Mac and Windows. Sign in with one email and password and the devices stay the same by themselves. Entries are encrypted on your device first, so the server can't read them.
 - **Built around payday, not the calendar.** Budgets, goals and comparisons follow your pay cycle.
 - **Trustworthy accounting.** Transfers between your accounts and credit-card repayments are never counted as spending; refunds reduce spending; money friends owe you isn't counted until it arrives.
 - **Every number can show its maths.** Tap **How?** on Today to see exactly where the amount left until payday comes from.
 
 **Website:** [harshaltiwari-build.github.io/leftover](https://harshaltiwari-build.github.io/leftover/)
 
-> **Status: early (v0.11.2).** The core app works end to end. See the [roadmap](ROADMAP.md) for what's next.
+> **Status: early (v0.12.0).** The core app works end to end. See the [roadmap](ROADMAP.md) for what's next.
 
 ## What's in v0.11
 
@@ -76,7 +77,9 @@ app/src/main/java/app/leftover/
   domain/   Pure Kotlin: money, pay cycles, Left to spend, ledger, goals, insights.
             No Android imports, fully unit-tested.
   data/     Room database, DataStore settings, the repository that joins them.
+  sync/     Optional sync: encryption, the server's API, and working out what changed.
   ui/       Jetpack Compose screens, one package per area, plus the design system in ui/theme.
+web/        The installable web app (React) and the sync server (a Cloudflare Worker). See web/README.md.
 ```
 
 The accounting rules live in `domain/Ledger.kt` and are covered by `LedgerTest`. If you change how money is counted, change a test first.
@@ -95,11 +98,11 @@ The design lives in a Figma-style canvas with 45+ screens (foundations, onboardi
 
 ## Contributing
 
-Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first; the short version is: small focused pull requests, tests for any money logic, and keep the app offline and private.
+Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first; the short version is: small focused pull requests, tests for any money logic, and keep the app private and working offline.
 
 ## Privacy
 
-Your entries never leave your phone unless you export or back them up to a file yourself. The app has no internet permission at all; new versions come from the website. The full list of permissions and why each exists is in [PRIVACY.md](PRIVACY.md).
+The Android app goes online only for Sync, and only after you sign in to it. Synced entries are encrypted on your device with a key made from your password, so the server can't read them. Without Sync, your entries leave the phone only if you export or back them up yourself. The full list of permissions and why each exists is in [PRIVACY.md](PRIVACY.md).
 
 ## License
 

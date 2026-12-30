@@ -101,7 +101,7 @@ private fun backOut(x: Float): Float {
  * Returning users ([showWelcome] = false) get the same logo build, then a fade straight into the app.
  */
 @Composable
-fun LaunchScreen(showWelcome: Boolean, restoreError: String?, onGetStarted: () -> Unit, onRestore: () -> Unit, onFinished: () -> Unit) {
+fun LaunchScreen(showWelcome: Boolean, restoreError: String?, onGetStarted: () -> Unit, onSignIn: () -> Unit, onRestore: () -> Unit, onFinished: () -> Unit) {
     val reduceMotion = rememberReduceMotion()
     val end = when {
         reduceMotion -> 0f
@@ -125,7 +125,7 @@ fun LaunchScreen(showWelcome: Boolean, restoreError: String?, onGetStarted: () -
 
     BoxWithConstraints(Modifier.fillMaxSize().background(c.ground)) {
         if (showWelcome) {
-            WelcomeContent(progress = { index -> seg(t, T.WELCOME_START + index * 0.12f, T.WELCOME_START + 0.5f + index * 0.12f, easeOut) }, enabled = interactive, restoreError = restoreError, onGetStarted = onGetStarted, onRestore = onRestore)
+            WelcomeContent(progress = { index -> seg(t, T.WELCOME_START + index * 0.12f, T.WELCOME_START + 0.5f + index * 0.12f, easeOut) }, enabled = interactive, restoreError = restoreError, onGetStarted = onGetStarted, onSignIn = onSignIn, onRestore = onRestore)
         }
         // Coming back, the logo lifts away as Home's sheet rises to take its place.
         val leave = if (showWelcome) 0f else seg(t, T.RETURNING_END - 0.35f, T.RETURNING_END, easeOut)
@@ -252,7 +252,7 @@ private fun Lockup(t: Float, showWelcome: Boolean, maxWidth: Dp, maxHeight: Dp) 
  * pass `{ 1f }` to show it fully built.
  */
 @Composable
-fun WelcomeContent(progress: (Int) -> Float, enabled: Boolean, restoreError: String?, onGetStarted: () -> Unit, onRestore: () -> Unit) {
+fun WelcomeContent(progress: (Int) -> Float, enabled: Boolean, restoreError: String?, onGetStarted: () -> Unit, onSignIn: () -> Unit, onRestore: () -> Unit) {
     val c = Leftover.colors
     // A short phone, or large text: less air around the picture, so the words never touch the button.
     val short = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp / androidx.compose.ui.platform.LocalDensity.current.fontScale < 780
@@ -311,6 +311,7 @@ fun WelcomeContent(progress: (Int) -> Float, enabled: Boolean, restoreError: Str
             verticalArrangement = Arrangement.spacedBy(if (short) 4.dp else 12.dp),
         ) {
             LButton("Get started", onGetStarted, icon = LeftoverIcons.Arrow, enabled = enabled)
+            LButton("I already have an account", onSignIn, kind = ButtonKind.Outline, enabled = enabled, height = 48.dp)
             LButton("I've used Leftover before — restore", onRestore, kind = ButtonKind.Quiet, enabled = enabled, height = 48.dp)
             if (restoreError != null) {
                 Text(restoreError, style = Type.caption, color = c.emberText, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().clip(Radius.md).background(c.emberBg).padding(12.dp))
@@ -318,7 +319,7 @@ fun WelcomeContent(progress: (Int) -> Float, enabled: Boolean, restoreError: Str
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 Icon(LeftoverIcons.Lock, null, tint = c.muted, modifier = Modifier.size(14.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Your data stays on this phone.", style = Type.small, color = c.muted)
+                Text("Your data stays on this phone unless you sync.", style = Type.small, color = c.muted)
             }
         }
     }

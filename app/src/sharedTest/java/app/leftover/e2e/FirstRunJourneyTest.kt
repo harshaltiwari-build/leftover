@@ -34,7 +34,7 @@ class FirstRunJourneyTest : JourneyBase() {
             waitForText(it)
             navigate { compose.onNodeWithText("Next").performClick() }
         }
-        waitForText("It stays on this phone")
+        waitForText("Only you can see it")
         // Back goes one page back, not out of the tour.
         pressBack()
         compose.mainClock.advanceTimeBy(1_000)

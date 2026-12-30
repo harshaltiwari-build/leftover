@@ -92,7 +92,7 @@ fun SplitScreen(
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 SectionHeader("Friends", "Add friend", onAddPerson)
                 if (people.isEmpty()) {
-                    Text("Add the people you share costs with. Everything stays on this phone.", style = Type.caption, color = c.muted)
+                    Text("Add the people you share costs with. Nobody else sees them.", style = Type.caption, color = c.muted)
                 } else {
                     Column {
                         people.forEachIndexed { index, person ->

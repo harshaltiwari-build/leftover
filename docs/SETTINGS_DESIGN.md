@@ -65,7 +65,7 @@ Rows share one `SettingsRow(title, helper, value, onClick)` component. Warning r
 - **Automatic tracking:** master switch and status; review queue and 30-day scan; banks and wallets (trust per sender); capture rules; UPI app notifications with a per-app allow-list; entries from other apps by link (review queue only); delete SMS data.
 - **Money rhythm:** payday 1–31 plus last day of month; income type; usual income (respects Hide balances); irregular-income mode.
 - **Appearance and language:** theme; voice language.
-- **Privacy and permissions:** a plain list with live granted / not granted status (microphone, text messages, notifications, notification access, Internet: none) and a button to open Android's permission screen.
+- **Privacy and permissions:** a plain list with live granted / not granted status (microphone, text messages, notifications, notification access, Internet: only for Sync) and a button to open Android's permission screen.
 - **About:** version, GPL-3.0, source link as copyable text, font credit, what's new.
 
 ## 5. Wireframe
@@ -104,10 +104,10 @@ Settings
 
 - Hide balances: "Show ₹ •••• instead of amounts, everywhere in the app."
 - Never backed up: "You haven't backed up yet. If this phone is lost, so is your data."
-- Passphrase: "Pick a passphrase you'll remember. Leftover has no account, so we can't reset it for you."
+- Passphrase: "Pick a passphrase you'll remember. We can't reset it for you."
 - Restore: "Replaces everything on this phone with what's in the file."
 - Automatic tracking: "Add spends from bank texts. Leftover only reads texts from bank names, never from people."
-- Permissions: "You can take any permission back in Android settings. Leftover has no internet access at all."
+- Permissions: "You can take any permission back in Android settings. Leftover goes online only for Sync, after you sign in."
 - Delete: "This removes every account, entry, goal and bill from this phone. It can't be undone."
 
 ## 8. Build order

@@ -75,6 +75,7 @@ enum class Scene(val buddy: Buddy, val mood: Mood, /** Lives at the top of a pag
     HISTORY(Buddy.CHITTHI, Mood.HAPPY, true),
     HISTORY_IN(Buddy.POTLI, Mood.CHEERING),
     BACKUP(Buddy.TIJORI, Mood.HAPPY, true),
+    SYNC(Buddy.DABBA, Mood.HAPPY, true),
     LOCKED(Buddy.TIJORI, Mood.ASLEEP),
     PERMISSIONS(Buddy.NARIYAL, Mood.CALM, true),
     DELETING(Buddy.JHADU, Mood.WORRIED, true),

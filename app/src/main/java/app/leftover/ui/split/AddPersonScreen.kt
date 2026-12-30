@@ -52,7 +52,7 @@ fun AddPersonScreen(onClose: () -> Unit, onSave: (name: String, upiId: String?) 
             LabeledField("Name", name, "Rohan", { name = it.take(30) }, KeyboardType.Text, capitalize = true)
             LabeledField("UPI id (optional)", upi, "rohan@okhdfc", { upi = it.trim().take(60) }, KeyboardType.Email, error = upiError)
             Text(
-                "Saved only on this phone. With a UPI id, Settle up can make a QR with the amount filled in, for your UPI app. Without one, you can still record payments by hand.",
+                "Only you see this. With a UPI id, Settle up can make a QR with the amount filled in, for your UPI app. Without one, you can still record payments by hand.",
                 style = Type.small, color = c.muted,
             )
         }

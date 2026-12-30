@@ -365,7 +365,7 @@ private fun SmsIntro() {
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            Point(LeftoverIcons.Phone, "Read on this phone only", "Leftover has no internet permission, so no message can leave")
+            Point(LeftoverIcons.Phone, "Read on this phone only", "Messages are never sent anywhere, not even with Sync on")
             Point(LeftoverIcons.CheckCircle, "New places ask you first", "Clear spends at places you know are saved, with a note. You can make every one ask")
             Point(LeftoverIcons.EyeOff, "Only bank payments", "Codes, offers and chats are skipped")
         }

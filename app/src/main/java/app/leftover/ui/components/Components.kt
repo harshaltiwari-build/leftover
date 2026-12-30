@@ -55,6 +55,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -457,6 +458,8 @@ fun LabeledField(
     error: String? = null,
     capitalize: Boolean = false,
     password: Boolean = false,
+    /** What a password manager may fill in here. */
+    fill: androidx.compose.ui.autofill.ContentType? = null,
 ) {
     val c = Leftover.colors
     // Rupees get their commas as you type.
@@ -478,7 +481,7 @@ fun LabeledField(
                     keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else keyboard, capitalization = if (capitalize) KeyboardCapitalization.Words else KeyboardCapitalization.None),
                     visualTransformation = if (password) androidx.compose.ui.text.input.PasswordVisualTransformation() else if (rupees && value.all(Char::isDigit)) GroupedAmount else androidx.compose.ui.text.input.VisualTransformation.None,
                     // Screen readers announce the field by its label, not just "edit box".
-                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
+                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = label; if (fill != null) contentType = fill },
                 )
             }
         }

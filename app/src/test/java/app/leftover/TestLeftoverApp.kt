@@ -10,8 +10,12 @@ import androidx.work.testing.WorkManagerTestInitHelper
  * started in test mode here before the app schedules its reminders. Set in robolectric.properties; never shipped.
  */
 class TestLeftoverApp : LeftoverApp() {
+    // Never the real service: nowhere at all, unless a test runs a server of its own.
+    override val syncAddress get() = syncServer
     override fun onCreate() {
         WorkManagerTestInitHelper.initializeTestWorkManager(this, Configuration.Builder().setMinimumLoggingLevel(Log.WARN).setExecutor(SynchronousExecutor()).build())
         super.onCreate()
     }
+
+    companion object { @Volatile var syncServer = "http://127.0.0.1:9" }
 }

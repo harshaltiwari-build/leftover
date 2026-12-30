@@ -41,7 +41,12 @@ export const sync = async (local: Local, api: Api, keys: Keys): Promise<{ sent: 
     const mine = [...local.rows()].filter(r => r.dirty).slice(0, BATCH)
     if (!mine.length) break
     const names = new Map<string, Row>(), changes: Change[] = []
-    for (const r of mine) { const name = await nameOf(keys, r.t, r.id); names.set(name, r); changes.push({ name, base: r.rev, blob: await seal(keys, name, { t: r.t, id: r.id, d: r.d, at: r.at } satisfies Sealed) }) }
+    let size = 0
+    for (const r of mine) {
+      const name = await nameOf(keys, r.t, r.id), blob = await seal(keys, name, { t: r.t, id: r.id, d: r.d, at: r.at } satisfies Sealed)
+      if (changes.length && size + blob.length > 1_000_000) break
+      size += blob.length; names.set(name, r); changes.push({ name, base: r.rev, blob })
+    }
     const reply = await api.push(changes)
     if (reply.epoch !== local.epoch()) throw new StartedAgain()
     const agreed: Row[] = []

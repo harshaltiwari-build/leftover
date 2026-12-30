@@ -99,6 +99,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as LeftoverApp
     private val repository = app.repository
     private val settings = app.settings
+    val sync = app.sync
 
     /** Null until the first emission, so the launch animation can wait for real data. */
     val snapshot: StateFlow<Snapshot?> = repository.snapshot.stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -608,9 +609,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
 
+    /** The synced copy took the place of this phone's entries, so photos that belonged to those go too. */
+    suspend fun tidyAfterSyncedCopy() = ReceiptStore.deleteAll(app)
+
+    /** After signing in from the first screen: whether what arrived is enough to open the app, or it still needs setting up. */
+    fun afterJoining(then: (Boolean) -> Unit) = run { then(settings.settings.first().onboarded) }
+
     fun deleteEverything(then: () -> Unit) = run {
         AutoBackup.cancel(app)
-        repository.deleteEverything()
+        // Stops syncing first, so this never reaches the synced copy or your other devices.
+        sync.apart { repository.deleteEverything() }
         ReceiptStore.deleteAll(app)
         ProfilePhotoStore.deleteAll(app)
         then()

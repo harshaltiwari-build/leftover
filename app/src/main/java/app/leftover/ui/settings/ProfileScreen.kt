@@ -74,7 +74,7 @@ data class ProfileActions(
     val onRemovePhoto: () -> Unit = {},
 )
 
-/** Numbers about you and your money on this phone. There is no account: this is all worked out from your own entries. */
+/** Numbers about you and your money on this phone. This is all worked out here from your own entries. */
 private data class ProfileStats(
     val entries: Int,
     /** Entries per day since the first one, rounded. */
@@ -121,7 +121,7 @@ fun ProfileScreen(snapshot: Snapshot, actions: ProfileActions) {
 
     var draft by remember(s.name) { mutableStateOf(s.name) }
 
-    TitledPage("You", actions.onBack, "Your photo, name and numbers. All of it stays on this phone.", spacing = 24.dp, scene = app.leftover.domain.Scene.PROFILE) {
+    TitledPage("You", actions.onBack, "Your photo, name and numbers, worked out on this phone.", spacing = 24.dp, scene = app.leftover.domain.Scene.PROFILE) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 PhotoEditor(name, s.profilePhoto, actions)
                 LabeledField("Your name", draft, "Shown on Today", { draft = it.take(24) }, KeyboardType.Text, capitalize = true)
@@ -192,7 +192,7 @@ fun ProfileScreen(snapshot: Snapshot, actions: ProfileActions) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("This profile lives on your phone", style = Type.bodyExtra, color = c.ink)
                     Text(
-                        "No account, no bank login, no ads. Leftover has no internet permission, so your name and numbers go nowhere unless you back them up or export.",
+                        "No bank login, no ads. Your name and numbers go nowhere unless you back them up, export them or turn on Sync.",
                         style = Type.caption, color = c.muted,
                     )
                     if (backedUp == null || backedUp > 30) {

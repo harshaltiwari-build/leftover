@@ -58,6 +58,7 @@ import app.leftover.ui.components.SheetPage
 import app.leftover.ui.components.TileGrid
 import app.leftover.ui.components.TitledPage
 import app.leftover.ui.lock.AppLock
+import app.leftover.ui.sync.label
 import app.leftover.ui.lock.PinDots
 import app.leftover.ui.lock.PinPad
 import app.leftover.ui.lock.PinSetupDialog
@@ -103,6 +104,7 @@ data class SettingsActions(
     val onOpenCategories: () -> Unit,
     val onSetPayday: (Int) -> Unit = {},
     val onOpenRhythm: () -> Unit,
+    val onOpenSync: () -> Unit = {},
     val onOpenSms: () -> Unit,
     val onOpenReminders: () -> Unit,
     val onOpenLock: () -> Unit = {},
@@ -119,7 +121,7 @@ data class SettingsActions(
  * happens to your data. Everything deeper lives on its own page, one tap away.
  */
 @Composable
-fun SettingsScreen(snapshot: Snapshot, actions: SettingsActions) {
+fun SettingsScreen(snapshot: Snapshot, actions: SettingsActions, sync: app.leftover.sync.SyncView = app.leftover.sync.SyncView()) {
     val c = Leftover.colors
     val context = LocalContext.current
     val s = snapshot.settings
@@ -148,7 +150,7 @@ fun SettingsScreen(snapshot: Snapshot, actions: SettingsActions) {
                         Text(s.name.ifBlank { "You" }, style = Type.title, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                         Icon(LeftoverIcons.Pencil, null, tint = c.muted, modifier = Modifier.size(15.dp))
                     }
-                    Text("Everything stays on this phone", style = Type.caption, color = c.muted)
+                    Text(if (sync.state == app.leftover.sync.SyncState.OFF) "Everything stays on this phone" else "Synced with ${sync.email}", maxLines = 1, overflow = TextOverflow.Ellipsis, style = Type.caption, color = c.muted)
                 }
             }
         })
@@ -188,6 +190,10 @@ fun SettingsScreen(snapshot: Snapshot, actions: SettingsActions) {
 
         PlainGroup(
             "Your data",
+            {
+                val trouble = sync.state == app.leftover.sync.SyncState.SIGNED_OUT || sync.state == app.leftover.sync.SyncState.PROBLEM
+                PlainRow(icons.getValue("Sync"), "Sync", actions.onOpenSync, helper = if (sync.state == app.leftover.sync.SyncState.OFF) "The same entries on your iPhone, computer or another phone. Optional." else null, value = sync.label(), warning = trouble)
+            },
             {
                 val paused = s.smsTracking && !smsGranted
                 PlainRow(icons.getValue("Bank SMS"), "Bank SMS", actions.onOpenSms, value = if (paused) "Paused" else if (s.smsTracking || s.captureNotifications) "On" else "Off", warning = paused)

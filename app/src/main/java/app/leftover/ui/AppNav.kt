@@ -152,6 +152,7 @@ private fun Modifier.dropsStrayTaps(nav: NavHostController, entry: NavBackStackE
 fun AppNav(viewModel: AppViewModel) {
     val snapshot by viewModel.snapshot.collectAsState()
     val toast by viewModel.toast.collectAsState()
+    val syncView by viewModel.sync.view.collectAsState()
     val sheets = remember { SheetNavigator() }
     val nav = rememberNavController(sheets)
     val draft = remember { OnboardingDraft() }
@@ -230,7 +231,7 @@ fun AppNav(viewModel: AppViewModel) {
                     LaunchScreen(
                         showWelcome = !data.settings.onboarded,
                         restoreError = restoreError,
-                        onGetStarted = { nav.navigate(Routes.ONB_TOUR) },
+                        onGetStarted = { nav.navigate(Routes.ONB_TOUR) }, onSignIn = { nav.navigate(Routes.JOIN) },
                         onRestore = { pickBackup.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
                         onFinished = { nav.navigate(Routes.HOME) { popUpTo(Routes.LAUNCH) { inclusive = true } } },
                     )
@@ -607,7 +608,17 @@ fun AppNav(viewModel: AppViewModel) {
                             onOpenLock = { nav.navigate(Routes.LOCK) }, onOpenBackup = { nav.navigate(Routes.BACKUP) }, onOpenImport = { nav.navigate(Routes.IMPORT_CSV) },
                             onOpenPrivacy = { nav.navigate(Routes.PRIVACY) }, onOpenAppearance = { nav.navigate(Routes.APPEARANCE) }, onOpenAbout = { nav.navigate(Routes.ABOUT) },
                             onOpenDelete = { nav.navigate(Routes.DELETE) }, onOpenCharacters = { nav.navigate(Routes.CHARACTERS) }, onOpenTour = { nav.navigate(Routes.TOUR) },
+                            onOpenSync = { nav.navigate(Routes.SYNC) },
                         ),
+                        syncView,
+                    )
+                }
+                composable(Routes.SYNC) { app.leftover.ui.sync.SyncScreen(viewModel.sync, syncView, onBack = { nav.back() }, onUseSynced = viewModel::tidyAfterSyncedCopy) }
+                composable(Routes.JOIN) {
+                    app.leftover.ui.sync.SyncScreen(
+                        viewModel.sync, syncView, onBack = { nav.back() }, onUseSynced = viewModel::tidyAfterSyncedCopy, startWithSignIn = true,
+                        // An account with nothing in it yet still needs setting up, so that carries on here.
+                        onSignedIn = { viewModel.afterJoining { ready -> if (ready) nav.navigate(Routes.HOME) { popUpTo(0) } else nav.navigate(Routes.ONB_TOUR) { popUpTo(Routes.LAUNCH) } } },
                     )
                 }
                 composable(Routes.LOCK) {
@@ -621,7 +632,7 @@ fun AppNav(viewModel: AppViewModel) {
                 composable(Routes.PRIVACY) { PrivacyScreen(onBack = { nav.back() }) }
                 composable(Routes.ABOUT) { AboutScreen(onBack = { nav.back() }) }
                 composable(Routes.DELETE) {
-                    DeleteDataScreen(data, onBack = { nav.back() }, onBackup = { nav.navigate(Routes.BACKUP) }, onDelete = { viewModel.deleteEverything { nav.navigate(Routes.LAUNCH) { popUpTo(0) } } })
+                    DeleteDataScreen(data, synced = syncView.state != app.leftover.sync.SyncState.OFF, onBack = { nav.back() }, onBackup = { nav.navigate(Routes.BACKUP) }, onDelete = { viewModel.deleteEverything { nav.navigate(Routes.LAUNCH) { popUpTo(0) } } })
                 }
             }
         }

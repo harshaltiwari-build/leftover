@@ -22,6 +22,8 @@ class DatabaseUpgradeTest {
 
     @Test fun `version 12, as in 0_11_0, survives and entries can then keep a history`() = survives(12)
 
+    @Test fun `version 13, as in 0_11_1, survives and sync starts empty`() = survives(13)
+
     private fun survives(from: Int) {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val name = "upgrade-test.db"
@@ -55,6 +57,7 @@ class DatabaseUpgradeTest {
                 assertEquals(emptyList<Any>(), db.more().allChanges())
                 db.more().insertChanges(listOf(app.leftover.data.db.EntryChangeEntity(transactionId = 1, at = 9, what = "Amount", was = "₹1,800", now = "₹1,900")))
                 assertEquals("₹1,900", db.more().changesOf(1).single().now)
+                assertEquals(emptyList<Any>(), db.sync().rows()); assertEquals(emptyList<Any>(), db.sync().facts())
                 assertEquals(5_000_000L, perk.creditLimit); assertNull(perk.cashbackBps)
             }
         } finally { db.close(); context.deleteDatabase(name) }
