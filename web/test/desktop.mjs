@@ -57,6 +57,9 @@ try {
       if (r.length) bad.push([x, r]); await p.shot(`${tag}-${name(x)}`) } check(`every page lines up, ${tag}`, !bad.length, bad) }
   if (!process.env.QUICK) { await shoot('d-dark', 1440, 900, 'dark'); await shoot('d-laptop', 1100, 720, 'light'); await shoot('d-big', 1920, 1080, 'light'); await shoot('d-edge', 900, 700, 'light'); await shoot('d-phone', 390, 844, 'light') }
   await shoot('d', 1440, 900, 'light')
+  if (at.includes('localhost')) { // signed in, with an account only on this computer
+    await p.open('/sync'); await p.fill('Email', `desk${Date.now()}@example.com`); await p.fill('Password', 'four plain little words'); await p.tap('Create account and sync'); await p.see('Save your recovery code'); await p.tap('I’ve saved it'); await p.see('Synced'); await p.see('This device'); await shoot('d-in', 1440, 900, 'light', ['/sync'])
+  }
   check('no errors in the console', !problems.length, problems)
 } catch (e) { failed.push(String(e)); console.log('FAIL ', e) }
 console.log(`${passed} passed, ${failed.length} failed`); chrome.kill(); await wait(400); rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); process.exit(failed.length ? 1 : 0)
