@@ -10,7 +10,7 @@
     "test": "vitest run",
     "test:chrome": "node test/chrome.mjs",
     "build": "npm run check && vite build",
-    "deploy": "npm run build && wrangler deploy"
+    "deploy": "npm run build && wrangler deploy --env=\"\""
   },
   "dependencies": {
     "react": "^19.2.6",
