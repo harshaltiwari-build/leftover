@@ -27,6 +27,9 @@ export class Store implements Local {
   /** Called after a change made here, not one that arrived by sync. */
   onChange?: () => void
   constructor(private disk: Disk, private clock: () => number = Date.now) {}
+  private wrote = 0
+  /** Another tab changed something: read it all again, unless this tab saved in the meantime, when that has to be read too. */
+  async reload() { let n; do { n = this.wrote; const s = await this.disk.load(); if (n === this.wrote) { this.map = new Map(s.rows.map(r => [r.key, r])); this.facts = s.facts } } while (n !== this.wrote); this.rebuild() }
   async open() { const s = await this.disk.load(); s.rows.forEach(r => this.map.set(r.key, r)); this.facts = s.facts; this.rebuild(); return this }
 
   get book() { return this._book }
@@ -48,12 +51,12 @@ export class Store implements Local {
       before.unshift((old?.d ? [t, old.d] : [t, id, null]) as Write)
       rows.set(key, { key, t, id, d, at: this.stamp(old), rev: old?.rev ?? 0, dirty: true })
     }
-    await this.disk.save([...rows.values()]); rows.forEach((r, k) => this.map.set(k, r)); this.rebuild(); this.onChange?.()
+    this.wrote++; await this.disk.save([...rows.values()]); this.wrote++; rows.forEach((r, k) => this.map.set(k, r)); this.rebuild(); this.onChange?.()
     return async () => { await this.write(...before) }
   }
 
   fact<T>(k: string) { return this.facts[k] as T | undefined }
-  async setFacts(f: Record<string, unknown>) { await this.disk.save([], f); for (const [k, v] of Object.entries(f)) if (v === undefined) delete this.facts[k]; else this.facts[k] = v }
+  async setFacts(f: Record<string, unknown>) { this.wrote++; await this.disk.save([], f); this.wrote++; for (const [k, v] of Object.entries(f)) if (v === undefined) delete this.facts[k]; else this.facts[k] = v }
 
   rows() { return this.map.values() }
   get(key: string) { return this.map.get(key) }
@@ -64,11 +67,12 @@ export class Store implements Local {
     const f = seq == null ? undefined : { seq }
     // Something may have been changed here while the reply was on its way; that newer change stays.
     const keep = rows.filter(r => { const now = this.map.get(r.key); return !now?.dirty || r.dirty || now.at <= r.at })
-    await this.disk.save(keep, f); Object.assign(this.facts, f); keep.forEach(r => this.map.set(r.key, r)); if (keep.length) this.rebuild()
+    this.wrote++; await this.disk.save(keep, f); this.wrote++; Object.assign(this.facts, f); keep.forEach(r => this.map.set(r.key, r)); if (keep.length) this.rebuild()
   }
-  /** Before joining a synced copy: everything here counts as new to it. */
-  async rejoin(epoch: string) {
-    const rows = [...this.map.values()].map(r => ({ ...r, rev: 0, dirty: true })), f = { seq: 0, epoch }
+  /** Before joining a synced copy: everything here counts as new to it. With [yielding], settings and starter categories
+   *  give way to the synced ones, so a fresh set-up here never overwrites limits and names chosen on another device. */
+  async rejoin(epoch: string, yielding = false) {
+    const rows = [...this.map.values()].map(r => ({ ...r, rev: 0, dirty: true, at: yielding && (r.t === 'settings' || r.id.startsWith('start-')) ? 1 : r.at })), f = { seq: 0, epoch }
     await this.disk.save(rows, f); Object.assign(this.facts, f); rows.forEach(r => this.map.set(r.key, r))
   }
   /** Drops this device's records (not the synced ones), keeping how it's signed in when [facts] is given. */

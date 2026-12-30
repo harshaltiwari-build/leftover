@@ -1,0 +1,20 @@
+import { useRef, useState } from 'react'
+import { readBackup, replaceAll } from '../core/convert'
+import { parseRupees } from '../core/money'
+import { setUp } from '../core/ops'
+import { Buddy, Field, Rupee, Save, useApp } from './bits'
+import { PaydaySelect } from './settings'
+import { Google, SyncSteps } from './sync'
+
+/** First visit: start fresh, sign in to what's synced, or bring a backup from the phone. */
+export const Welcome = () => {
+  const { store, sync, view } = useApp(), [step, setStep] = useState(0), [name, setName] = useState(''), [day, setDay] = useState(1), [income, setIncome] = useState(''), [balance, setBalance] = useState(''), [budget, setBudget] = useState(''), file = useRef<HTMLInputElement>(null), [bad, setBad] = useState('')
+  const num = (s: string) => s ? parseRupees(s) : 0
+  if (['needs-passphrase', 'choose', 'new-passphrase'].includes(view.state)) return <main className="welcome"><div><Buddy n="tala" size={96} /><SyncSteps /></div></main>
+  if (view.state === 'syncing') return <main className="welcome"><div style={{ justifyItems: 'center', textAlign: 'center' }}><Buddy n="safar" size={110} yay /><h1>Bringing your entries</h1><p className="quiet">This takes a moment the first time.</p></div></main>
+  return <main className="welcome"><div>{step > 0 && <div className="steps" role="img" aria-label={`Step ${step} of 3`}>{[1, 2, 3].map(i => <i key={i} className={i <= step ? 'on' : ''} />)}</div>}
+    {step === 0 && <><Buddy n="penny" size={128} /><h1>See where your money goes.</h1><p className="quiet">And what’s left until payday. Built for people who earn once a month and want it to last.</p><button className="btn wide" onClick={() => setStep(1)}>Start</button><button className="btn plain wide" onClick={() => sync.signIn()}><Google />I already sync Leftover</button><button className="btn plain wide" onClick={() => file.current!.click()}>Bring in a backup</button><input ref={file} type="file" accept=".json,application/json" hidden onChange={async e => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; try { setBad(''); await replaceAll(store, readBackup(await f.text())) } catch (x) { setBad(x instanceof Error ? x.message : 'That file can’t be read.') } }} />{bad && <p className="warn" role="alert">{bad}</p>}<p className="quiet small">Free, no ads. No account needed: without sync, everything stays in this browser.</p></>}
+    {step === 1 && <form style={{ display: 'contents' }} onSubmit={e => { e.preventDefault(); setStep(2) }}><Buddy n="chitthi" size={96} /><h1>What should we call you?</h1><Field label="Your name"><input autoFocus value={name} maxLength={30} autoComplete="given-name" onChange={e => setName(e.target.value)} /></Field><button className="btn wide">Next</button></form>}
+    {step === 2 && <form style={{ display: 'contents' }} onSubmit={e => { e.preventDefault(); setStep(3) }}><Buddy n="panchang" size={96} /><h1>When’s payday?</h1><p className="quiet">Your month runs from one payday to the next.</p><Field label="Day of the month"><PaydaySelect value={day} set={setDay} /></Field><Field label="Usual income (optional)"><Rupee value={income} onChange={setIncome} /></Field><div className="two"><button type="button" className="btn plain" onClick={() => setStep(1)}>Back</button><button className="btn" disabled={num(income) == null}>Next</button></div></form>}
+    {step === 3 && <><Buddy n="batua" size={96} /><h1>How much do you have now?</h1><p className="quiet">A rough number is fine. You can change it any time.</p><Field label="In your main account"><Rupee value={balance} onChange={setBalance} autoFocus /></Field><Field label="Everyday budget each cycle (optional)"><Rupee value={budget} onChange={setBudget} /></Field><Save disabled={(num(balance) ?? -1) < 0 || num(budget) == null} act={() => setUp(store, { name, payday: day, income: num(income) ?? 0, balance: num(balance) ?? 0, budget: num(budget) ?? 0 })}>Open Leftover</Save><button className="btn plain wide" onClick={() => setStep(2)}>Back</button></>}</div></main>
+}
