@@ -6,12 +6,12 @@
   "assets": { "directory": "dist", "binding": "ASSETS", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*"] },
   "durable_objects": { "bindings": [{ "name": "VAULTS", "class_name": "UserVault" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["UserVault"] }],
-  "routes": [{ "pattern": "leftover.harshaltiwari.xyz", "custom_domain": true }],
+  // The address, leftover.harshaltiwari.xyz, is attached in Cloudflare under this Worker's Domains page. It stays put when a new version goes up.
   "workers_dev": false,
   "preview_urls": false,
   // Twenty tries a minute from one place, on top of the pause after ten wrong passwords. There are no secrets to set.
   "ratelimits": [{ "name": "TRIES", "namespace_id": "8801", "simple": { "limit": 20, "period": 60 } }],
   "observability": { "enabled": false },
   // For running on this computer only: the same thing without the real address.
-  "env": { "local": { "routes": [], "durable_objects": { "bindings": [{ "name": "VAULTS", "class_name": "UserVault" }] } } }
+  "env": { "local": { "durable_objects": { "bindings": [{ "name": "VAULTS", "class_name": "UserVault" }] } } }
 }

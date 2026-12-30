@@ -133,9 +133,11 @@ const account = (b: Partial<Account> | null): Account | null => { const vault = 
 const address = (x: unknown) => { const e = typeof x === 'string' ? x.trim().normalize('NFKC').toLowerCase() : ''; return e.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) ? e : null }
 
 /** Everything that works without being signed in: making an account, signing in, and getting back in with the recovery code. */
+/** Where a try came from. One home or phone can use a whole block of IPv6 addresses, so those count as one. */
+const place = (req: Request) => { const ip = req.headers.get('cf-connecting-ip') ?? 'none'; return ip.includes(':') ? ip.split(':').slice(0, 4).join(':') : ip }
 const door = async (at: string, req: Request, url: URL, env: Env): Promise<Response | null> => {
   if (!['POST /api/signup', 'POST /api/signin', 'POST /api/recover', 'POST /api/reset'].includes(at)) return null
-  if (env.TRIES && !(await env.TRIES.limit({ key: req.headers.get('cf-connecting-ip') ?? 'none' })).success) return fail(429, 'wait')
+  if (env.TRIES && !(await env.TRIES.limit({ key: place(req) })).success) return fail(429, 'wait')
   const b = await body<Partial<Account> & { email: string; app?: boolean; label?: string; code?: string }>(req, 4000), email = address(b?.email); if (!b || !email) return fail(400, 'bad request')
   const user = await sha(`leftover/${email}`), v = vaultOf(env, user)
   const enter = async (more: object) => {
