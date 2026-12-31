@@ -69,7 +69,7 @@ fun SplitScreen(
             else { Text(if (up) "You're owed" else "You owe", style = Type.small, color = c.muted, modifier = Modifier.travels(Travels.LABEL)); Amount(if (up) owed else owing, hidden, Type.h2, Modifier.travels(Travels.NUMBER), color = c.heroNumber) }
         },
         head = { c ->
-            Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f)) { app.leftover.ui.components.InkTitle("People", travels = fresh) }; app.leftover.ui.components.TitleBuddy(app.leftover.domain.Scene.PEOPLE) }
+            Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f)) { app.leftover.ui.components.InkTitle("People", travels = fresh) }; /* The three friends below are company enough. */ if (!fresh) app.leftover.ui.components.TitleBuddy(app.leftover.domain.Scene.PEOPLE) }
             if (!fresh) Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(if (up) "You're owed" else "You owe", style = Type.body, color = c.muted, modifier = Modifier.travels(Travels.LABEL))
             RollingAmount(if (up) owed else owing, hidden, Type.display48, color = c.heroNumber)

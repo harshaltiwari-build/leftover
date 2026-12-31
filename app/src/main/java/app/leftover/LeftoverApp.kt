@@ -25,7 +25,7 @@ open class LeftoverApp : Application() {
     val repository by lazy { LeftoverRepository(database, settings) }
 
     /** Where the web app and the sync service live. Tests point this at a server on the same computer. */
-    protected open val syncAddress get() = "https://leftover.harshaltiwari.xyz"
+    protected open val syncAddress get() = "https://${app.leftover.ui.settings.WEB_APP}"
     val sync by lazy { app.leftover.sync.SyncAccount(this, database, app.leftover.sync.SyncBook(database, repository, settings), app.leftover.sync.SyncServer({ syncAddress }, "Leftover-Android/${BuildConfig.VERSION_NAME}"), settings, appScope) }
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

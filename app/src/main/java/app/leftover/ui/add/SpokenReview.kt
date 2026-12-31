@@ -314,7 +314,7 @@ fun SpokenReview(
                     val left = snapshot.ledger.leftToSpend.left - spent + income
                     val said = if (only != null) (if (only.income) "Saved income ${Money.format(only.amount)}" else "Saved ${Money.format(only.amount)} · ${snapshot.categories.firstOrNull { it.id == only.categoryId }?.name.orEmpty()}")
                         else if (kept.size == 1) "Saved 1 entry" else "Saved ${kept.size} entries"
-                    onSave(txs, Toast(said, "${Money.format(left)} left to spend"))
+                    onSave(txs, Toast(said, if (snapshot.ledger.needsBalance) "Add your balance to see what's left" else "${Money.format(left)} left to spend"))
                 },
             )
         }

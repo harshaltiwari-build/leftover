@@ -89,12 +89,12 @@ internal fun CycleProgress(snapshot: Snapshot, hidden: Boolean) {
         Text(InsightText.comparison(insights.comparison, hidden), style = Type.title, color = c.ink)
         if (insights.comparison.hasHistory && insights.averageSpent > 0 && !hidden) {
             Spacer(Modifier.height(6.dp))
-            Text("Your usual full cycle is about ${Money.format(insights.averageSpent)}.", style = Type.caption, color = c.muted)
+            Text("Your usual full month is about ${Money.format(insights.averageSpent)}.", style = Type.caption, color = c.muted)
         }
         Spacer(Modifier.height(14.dp))
         // A line of zeros says nothing; the chart appears once two cycles have spending in them.
         if (insights.trend.count { it.spent > 0 } >= 2) TrendChart(insights, hidden)
-        else Text("Your trend appears here after your second cycle.", style = Type.caption, color = c.muted)
+        else Text("Your trend appears here after your second month.", style = Type.caption, color = c.muted)
     }
 }
 
@@ -139,7 +139,7 @@ internal fun CycleExtras(snapshot: Snapshot, hidden: Boolean) {
                 Text("Fees and charges", style = Type.title, color = c.ink)
                 Text(Money.display(feeTotal, hidden), style = Type.bodyExtra, color = c.ink)
             }
-            Text("Money that went to the bank this cycle, not to anything you bought.", style = Type.caption, color = c.muted, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
+            Text("Money that went to the bank this month, not to anything you bought.", style = Type.caption, color = c.muted, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
             fees.take(5).forEach { fee ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(fee.merchant.ifBlank { fee.note }, style = Type.bodyStrong, color = c.ink, modifier = Modifier.weight(1f), maxLines = 1)
@@ -155,12 +155,12 @@ internal fun CycleExtras(snapshot: Snapshot, hidden: Boolean) {
             Text("Your income, smoothed", style = Type.title, color = c.lavenderInk)
             Spacer(Modifier.height(6.dp))
             if (plan == null) {
-                Text("Log your income for a couple of cycles and Leftover will find your leanest month to plan on.", style = Type.caption, color = c.lavenderMuted)
+                Text("Log your income for a couple of months and Leftover will find your leanest month to plan on.", style = Type.caption, color = c.lavenderMuted)
             } else {
                 Text(
                     if (hidden) "Plan on your leanest recent month, and keep anything above it as a buffer for slow months."
-                    else "Plan on ${Money.format(plan.floor)} a cycle, your leanest of the last ${plan.cyclesUsed}. Your average is ${Money.format(plan.average)}. " +
-                        if (plan.extra > 0) "This cycle you're ${Money.format(plan.extra)} above the floor: set that aside as a buffer." else "This cycle hasn't passed the floor yet.",
+                    else "Plan on ${Money.format(plan.floor)} a month, your leanest of the last ${plan.cyclesUsed}. Your average is ${Money.format(plan.average)}. " +
+                        if (plan.extra > 0) "This month you're ${Money.format(plan.extra)} above the floor: set that aside as a buffer." else "This month hasn't passed the floor yet.",
                     style = Type.caption, color = c.lavenderMuted,
                 )
             }
@@ -180,7 +180,7 @@ private fun BudgetVsActual(snapshot: Snapshot, hidden: Boolean) {
     app.leftover.ui.components.Section {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("Budget vs actual", style = Type.title, color = c.ink)
-            Text("${(pace * 100).toInt()}% of the cycle gone", style = Type.smallBold, color = c.muted)
+            Text("${(pace * 100).toInt()}% of the month gone", style = Type.smallBold, color = c.muted)
         }
         Spacer(Modifier.height(10.dp))
         rows.forEach { (cat, spent) ->
@@ -218,7 +218,7 @@ private fun TrendChart(insights: Insights, hidden: Boolean) {
     val sight = rememberGrowOnSight(easing = Motion.settle)
     val max = (trend.maxOfOrNull { it.spent } ?: 0L).coerceAtLeast(1L).toFloat()
     val description = trend.joinToString("; ") { "${it.cycle.start.month.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)} ${if (hidden) "hidden" else Money.format(it.spent)}" }
-    Column(Modifier.semantics { contentDescription = "Spending per cycle: $description" }) {
+    Column(Modifier.semantics { contentDescription = "Spending per month: $description" }) {
         Canvas(sight.modifier.fillMaxWidth().height(110.dp)) {
             val stepX = if (trend.size > 1) size.width / (trend.size - 1) else size.width
             val points = trend.mapIndexed { i, t -> Offset(i * stepX, size.height - 8.dp.toPx() - (t.spent / max) * (size.height - 20.dp.toPx())) }
@@ -240,7 +240,7 @@ private fun TrendChart(insights: Insights, hidden: Boolean) {
         Spacer(Modifier.height(6.dp))
         val current = trend.firstOrNull { it.isCurrent }
         Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            if (current != null) Text("● this cycle ${Money.display(current.spent, hidden)} so far", style = Type.small, color = c.ink)
+            if (current != null) Text("● this month ${Money.display(current.spent, hidden)} so far", style = Type.small, color = c.ink)
             if (insights.averageSpent > 0) Text("┄ usual ${Money.display(insights.averageSpent, hidden)}", style = Type.small, color = c.muted)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -320,15 +320,15 @@ fun RecapScreen(snapshot: Snapshot, onClose: () -> Unit) {
 
     val hasData = spent > 0 || saved > 0
     val cards = listOf(
-        RecapCard("${cycle.start.dayOfMonth} ${cycle.start.month.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)} – ${cycle.end.dayOfMonth} ${cycle.end.month.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)}", "$monthName.", "Your cycle in money, in four cards.", "Tap through. Nothing is shared unless you choose to.", true),
+        RecapCard("${cycle.start.dayOfMonth} ${cycle.start.month.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)} – ${cycle.end.dayOfMonth} ${cycle.end.month.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)}", "$monthName.", "Your month in money, in four cards.", "Tap through. Nothing is shared unless you choose to.", true),
         RecapCard("You spent", if (hideAmounts) "—" else Money.format(spent), when {
             !hasData -> "Not enough data for a recap yet."
-            spentBefore <= 0 -> "Your first tracked cycle."
-            spent <= spentBefore -> if (hideAmounts) "Less than the cycle before." else "${Money.format(spentBefore - spent)} less than the cycle before."
-            else -> if (hideAmounts) "More than the cycle before." else "${Money.format(spent - spentBefore)} more than the cycle before."
-        }, "Recaps appear once you have a full cycle of entries.", false, accent = true),
+            spentBefore <= 0 -> "Your first tracked month."
+            spent <= spentBefore -> if (hideAmounts) "Less than the month before." else "${Money.format(spentBefore - spent)} less than the month before."
+            else -> if (hideAmounts) "More than the month before." else "${Money.format(spent - spentBefore)} more than the month before."
+        }, "Recaps appear once you have a full month of entries.", false, accent = true),
         RecapCard("Biggest category", top?.first?.name ?: "—", if (top == null) "No spending recorded." else if (hideAmounts) "${app.leftover.domain.sharePercent(top.second, spent)}% of spending" else "${Money.format(top.second)} · ${app.leftover.domain.sharePercent(top.second, spent)}% of spending", "", true),
-        RecapCard("Into your goals", if (hideAmounts) "—" else "+${Money.format(saved)}", if (saved > 0) "You moved money into goals this cycle." else "Nothing moved into goals this cycle.", if (hideAmounts) "Sharing shows percentages and counts only." else "Amounts will be visible to anyone you share with.", true),
+        RecapCard("Into your goals", if (hideAmounts) "—" else "+${Money.format(saved)}", if (saved > 0) "You moved money into goals this month." else "Nothing moved into goals this month.", if (hideAmounts) "Sharing shows percentages and counts only." else "Amounts will be visible to anyone you share with.", true),
     )
     val card = cards[index]
     val background = if (card.dark) c.hero else if (card.accent) c.lime else c.ground
@@ -363,19 +363,19 @@ fun RecapScreen(snapshot: Snapshot, onClose: () -> Unit) {
             LButton("Share my recap", {
                 val change = if (spentBefore > 0) ((spentBefore - spent) * 100 / spentBefore).toInt() else null
                 val text = "My Leftover recap for $monthName: " + when {
-                    hideAmounts && change != null -> "${kotlin.math.abs(change)}% ${if (change >= 0) "below" else "above"} the cycle before."
-                    hideAmounts -> "my first tracked cycle."
+                    hideAmounts && change != null -> "${kotlin.math.abs(change)}% ${if (change >= 0) "below" else "above"} the month before."
+                    hideAmounts -> "my first tracked month."
                     else -> "spent ${Money.format(spent)}, ${Money.format(saved)} into goals."
                 }
                 val share = app.leftover.domain.sharePercent(top?.second ?: 0L, spent)
                 val stats = listOf(
                     RecapStat(
                         "You spent",
-                        when { !hideAmounts -> Money.format(spent); change != null -> "${kotlin.math.abs(change)}% ${if (change >= 0) "less" else "more"}"; else -> "First cycle" },
-                        if (change == null) "My first tracked cycle" else if (change >= 0) "Less than the cycle before" else "More than the cycle before",
+                        when { !hideAmounts -> Money.format(spent); change != null -> "${kotlin.math.abs(change)}% ${if (change >= 0) "less" else "more"}"; else -> "First month" },
+                        if (change == null) "My first tracked month" else if (change >= 0) "Less than the month before" else "More than the month before",
                     ),
                     RecapStat("Biggest category", top?.first?.name ?: "—", if (top == null) "No spending recorded" else "$share% of spending"),
-                    RecapStat("Into my goals", if (hideAmounts) (if (saved > 0) "Saved" else "Not yet") else "+${Money.format(saved)}", if (saved > 0) "Moved money on payday" else "Next cycle"),
+                    RecapStat("Into my goals", if (hideAmounts) (if (saved > 0) "Saved" else "Not yet") else "+${Money.format(saved)}", if (saved > 0) "Moved money on payday" else "Next month"),
                 )
                 val period = "${cycle.start.dayOfMonth} ${cycle.start.month.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)} – ${cycle.end.dayOfMonth} ${cycle.end.month.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)}"
                 val image = runCatching { RecapImage.write(context, monthName, period, stats) }.getOrNull()

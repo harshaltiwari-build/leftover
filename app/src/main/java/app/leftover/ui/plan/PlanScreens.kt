@@ -113,7 +113,6 @@ fun PlanScaffold(title: String = "Plan", current: String, onSelectTab: (String) 
             else Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 BackButton({ onSelectTab(Routes.PLAN) })
                 Text(name, style = Type.h2, color = c.ink, modifier = Modifier.weight(1f).travelsAsTitle())
-                app.leftover.ui.components.TitleBuddy(if (current == Routes.GOALS) app.leftover.domain.Scene.ALL_GOALS else app.leftover.domain.Scene.RECURRING)
                 action?.invoke()
             }
             // The page's one big number.
@@ -138,16 +137,16 @@ private fun BudgetForm(snapshot: Snapshot, first: Boolean, hidden: Boolean, onSe
     val typed = MonthlyBudget.parseInput(input) ?: 0L
     val tooBig = typed == 0L && input.trimStart('0').isNotEmpty()
     Card(shape = Radius.xl, padding = PaddingValues(18.dp)) {
-        Text(if (first) "How much do you want to spend this cycle?" else "Change your spending budget", style = Type.h2, color = c.ink)
+        Text(if (first) "How much do you want to spend this month?" else "Change your spending budget", style = Type.h2, color = c.ink)
         Text("Day-to-day spending only: food, travel, shopping. Bills and rent are already taken care of.", style = Type.caption, color = c.muted, modifier = Modifier.padding(top = 4.dp))
         Spacer(Modifier.height(12.dp))
         LabeledField(
             "Spending budget", input, suggestion?.takeIf { !hidden }?.let { (it / 100).toString() } ?: "12000", { input = it.filter(Char::isDigit).take(9) }, KeyboardType.Number,
-            prefix = "₹", error = if (tooBig) "Up to ${Money.format(MonthlyBudget.MAX)} a cycle" else null,
+            prefix = "₹", error = if (tooBig) "Up to ${Money.format(MonthlyBudget.MAX)} a month" else null,
         )
         if (suggestion != null && !hidden) {
             Spacer(Modifier.height(8.dp))
-            Chip("Last cycle: ${Money.format(suggestion)}", false, { input = (suggestion / 100).toString() }, role = Role.Button)
+            Chip("Last month: ${Money.format(suggestion)}", false, { input = (suggestion / 100).toString() }, role = Role.Button)
         }
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -165,9 +164,9 @@ private fun BudgetForm(snapshot: Snapshot, first: Boolean, hidden: Boolean, onSe
 
 /** What's gone from the spending budget: the number, how far along it is, and one line about what's left. */
 @Composable
-private fun BudgetHeadline(budget: MonthlyBudget, daysLeft: Int, hidden: Boolean, onChange: () -> Unit) {
+private fun BudgetHeadline(label: String, budget: MonthlyBudget, daysLeft: Int, hidden: Boolean, onChange: () -> Unit) {
     val c = Leftover.colors
-    Text("Spent this cycle", style = Type.body, color = c.muted, modifier = Modifier.travels(Travels.LABEL))
+    Text(label, style = Type.body, color = c.muted, modifier = Modifier.travels(Travels.LABEL))
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         RollingAmount(budget.spent, hidden, Type.display48, Modifier.weight(1f), if (budget.left < 0) c.emberText else c.heroNumber)
         Box(
@@ -187,7 +186,7 @@ private fun BudgetHeadline(budget: MonthlyBudget, daysLeft: Int, hidden: Boolean
     val fine = budget.left >= 0 && budget.status == BudgetPace.ON_PACE
     Text(
         when {
-            budget.left < 0 -> if (hidden) "Over budget this cycle." else "${Money.format(-budget.left)} over budget this cycle."
+            budget.left < 0 -> if (hidden) "Over budget this month." else "${Money.format(-budget.left)} over budget this month."
             fine -> if (hidden) "On pace." else "${Money.format(budget.left)} left, about ${Money.format(budget.perDayLeft)} a day until payday."
             else -> if (hidden) "Ahead of pace: worth easing off." else "At this pace you'd finish about ${Money.format(budget.projectedOver)} over. ${Money.format(budget.perDayLeft)} a day holds it."
         },
@@ -197,9 +196,9 @@ private fun BudgetHeadline(budget: MonthlyBudget, daysLeft: Int, hidden: Boolean
 
 /** With no budget set, just what's been spent. The colours are the page top's own, which is dark in both themes. */
 @Composable
-private fun SpentHeadline(spent: Long, hidden: Boolean) {
+private fun SpentHeadline(label: String, spent: Long, hidden: Boolean) {
     val c = Leftover.colors
-    Text("Spent this cycle", style = Type.body, color = c.muted, modifier = Modifier.travels(Travels.LABEL))
+    Text(label, style = Type.body, color = c.muted, modifier = Modifier.travels(Travels.LABEL))
     RollingAmount(spent, hidden, Type.display48, Modifier.fillMaxWidth(), c.heroNumber)
 }
 
@@ -257,11 +256,11 @@ fun BudgetsScreen(snapshot: Snapshot, onSelectTab: (String) -> Unit, onOpenEmi: 
     PlanScaffold(
         current = Routes.PLAN, onSelectTab = onSelectTab,
         headline = {
-            if (budget != null) BudgetHeadline(budget, daysLeft, hidden) { changing = !changing } else SpentHeadline(spent, hidden)
+            if (budget != null) BudgetHeadline(UiFormat.spentSince(snapshot.cycle), budget, daysLeft, hidden) { changing = !changing } else SpentHeadline(UiFormat.spentSince(snapshot.cycle), spent, hidden)
         },
         // Scrolled, the top keeps the amount, like Today and Money.
         small = {
-            Text("Spent this cycle", style = Type.small, color = Leftover.colors.muted, modifier = Modifier.travels(Travels.LABEL))
+            Text(UiFormat.spentSince(snapshot.cycle), style = Type.small, color = Leftover.colors.muted, modifier = Modifier.travels(Travels.LABEL))
             Amount(spent, hidden, Type.h2, Modifier.travels(Travels.NUMBER), color = if (budget != null && budget.left < 0) Leftover.colors.emberText else Leftover.colors.heroNumber)
         },
     ) {
@@ -281,7 +280,7 @@ fun BudgetsScreen(snapshot: Snapshot, onSelectTab: (String) -> Unit, onOpenEmi: 
                 ).sortedBy { it.due }.take(3)
             if (upcoming.isEmpty()) Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy((-14).dp)) { listOf("Netflix", "Spotify", "Airtel").forEach { app.leftover.ui.components.BrandTile(app.leftover.domain.Brands.find(it)!!, Modifier.border(2.dp, c.surface, RoundedCornerShape(11.dp)), 40.dp) } }
-                Text("No bills yet. Add rent, Wi-Fi or a phone plan so they're set aside each cycle.", style = Type.caption, color = c.muted, modifier = Modifier.weight(1f))
+                Text("No bills yet. Add rent, Wi-Fi or a phone plan so they're set aside each month.", style = Type.caption, color = c.muted, modifier = Modifier.weight(1f))
             }
             upcoming.forEachIndexed { i, line ->
                 val due = line.due
@@ -340,7 +339,7 @@ fun BudgetsScreen(snapshot: Snapshot, onSelectTab: (String) -> Unit, onOpenEmi: 
             })
             Text(
                 "${app.leftover.domain.BudgetPeriod.title(view)} · ${UiRange.format(period.start)} – ${UiRange.format(period.end)} · $periodDaysLeft ${if (periodDaysLeft == 1) "day" else "days"} left" +
-                    if (view != app.leftover.domain.BudgetView.PAYDAY) ". Limits are per pay cycle, scaled to these days." else "",
+                    if (view != app.leftover.domain.BudgetView.PAYDAY) ". Limits run from payday to payday, scaled to these days." else "",
                 style = Type.small, color = c.muted,
             )
         }
@@ -375,7 +374,7 @@ fun BudgetsScreen(snapshot: Snapshot, onSelectTab: (String) -> Unit, onOpenEmi: 
                             InfoPill(app.leftover.domain.BudgetPeriod.averageLabel(view), Money.display(average, hidden), Modifier.weight(1f))
                             InfoPill("Per day now", if (limit != null && !over) Money.display((limit - spent) / periodDaysLeft, hidden) else "₹0", Modifier.weight(1f))
                         }
-                        ToggleRow("Roll unspent into next cycle", null, cat.rollover, { onToggleRollover(cat) })
+                        ToggleRow("Roll unspent into next month", null, cat.rollover, { onToggleRollover(cat) })
                     }
                 }
             }
@@ -405,7 +404,7 @@ fun EditLimitsScreen(snapshot: Snapshot, onClose: () -> Unit, onSave: (List<Cate
     val total = limits.values.sum()
     val smoothed = if (snapshot.settings.irregularIncome) ledger.incomePlan else null
     val income = smoothed?.floor ?: if (snapshot.settings.usualIncome > 0) snapshot.settings.usualIncome else ledger.income()
-    val fixed = snapshot.bills.sumOf { it.amount } + EmiSchedule.monthly(snapshot.emis) + snapshot.goals.sumOf { it.perCycle }
+    val fixed = snapshot.bills.sumOf { it.perMonth } + EmiSchedule.monthly(snapshot.emis) + snapshot.goals.sumOf { it.perCycle }
     val room = income - fixed
     val over = total > room && income > 0
 
@@ -413,12 +412,11 @@ fun EditLimitsScreen(snapshot: Snapshot, onClose: () -> Unit, onSave: (List<Cate
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         BackButton(onClose, "Close", close = true)
         Text("Budget limits", style = Type.h2, color = c.ink, modifier = Modifier.weight(1f))
-        app.leftover.ui.components.TitleBuddy(app.leftover.domain.Scene.LIMITS)
     }
     Column(Modifier.padding(horizontal = 20.dp)) {
         HeroCard(spacing = 10.dp) { c ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
-                Text("Budgeted per cycle", style = Type.caption, color = c.onHeroMuted)
+                Text("Budgeted per month", style = Type.caption, color = c.onHeroMuted)
                 Text(Money.format(total), style = Type.h2, color = if (over) c.ember else c.heroNumber)
             }
             ProgressBar(if (room > 0) total.toFloat() / room else 0f, color = if (over) c.ember else c.heroNumber, track = c.onHeroMuted.copy(alpha = 0.3f))
@@ -450,7 +448,7 @@ fun EditLimitsScreen(snapshot: Snapshot, onClose: () -> Unit, onSave: (List<Cate
             }
         }
         Column(Modifier.padding(horizontal = 20.dp).padding(top = 8.dp, bottom = 16.dp)) {
-            LButton("Save limits · from next cycle", {
+            LButton("Save limits · from next month", {
                 onSave(categories.map { it.copy(budgetLimit = (limits[it.id] ?: 0L).takeIf { v -> v > 0 }) })
                 onClose()
             })

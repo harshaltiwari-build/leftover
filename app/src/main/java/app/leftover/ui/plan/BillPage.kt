@@ -63,6 +63,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -75,6 +76,7 @@ import app.leftover.data.db.CategoryKind
 import app.leftover.data.db.canSpend
 import app.leftover.domain.AmountCalculator
 import app.leftover.domain.BillDrafts
+import app.leftover.domain.BillEvery
 import app.leftover.domain.BillIdea
 import app.leftover.domain.CategoryGuess
 import app.leftover.domain.CategoryPick
@@ -89,6 +91,7 @@ import app.leftover.ui.components.AmountDisplay
 import app.leftover.ui.components.BackButton
 import app.leftover.ui.components.ButtonKind
 import app.leftover.ui.components.Chip
+import app.leftover.ui.components.FutureDateSheet
 import app.leftover.ui.components.HoldButton
 import app.leftover.ui.components.InkGround
 import app.leftover.ui.components.InkTops
@@ -107,12 +110,12 @@ import app.leftover.ui.theme.Radius
 import app.leftover.ui.theme.Type
 import java.time.LocalDate
 
+private const val EVERY = "every"
 private const val DAY = "day"
 private const val FROM = "from"
-private const val REMIND = "remind"
 private const val KIND = "kind"
 
-private val reminders = listOf(0 to "on the day", 1 to "1 day before", 3 to "3 days before", 7 to "7 days before")
+private val reminders = listOf(0 to "On the day", 1 to "1 day before", 3 to "3 days before", 7 to "7 days before")
 
 /**
  * A bill, new or saved: how much on ink at the top, and the rest as one sentence you read and tap, over the same keypad as the add
@@ -129,6 +132,10 @@ internal fun BillDetails(snapshot: Snapshot, idea: BillIdea, onBack: () -> Unit,
     val clean = name.trim()
     val firstDay = bill?.dueDay ?: snapshot.today.dayOfMonth
     var day by rememberSaveable { mutableStateOf(firstDay) }
+    var every by rememberSaveable { mutableStateOf(bill?.everyMonths ?: 1) }
+    // A bill that skips months has a next date of its own, not only a day.
+    val firstNext = bill?.takeIf { it.everyMonths > 1 }?.let { DueDates.nextUnpaid(it, snapshot.today).toEpochDay() }
+    var next by rememberSaveable { mutableStateOf(firstNext) }
     var remind by rememberSaveable { mutableStateOf(bill?.remindDaysBefore ?: 3) }
     var subscription by rememberSaveable { mutableStateOf(bill?.isSubscription ?: idea.subscription) }
     // A bill keeps the account it has, even one you've since hidden.
@@ -141,15 +148,17 @@ internal fun BillDetails(snapshot: Snapshot, idea: BillIdea, onBack: () -> Unit,
     var chosen by rememberSaveable { mutableStateOf(bill?.categoryId) }
     var awaited by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(snapshot.categories) { awaited?.let { n -> snapshot.categories.firstOrNull { it.name.equals(n, true) }?.let { chosen = it.id; awaited = null } } }
-    val guess = remember(clean, snapshot.categories) { CategoryGuess.of(clean, income = false, snapshot.categories, snapshot.transactions)?.category }
+    val ideas = remember(snapshot.categories) { CategoryShelf.ideas(snapshot.categories) }
+    val guess = remember(clean, snapshot.categories) { CategoryGuess.ofBill(clean, snapshot.categories, ideas, snapshot.transactions) }
     val category = categories.firstOrNull { it.id == chosen } ?: guess
+    var nudged by rememberSaveable { mutableStateOf(false) }
 
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     var newCategory by rememberSaveable { mutableStateOf<String?>(null) }
     var more by rememberSaveable { mutableStateOf(false) }
     var removing by rememberSaveable { mutableStateOf(false) }
     var asking by rememberSaveable { mutableStateOf(false) }
-    val touched = typed != firstTyped || name != idea.name || (bill != null && (day != firstDay || remind != bill.remindDaysBefore || subscription != bill.isSubscription || accountId != firstAccount || chosen != bill.categoryId))
+    val touched = typed != firstTyped || name != idea.name || (bill != null && (day != firstDay || every != bill.everyMonths || next != firstNext || remind != bill.remindDaysBefore || subscription != bill.isSubscription || accountId != firstAccount || chosen != bill.categoryId))
     val leave = { if (touched) asking = true else onBack() }
     androidx.activity.compose.BackHandler(enabled = !asking) { leave() }
 
@@ -157,6 +166,18 @@ internal fun BillDetails(snapshot: Snapshot, idea: BillIdea, onBack: () -> Unit,
         if (p.category.id != 0L) chosen = p.category.id else { onAddCategory(p.category); awaited = p.category.name }
         open = null
     }
+
+    val due = next?.takeIf { every > 1 }?.let(LocalDate::ofEpochDay) ?: DueDates.nextUnpaid(day, bill?.paidThroughEpochDay?.takeIf { day == firstDay }?.let(LocalDate::ofEpochDay), snapshot.today)
+    fun save(categoryId: Long?) {
+        // The date it already had stays the one the others are counted from.
+        val first = if (every <= 1) null else if (bill != null && every == bill.everyMonths && next == firstNext) bill.firstDueEpochDay else due.toEpochDay()
+        val onDay = if (every > 1 && first != bill?.firstDueEpochDay) due.dayOfMonth else day
+        if (bill != null) onSave(bill.changed(clean, amount, onDay, accountId, remind, subscription, every, first).copy(categoryId = categoryId))
+        else onSave(BillEntity(name = clean, amount = amount, dueDay = onDay, icon = LeftoverRepository.billIcon(clean), categoryId = categoryId, accountId = accountId, remindDaysBefore = remind, isSubscription = subscription, everyMonths = every, firstDueEpochDay = first))
+    }
+    // A category that isn't one of yours yet is added first, and the bill is saved once it's there.
+    var saving by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(snapshot.categories, saving) { saving?.let { n -> snapshot.categories.firstOrNull { it.name.equals(n, true) }?.let { saving = null; save(it.id) } } }
 
     val typing = WindowInsets.isImeVisible
     val screen = LocalConfiguration.current
@@ -190,8 +211,8 @@ internal fun BillDetails(snapshot: Snapshot, idea: BillIdea, onBack: () -> Unit,
                             // A usual amount is only an offer, so an empty page stays empty until you say.
                             if (idea.usual > 0 && typed.isEmpty()) Chip("Use ₹${KeypadInput.display(idea.usual.toString())}, a usual amount", false, { typed = idea.usual.toString() }, Modifier.padding(top = 10.dp), role = Role.Button)
                             else Text(
-                                if (amount <= 0) "How much each month?" else if (hidden) "" else "${Money.format(amount * 12)} a year",
-                                style = Type.caption, color = c.muted, modifier = Modifier.padding(top = 10.dp),
+                                if (amount <= 0) (if (nudged) "Enter an amount first" else "How much is it?") else if (hidden || every == 12) "" else "${Money.format(amount * 12 / every)} a year",
+                                style = if (nudged && amount <= 0) Type.captionBold else Type.caption, color = if (nudged && amount <= 0) c.ink else c.muted, modifier = Modifier.padding(top = 10.dp),
                             )
                         }
                     }
@@ -200,27 +221,30 @@ internal fun BillDetails(snapshot: Snapshot, idea: BillIdea, onBack: () -> Unit,
             val c = Leftover.colors
             Column(Modifier.fillMaxWidth().sheet().navigationBarsPadding().padding(horizontal = 20.dp).padding(top = 10.dp, bottom = 14.dp)) {
                 SheetHandle(Modifier.align(Alignment.CenterHorizontally).padding(bottom = if (short) 4.dp else 10.dp))
-                CompositionLocalProvider(LocalWords provides if (short) Type.bodyStrong to 34.dp else Type.title to 44.dp) {
+                CompositionLocalProvider(LocalWords provides if (short) Type.bodyStrong to 32.dp else Type.h2 to 38.dp) {
                 FlowRow(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.Center) {
-                    Plain("Every month on ")
-                    Tapped("the ${UiFormat.ordinal(day)}", "Due on", ",") { open = DAY }
+                    Tapped(BillEvery.words(every), "How often", if (every in 2..11) "," else "") { open = EVERY }
+                    Plain(if (every in 2..11) "next on " else "on ")
+                    Tapped(if (every > 1) UiFormat.dayMonth(due) else "the ${UiFormat.ordinal(day)}", "Due on", ",") { open = DAY }
                     if (payFrom.isNotEmpty()) { Plain("from "); Tapped(payFrom.firstOrNull { it.id == accountId }?.name ?: "any account", "Paid from", ",") { open = FROM } }
                     if (category != null) { Plain("in "); Tapped(category.name, "Category", ".") { open = KIND } }
-                    Plain("Remind me "); Tapped(reminders.firstOrNull { it.first == remind }?.second ?: "${UiFormat.count(remind, "day")} before", "Reminder", ".") { open = REMIND }
                 }
                 }
-                val due = DueDates.nextUnpaid(day, bill?.paidThroughEpochDay?.takeIf { day == firstDay }?.let(LocalDate::ofEpochDay), snapshot.today)
                 if (!typing && !short) Text(
                     buildAnnotatedString {
                         withStyle(SpanStyle(color = c.ink, fontWeight = Type.captionBold.fontWeight)) { append(if (due == snapshot.today) "Due today." else if (due == snapshot.today.plusDays(1)) "Due tomorrow." else "Next on ${UiFormat.dayMonth(due)}.") }
-                        append(" Nothing is added until you say you paid.")
+                        append(" Leftover asks when you open it. Nothing is added until you say you paid.")
                     },
-                    style = Type.caption, color = c.muted, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
+                    style = Type.caption, color = c.muted, modifier = Modifier.padding(top = 8.dp, bottom = 12.dp),
                 )
                 AnimatedVisibility(!typing) {
                     AnimatedContent(more, transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(110)) }, label = "keypad") { turned ->
                         if (!turned) Keypad({ typed = AmountCalculator.press(typed, it) }, Modifier.padding(bottom = 12.dp), keyHeight = keyHeight, calculator = true, canSum = typed.isNotEmpty(), style = Type.addKey)
                         else Column(Modifier.fillMaxWidth().heightIn(min = keyHeight * 4, max = maxOf(keyHeight * 4, 240.dp)).verticalScroll(rememberScrollState()).padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            Text("Remind me", style = Type.bodyStrong, color = c.ink)
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                (reminders + (remind to "${UiFormat.count(remind, "day")} before")).distinctBy { it.first }.forEach { (days, says) -> Chip(says, days == remind, { remind = days }, role = Role.RadioButton) }
+                            }
                             ToggleRow("It's a subscription", "Shows up under Subscriptions with a yearly total", subscription, { subscription = it })
                             if (bill != null) {
                                 HoldButton("Hold to remove this bill", onHeld = { onSave(bill.copy(archived = true)) }, onAsk = { removing = true })
@@ -241,17 +265,22 @@ internal fun BillDetails(snapshot: Snapshot, idea: BillIdea, onBack: () -> Unit,
                     LButton(
                         if (bill == null) "Add ${clean.ifEmpty { "bill" }}" else "Save changes",
                         {
-                            if (bill != null) onSave(bill.changed(clean, amount, day, accountId, remind, subscription).copy(categoryId = category?.id))
-                            else onSave(BillEntity(name = clean, amount = amount, dueDay = day, icon = LeftoverRepository.billIcon(clean), categoryId = category?.id, accountId = accountId, remindDaysBefore = remind, isSubscription = subscription))
+                            if (amount <= 0) nudged = true
+                            else if (category != null && category.id == 0L) { if (saving == null) { saving = category.name; onAddCategory(category) } }
+                            else save(category?.id)
                         },
                         modifier = Modifier.weight(1f).semantics { if (amount <= 0) stateDescription = "Enter an amount first" else if (clean.isEmpty()) stateDescription = "Name this bill first" },
-                        enabled = amount > 0 && clean.isNotEmpty(), style = Type.addSave,
+                        enabled = clean.isNotEmpty(), style = Type.addSave,
                     )
                 }
             }
         }
 
-        SheetWhile(open == DAY, { open = null }, "Which day is it due?") {
+        SheetWhile(open == EVERY, { open = null }, "How often do you pay it?") {
+            Choices("How often do you pay it?") { BillEvery.choices.forEach { n -> Choice(BillEvery.words(n), n == every) { every = n; if (n > 1 && next == null) next = due.toEpochDay(); open = null } } }
+        }
+        FutureDateSheet(open == DAY && every > 1, "When is the next one?", due, snapshot.today, onPick = { next = it.toEpochDay(); open = null }, onDismiss = { open = null })
+        SheetWhile(open == DAY && every == 1, { open = null }, "Which day is it due?") {
             Choices("Which day is it due?") {
                 BoxWithConstraints {
                     val cell = maxWidth / 7
@@ -265,10 +294,7 @@ internal fun BillDetails(snapshot: Snapshot, idea: BillIdea, onBack: () -> Unit,
         SheetWhile(open == FROM, { open = null }, "Where is it paid from?") {
             Choices("Where is it paid from?") { payFrom.forEach { a -> Choice(a.name, a.id == accountId) { accountId = a.id; open = null } } }
         }
-        SheetWhile(open == REMIND, { open = null }, "When should Leftover remind you?") {
-            Choices("When should Leftover remind you?") { reminders.forEach { (days, says) -> Choice(says.replaceFirstChar(Char::titlecase), days == remind) { remind = days; open = null } } }
-        }
-        CategoryPicker(open == KIND, categories, snapshot.transactions, remember(snapshot.categories) { CategoryShelf.ideas(snapshot.categories) }, category?.let { CategoryPick(it) }, onPick = ::pick, onNew = { open = null; newCategory = it }, onDismiss = { open = null })
+        CategoryPicker(open == KIND, categories, snapshot.transactions, ideas, category?.let { CategoryPick(it) }, onPick = ::pick, onNew = { open = null; newCategory = it }, onDismiss = { open = null })
         NewCategorySheet(newCategory != null, CategoryKind.EXPENSE, snapshot.categories, startName = newCategory.orEmpty(), onAdd = { pick(CategoryPick(it)); newCategory = null }, onDismiss = { newCategory = null })
         if (bill != null) SheetWhile(removing, { removing = false }, "Remove ${bill.name}?") {
             Choices("Remove ${bill.name}?") {
@@ -286,11 +312,11 @@ internal fun BillDetails(snapshot: Snapshot, idea: BillIdea, onBack: () -> Unit,
 private fun c() = Leftover.colors
 
 /** How the sentence is written, and how tall its lines are: smaller where a small screen has to keep the amount in view. */
-private val LocalWords = compositionLocalOf { Type.title to 44.dp }
+private val LocalWords = compositionLocalOf { Type.h2 to 38.dp }
 
 /** The words in between, which only read. */
 @Composable
-private fun Plain(text: String) = Box(Modifier.heightIn(min = LocalWords.current.second), contentAlignment = Alignment.CenterStart) { Text(text, style = LocalWords.current.first, color = Leftover.colors.muted) }
+private fun Plain(text: String) = Box(Modifier.heightIn(min = LocalWords.current.second), contentAlignment = Alignment.CenterStart) { Text(text, style = LocalWords.current.first.copy(fontWeight = FontWeight(500)), color = Leftover.colors.muted) }
 
 /** A word in the sentence you can tap to change, with a line under it that says so. */
 @Composable
@@ -299,9 +325,10 @@ private fun Tapped(text: String, says: String, after: String, onClick: () -> Uni
     val (style, high) = LocalWords.current
     Row(Modifier.heightIn(min = high).clip(Radius.sm).clickable(role = Role.Button, onClick = onClick).semantics(mergeDescendants = true) { contentDescription = "$says $text" }, verticalAlignment = Alignment.CenterVertically) {
         AnimatedContent(text, transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(90)) }, label = "word", modifier = Modifier.weight(1f, fill = false)) { word ->
-            Text(word, style = style, color = c.ink, modifier = Modifier.drawBehind { drawLine(c.ink.copy(alpha = 0.22f), Offset(0f, size.height + 2.dp.toPx()), Offset(size.width, size.height + 2.dp.toPx()), 1.5.dp.toPx(), StrokeCap.Round) })
+            // The line sits just under the letters, in the accent, so the words you can change stand out from the ones you can't.
+            Text(word, style = style, color = c.ink, modifier = Modifier.drawBehind { (size.height + 1.dp.toPx()).let { y -> drawLine(c.limeDeep, Offset(1.5.dp.toPx(), y), Offset(size.width - 1.5.dp.toPx(), y), 3.dp.toPx(), StrokeCap.Round) } })
         }
-        Text("$after ", style = style, color = c.muted)
+        Text("$after ", style = style.copy(fontWeight = FontWeight(500)), color = c.muted)
     }
 }
 

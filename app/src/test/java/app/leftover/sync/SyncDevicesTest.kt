@@ -168,6 +168,29 @@ class SyncDevicesTest {
         val now = JSONObject(a.db.sync().row(row.key)!!.shared!!); assertEquals("great", now.getString("mood")); assertEquals(11_00L, now.getLong("amount")); assertTrue(a.db.sync().rows().none { it.kind == "stickers" }); b.sync()
     }
 
+    @Test fun `updating a phone takes in what a newer one set, and keeps it`() = runBlocking {
+        val (a, b) = pair()
+        suspend fun bill(p: Phone, name: String) = p.db.bills().observeAll().first().single { it.name == name }
+        for (name in listOf("Insurance", "Domain", "Rent")) a.repo.saveBill(BillEntity(name = name, amount = 12_000_00, dueDay = 9, icon = "bill"))
+        a.sync(); b.sync()
+        for (name in listOf("Insurance", "Domain")) a.repo.saveBill(bill(a, name).copy(everyMonths = 12, firstDueEpochDay = 20_800))
+        a.sync(); b.sync()
+        // What 0.12.0 leaves behind on b: it kept the new fields for the others, but didn't know them itself.
+        for (name in listOf("Insurance", "Domain", "Rent")) {
+            val it = bill(b, name); b.db.bills().upsert(it.copy(everyMonths = 1, firstDueEpochDay = null))
+            val row = b.db.sync().rows().single { r -> r.kind == "bills" && r.localId == it.id }
+            b.db.sync().save(listOf(row.copy(mine = SyncBook.canon(JSONObject(row.mine!!).apply { remove("everyMonths"); remove("firstDueEpochDay") }))))
+        }
+        b.db.bills().upsert(bill(b, "Domain").copy(amount = 900_00)) // Changed on b just before.
+        b.sync(); a.sync(); b.sync()
+        for (p in listOf(a, b)) {
+            assertEquals(12 to 20_800L, bill(p, "Insurance").let { it.everyMonths to it.firstDueEpochDay })
+            assertEquals(Triple(12, 20_800L, 900_00L), bill(p, "Domain").let { Triple(it.everyMonths, it.firstDueEpochDay, it.amount) })
+            assertEquals(1, bill(p, "Rent").everyMonths)
+        }
+        assertEquals(a.all(), b.all())
+    }
+
     /** The other half of `web/test/pair.test.ts`, which makes the account, starts this, and then compares both ways. */
     @Test fun `shares an account with the web app`() = runBlocking {
         val (address, who, word, dir) = (System.getenv("LEFTOVER_PAIR") ?: return@runBlocking).split('|')

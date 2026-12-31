@@ -167,6 +167,11 @@ fun AppNav(viewModel: AppViewModel) {
     }
 
     val entry by nav.currentBackStackEntryAsState()
+    // A skipped balance goes on the account that's already there, not on a second one.
+    val addBalance: () -> Unit = {
+        val own = data.accounts.firstOrNull { it.includeInLeft && !it.archived && it.type != app.leftover.data.db.AccountType.CARD }
+        nav.navigate(if (own == null) Routes.addAccount() else Routes.editAccount(own.id))
+    }
     val route = entry?.destination?.route
     val pending by viewModel.pendingRoute.collectAsState()
 
@@ -287,7 +292,7 @@ fun AppNav(viewModel: AppViewModel) {
                         onOpenTransaction = { nav.navigate(Routes.tx(it)) },
                         onOpenReview = { nav.navigate(Routes.REVIEW) },
                         onOpenBackup = { nav.navigate(Routes.BACKUP) },
-                        onAddBalance = { nav.navigate(Routes.addAccount()) },
+                        onAddBalance = addBalance,
                         onOpenRecap = { nav.navigate(Routes.RECAP) },
                         onOpenTimeline = { nav.navigate(Routes.TIMELINE) },
                         onOpenProfile = { nav.navigate(Routes.SETTINGS) },
@@ -348,11 +353,12 @@ fun AppNav(viewModel: AppViewModel) {
                         snapshot = data,
                         onBack = { nav.back() },
                         onBought = { nav.navigate(Routes.ADD) { popUpTo(Routes.HOME) } },
+                        onAddBalance = addBalance,
                     )
                 }
 
                 composable(Routes.ACTIVITY) {
-                    ActivityScreen(data, onOpenTransaction = { nav.navigate(Routes.tx(it)) }, onOpenAccounts = { nav.navigate(Routes.ACCOUNTS) }, onOpenInsights = { nav.navigate(Routes.INSIGHTS) }, onOpenReports = { nav.navigate(Routes.REPORTS) }, onOpenTags = { nav.navigate(Routes.TAGS) }, onOpenReview = { nav.navigate(Routes.REVIEW) },
+                    ActivityScreen(data, onAdd = { nav.navigate(Routes.ADD) }, onOpenTransaction = { nav.navigate(Routes.tx(it)) }, onOpenAccounts = { nav.navigate(Routes.ACCOUNTS) }, onOpenInsights = { nav.navigate(Routes.INSIGHTS) }, onOpenReports = { nav.navigate(Routes.REPORTS) }, onOpenTags = { nav.navigate(Routes.TAGS) }, onOpenReview = { nav.navigate(Routes.REVIEW) },
                         onDelete = { tx -> viewModel.deleteWithUndo(tx, app.leftover.domain.TagTotals.tagsOf(tx.id, data.txTags)) }, onRecategorize = viewModel::recategorize,
                         onOpenAccount = { a -> nav.navigate(when (a.type) { app.leftover.data.db.AccountType.CARD -> Routes.card(a.id); app.leftover.data.db.AccountType.CASH -> Routes.cash(a.id); else -> Routes.editAccount(a.id) }) })
                 }
@@ -507,6 +513,7 @@ fun AppNav(viewModel: AppViewModel) {
                         onDeleteExpense = viewModel::deleteSharedExpense,
                         onDeleteSettlement = viewModel::deleteSettlement,
                         onSaveMyUpi = viewModel::setUpiId,
+                        onOpenGroup = { nav.navigate(Routes.group(it)) },
                     )
                 }
                 composable(

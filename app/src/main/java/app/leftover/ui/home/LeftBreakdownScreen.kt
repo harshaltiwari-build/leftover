@@ -60,7 +60,6 @@ fun LeftBreakdownScreen(snapshot: Snapshot, onBack: () -> Unit, onSetIncluded: (
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             BackButton(onBack)
             Text("How this is calculated", style = Type.h2, color = c.ink, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f).semantics { heading() }.travelsAsTitle())
-            app.leftover.ui.components.TitleBuddy(app.leftover.domain.Scene.WORKING)
         }
         Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
@@ -89,7 +88,7 @@ fun LeftBreakdownScreen(snapshot: Snapshot, onBack: () -> Unit, onSetIncluded: (
             }
             DeductionCard("Bills before payday", left.bills, left.billsTotal, hidden, "No bills due before payday.")
             DeductionCard("Card dues", left.cardDues, left.cardDuesTotal, hidden, "No card payments due.")
-            DeductionCard("Set aside for goals", left.goals, left.goalsTotal, hidden, "Nothing left to set aside this cycle.")
+            DeductionCard("Set aside for goals", left.goals, left.goalsTotal, hidden, "Nothing left to set aside this month.")
             Card(padding = PaddingValues(16.dp)) {
                 Text("Expecting money before payday?", style = Type.bodyStrong, color = c.ink)
                 Text("An invoice or a gift you haven't received. Try it here to see what you could spend. It isn't counted until it arrives.", style = Type.small, color = c.muted, modifier = Modifier.padding(top = 2.dp, bottom = 12.dp))

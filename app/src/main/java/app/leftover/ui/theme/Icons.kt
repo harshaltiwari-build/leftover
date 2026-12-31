@@ -126,6 +126,7 @@ object LeftoverIcons {
     val Pencil by lazy { icon("pencil", "M4 20l1-4.5L16.5 4a2 2 0 0 1 2.8 0l.7.7a2 2 0 0 1 0 2.8L8.5 19z", "M14.5 6l3.5 3.5") }
     val File by lazy { icon("file", "M13.5 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5z", "M13.5 3v5.5H19M9 13h6M9 17h4") }
     val CheckCircle by lazy { icon("check_circle", circle(12f, 12f, 9f), "m8.5 12.2 2.4 2.4 4.7-4.9") }
+    val Laptop by lazy { icon("laptop", "M5 6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v9H5z", "M2 19h20") }
     val Globe by lazy { icon("globe", circle(12f, 12f, 9f), "M3 12h18M12 3c3 2.6 4 5.6 4 9s-1 6.4-4 9c-3-2.6-4-5.6-4-9s1-6.4 4-9z") }
     val Smile by lazy { icon("smile", circle(12f, 12f, 9f), "M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01") }
 
@@ -205,7 +206,7 @@ object FeatureIcons {
             "Payday and income" to LeftoverIcons.Calendar, "Theme" to LeftoverIcons.Moon, "Colours" to LeftoverIcons.Palette, "Characters" to LeftoverIcons.Smile,
             "Notifications" to LeftoverIcons.Bell, "Voice language" to LeftoverIcons.Mic,
             "App lock" to LeftoverIcons.Lock, "Hide balance" to LeftoverIcons.EyeOff, "Permissions" to LeftoverIcons.Shield,
-            "Sync" to LeftoverIcons.Transfer, "Rules and other apps" to LeftoverIcons.List, "Payment screenshots" to LeftoverIcons.Image, "Storage and backup" to LeftoverIcons.File,
+            "Sync" to LeftoverIcons.Transfer, "Web app" to LeftoverIcons.Laptop, "Rules and other apps" to LeftoverIcons.List, "Payment screenshots" to LeftoverIcons.Image, "Storage and backup" to LeftoverIcons.File,
             "Bring in your history" to LeftoverIcons.Import, "Delete all data" to LeftoverIcons.Trash,
             "How Leftover works" to LeftoverIcons.Cap, "Website and updates" to LeftoverIcons.Globe, "About Leftover" to LeftoverIcons.Info,
         )

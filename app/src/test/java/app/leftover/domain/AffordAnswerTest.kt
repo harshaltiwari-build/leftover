@@ -53,7 +53,7 @@ class AffordAnswerTest {
         val a = ask(300, spent = 2_900, limit = 3_000)
         assertEquals(Verdict.STRETCH, a.verdict)
         assertTrue(a.body.endsWith("Shopping would go ₹200 over its limit."))
-        assertEquals(ImpactRow("Shopping budget", "₹100 left", "₹200 over", "Of ₹3,000 this cycle", warning = true), a.rows.last())
+        assertEquals(ImpactRow("Shopping budget", "₹100 left", "₹200 over", "Of ₹3,000 this month", warning = true), a.rows.last())
     }
 
     @Test fun `on the last day there are no days after today to spread it over`() {

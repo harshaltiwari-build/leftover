@@ -4,6 +4,11 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -15,7 +20,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,7 +38,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -45,7 +48,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -55,7 +57,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.leftover.domain.Buddy
-import app.leftover.domain.Mood
+import app.leftover.domain.BuddyAct
 import app.leftover.ui.components.BackButton
 import app.leftover.ui.components.BuddyShelves
 import app.leftover.ui.components.BuddyStage
@@ -64,11 +66,7 @@ import app.leftover.ui.components.InkGround
 import app.leftover.ui.components.InkTops
 import app.leftover.ui.components.LButton
 import app.leftover.ui.components.LabeledField
-import app.leftover.ui.components.PictureTile
-import app.leftover.ui.components.ProgressBar
-import app.leftover.ui.plan.BillPicture
 import app.leftover.ui.theme.Leftover
-import app.leftover.ui.theme.LeftoverIcons
 import app.leftover.ui.theme.Motion
 import app.leftover.ui.theme.OnTop
 import app.leftover.ui.theme.Radius
@@ -76,14 +74,14 @@ import app.leftover.ui.theme.Type
 import app.leftover.ui.theme.rememberReduceMotion
 import kotlinx.coroutines.launch
 
-private class TourPage(val buddy: Buddy, val title: String, val text: String, val show: @Composable ColumnScope.(progress: () -> Float) -> Unit)
+private class TourPage(val buddy: Buddy, val title: String, val text: String, val show: @Composable ColumnScope.(progress: () -> Float, life: () -> Float) -> Unit)
 
 private val tour = listOf(
-    TourPage(Buddy.DABBA, "See where it goes", "Everything you've spent, day by day. Below it is what's left until payday, once bills and savings are set aside.") { SpentDemo(it) },
-    TourPage(Buddy.CUTTING, "Add it in seconds", "Type it, say it, or share a payment screenshot. Leftover picks the category and the logo.") { AddDemo(it) },
-    TourPage(Buddy.GHADI, "Nothing sneaks up on you", "Rent, recharges and EMIs show up before they're due, and goals grow a little every payday.") { ComingDemo(it) },
-    TourPage(Buddy.NOTE, "Split without the chasing", "Leftover remembers who owes whom. Friends don't need the app: they scan a UPI QR and it's settled.") { SplitDemo(it) },
-    TourPage(Buddy.TIJORI, "Only you can see it", "Nobody else sees your money. Back it up yourself, or turn on Sync to have it on all your devices.") { PrivateDemo(it) },
+    TourPage(Buddy.DABBA, "See where it goes", "Everything you've spent, day by day. Below it is what's left until payday, once bills and savings are set aside.") { come, life -> SpentDemo(come, life) },
+    TourPage(Buddy.CUTTING, "Add it in seconds", "Type it, say it, or share a payment screenshot. Leftover picks the category and the logo.") { come, life -> AddDemo(come, life) },
+    TourPage(Buddy.GHADI, "Nothing sneaks up on you", "Rent, recharges and EMIs show up before they're due, and goals grow a little every payday.") { come, life -> ComingDemo(come, life) },
+    TourPage(Buddy.NOTE, "Split without the chasing", "Leftover remembers who owes whom. Friends don't need the app: they scan a UPI QR and it's settled.") { come, life -> SplitDemo(come, life) },
+    TourPage(Buddy.TIJORI, "Only you can see it", "Nobody else sees your money. Back it up yourself, or turn on Sync to have it on all your devices.") { come, life -> PrivateDemo(come, life) },
 )
 
 /** What Leftover does, one page each, with one of the characters showing it. Opens on the first run and again from Settings. */
@@ -114,19 +112,24 @@ fun TourScreen(onBack: () -> Unit, onDone: () -> Unit, doneLabel: String = "Let'
                 val come = remember { Animatable(if (still) 1f else 0f) }
                 val here = pager.currentPage == index
                 LaunchedEffect(here) { if (here && come.value < 1f) come.animateTo(1f, tween(1_300, easing = Motion.settle)) }
+                // Once it has come in, the example plays through what it's about, over and over. Only the page you're on moves.
+                val turn = if (still || !here) null else rememberInfiniteTransition("life").animateFloat(0f, 1f, infiniteRepeatable(tween(LIFE_MS, easing = LinearEasing), RepeatMode.Restart), "life")
+                val life = { turn?.value ?: 0f }
                 OnTop {
-                    Box(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
+                    Box(Modifier.fillMaxSize()) {
                         // The example is a picture of the feature; the words under it say the same, so a screen reader gets those.
                         Column(
-                            Modifier.align(Alignment.Center).widthIn(max = 420.dp).fillMaxWidth().padding(bottom = if (short) 100.dp else 150.dp).verticalScroll(rememberScrollState()).clearAndSetSemantics {},
+                            Modifier.align(Alignment.Center).widthIn(max = 468.dp).fillMaxWidth().padding(bottom = if (short) 100.dp else 134.dp).verticalScroll(rememberScrollState())
+                                // Inside the scroll, so what moves isn't cut off at the example's own edge.
+                                .padding(horizontal = 24.dp, vertical = if (short) 0.dp else 16.dp).clearAndSetSemantics {},
                             verticalArrangement = Arrangement.spacedBy(if (short) 10.dp else 14.dp),
-                        ) { page.show(this) { come.value } }
-                        // Stands on the sheet's edge, and slides at its own pace while pages turn.
+                        ) { page.show(this, { come.value }, life) }
+                        // Stands quietly on the sheet's edge, so the example is what moves. It slides at its own pace while pages turn.
                         BuddyView(
-                            page.buddy, if (short) 108.dp else 164.dp,
-                            Modifier.align(if (index % 2 == 0) Alignment.BottomEnd else Alignment.BottomStart).offset(y = if (short) 5.dp else 8.dp)
+                            page.buddy, if (short) 88.dp else 118.dp,
+                            Modifier.align(if (index % 2 == 0) Alignment.BottomEnd else Alignment.BottomStart).padding(horizontal = 24.dp).offset(y = if (short) 4.dp else 6.dp)
                                 .graphicsLayer { translationX = ((index - pager.currentPage) - pager.currentPageOffsetFraction) * 90.dp.toPx() },
-                            if (index == tour.lastIndex) Mood.CALM else Mood.HAPPY, shadow = false,
+                            shadow = false, still = !here, act = BuddyAct.OWN, calm = true,
                         )
                     }
                 }
@@ -152,101 +155,6 @@ fun TourScreen(onBack: () -> Unit, onDone: () -> Unit, doneLabel: String = "Let'
                     LButton(if (last) doneLabel else "Next", { if (last) onDone() else go(pager.currentPage + 1) }, Modifier.width(if (last) 190.dp else 130.dp))
                 }
             }
-        }
-    }
-}
-
-/** How far the [i]th of a page's parts has come in, as the whole page goes from 0 to 1. */
-private fun part(whole: Float, i: Int): Float = ((whole - i * 0.16f) / 0.36f).coerceIn(0f, 1f)
-
-private fun Modifier.comes(progress: () -> Float, i: Int): Modifier = graphicsLayer { val p = part(progress(), i); alpha = p; translationY = (1f - p) * 18.dp.toPx() }
-
-@Composable
-private fun Glass(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
-    val c = Leftover.colors
-    Row(modifier.fillMaxWidth().clip(Radius.lg).background(c.ink.copy(alpha = 0.08f)).heightIn(min = 60.dp).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) { content() }
-}
-
-@Composable
-private fun DemoRow(title: String, sub: String?, value: String, modifier: Modifier, picture: @Composable () -> Unit) = Glass(modifier) {
-    val c = Leftover.colors
-    picture()
-    Column(Modifier.weight(1f)) {
-        Text(title, style = Type.bodyStrong, color = c.ink)
-        if (sub != null) Text(sub, style = Type.small, color = c.muted)
-    }
-    Text(value, style = Type.bodyExtra, color = c.ink)
-}
-
-@Composable
-private fun SpentDemo(progress: () -> Float) {
-    val c = Leftover.colors
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column(Modifier.comes(progress, 0)) {
-            Text("Spent this cycle", style = Type.body, color = c.muted)
-            Text("₹8,740", style = Type.display48, color = c.heroNumber)
-        }
-        Row(Modifier.comes(progress, 1).fillMaxWidth().height(64.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
-            val days = listOf(0.2f, 0.45f, 0.1f, 0.35f, 0.25f, 0.6f, 0.15f, 1f, 0.5f, 0.4f, 0.3f, 0.55f, 0.35f, 0.45f)
-            days.forEachIndexed { i, share -> Box(Modifier.weight(1f).height((64 * share).dp).clip(Radius.pill).background(if (i == days.lastIndex) c.lime else c.ink.copy(alpha = 0.45f))) }
-        }
-        Row(Modifier.comes(progress, 3).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Left until payday", style = Type.body, color = c.muted, modifier = Modifier.weight(1f))
-            Text("₹12,471", style = Type.title, color = c.ink)
-        }
-    }
-}
-
-@Composable
-private fun AddDemo(progress: () -> Float) {
-    val c = Leftover.colors
-    Row(
-        Modifier.comes(progress, 0).clip(RoundedCornerShape(22.dp, 22.dp, 22.dp, 6.dp)).background(c.lime).padding(horizontal = 18.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Icon(LeftoverIcons.Mic, null, tint = c.onLime, modifier = Modifier.size(20.dp))
-        Text("Chai 20 and Uber 180", style = Type.title, color = c.onLime)
-    }
-    Spacer(Modifier.height(2.dp))
-    DemoRow("Chai", "Coffee", "₹20", Modifier.comes(progress, 2)) { PictureTile("☕", colorKey = "peach") }
-    DemoRow("Uber", "Transport", "₹180", Modifier.comes(progress, 3)) { BillPicture("Uber", "transport", 40.dp) }
-}
-
-@Composable
-private fun ComingDemo(progress: () -> Float) {
-    val c = Leftover.colors
-    DemoRow("Rent", "In 3 days", "₹9,000", Modifier.comes(progress, 0)) { BillPicture("Rent", "home", 40.dp) }
-    DemoRow("Netflix", "In 4 days", "₹499", Modifier.comes(progress, 1)) { BillPicture("Netflix", "tv", 40.dp) }
-    Glass(Modifier.comes(progress, 2)) {
-        PictureTile("🏖️", colorKey = "sky")
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-                Text("Goa trip", style = Type.bodyStrong, color = c.ink)
-                Text("₹18,000 of ₹30,000", style = Type.small, color = c.muted)
-            }
-            ProgressBar(0.6f, color = c.heroNumber, track = c.ink.copy(alpha = 0.16f))
-        }
-    }
-}
-
-@Composable
-private fun SplitDemo(progress: () -> Float) {
-    DemoRow("Dinner", "You paid, for 3 people", "₹1,200", Modifier.comes(progress, 0)) { PictureTile("🍜", colorKey = "peach") }
-    listOf("Aarav" to "sky", "Meera" to "lavender").forEachIndexed { i, (name, tint) ->
-        DemoRow(name, "owes you", "₹400", Modifier.comes(progress, i + 1)) { PictureTile(name.take(1), colorKey = tint) }
-    }
-}
-
-@Composable
-private fun PrivateDemo(progress: () -> Float) {
-    val c = Leftover.colors
-    val facts: List<Pair<ImageVector, String>> = listOf(
-        LeftoverIcons.Shield to "Never online unless you sync", LeftoverIcons.Person to "No bank login, account optional", LeftoverIcons.EyeOff to "No ads, nothing tracked", LeftoverIcons.Lock to "Opens with your fingerprint, if you like",
-    )
-    facts.forEachIndexed { i, (icon, text) ->
-        Row(Modifier.comes(progress, i).fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Box(Modifier.size(40.dp).clip(Radius.sm).background(c.ink.copy(alpha = 0.1f)), contentAlignment = Alignment.Center) { Icon(icon, null, tint = c.heroNumber, modifier = Modifier.size(20.dp)) }
-            Text(text, style = Type.bodyStrong, color = c.ink)
         }
     }
 }

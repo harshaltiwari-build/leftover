@@ -93,6 +93,9 @@ class Peek(private val deepest: Float, private val scope: CoroutineScope, privat
     }
 }
 
+/** The pull of the page you're on, for the character beside its title. */
+val LocalPeek = androidx.compose.runtime.staticCompositionLocalOf<Peek?> { null }
+
 @Composable
 fun rememberPeek(): Peek {
     val deepest = with(LocalDensity.current) { DEEPEST.toPx() }
@@ -107,7 +110,10 @@ fun rememberPeek(): Peek {
 @Composable
 fun PeekRoom(peek: Peek, scene: Scene? = null) {
     val still = rememberReduceMotion()
-    val buddy = LocalBuddy.current.peekingAt(scene)
+    val casting = LocalCasting.current
+    val seat = LocalSeat.current
+    val buddy = LocalBuddy.current.peekingAt(scene, casting)?.takeIf { seat == null || seat.lets(it) }
+    val cue = scene?.let { casting.at(it) }
     Box(
         Modifier.fillMaxWidth().layout { measurable, limits ->
             val high = peek.pulled.roundToInt()
@@ -121,7 +127,7 @@ fun PeekRoom(peek: Peek, scene: Scene? = null) {
         BuddyView(
             // Its head comes up with the edge of the sheet, and the sheet hides the rest.
             buddy, TALL, Modifier.align(Alignment.TopEnd).padding(end = 28.dp).wrapContentHeight(Alignment.Top, unbounded = true).offset { IntOffset(0, (14.dp.toPx() * (1f - peek.share)).roundToInt()) },
-            if (awake) Mood.HAPPY else Mood.CALM, shadow = false,
+            if (awake) cue?.mood ?: Mood.HAPPY else Mood.CALM, shadow = false, act = if (awake) cue?.act else null,
         )
     }
 }

@@ -37,12 +37,12 @@ data class DateSpan(val start: LocalDate, val end: LocalDate) {
 }
 
 enum class RangePreset(val label: String) {
-    THIS_CYCLE("This cycle"),
+    THIS_CYCLE("Since payday"),
     LAST_3_MONTHS("3 months"),
     LAST_6_MONTHS("6 months"),
     THIS_YEAR("This year"),
     CUSTOM("Pick dates"),
-    LAST_CYCLE("Last cycle"),
+    LAST_CYCLE("Last pay month"),
     TODAY("Today"),
     LAST_7("Last 7 days"),
     LAST_30("Last 30 days"),

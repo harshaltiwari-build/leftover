@@ -35,16 +35,16 @@ object BudgetPeriod {
         if (period == payCycle) limit
         else ((limit.toDouble() * period.totalDays / payCycle.totalDays) / 100).let { Math.round(it) * 100 }
 
-    /** "This cycle", "This week" or "This month". */
+    /** "Since payday", "This week" or "This month". */
     fun title(view: BudgetView): String = when (view) {
-        BudgetView.PAYDAY -> "This cycle"
+        BudgetView.PAYDAY -> "Since payday"
         BudgetView.WEEKLY -> "This week"
         BudgetView.MONTHLY -> "This month"
     }
 
-    /** "Avg last 3 cycles" and so on, for the expanded category row. */
+    /** "Avg last 3 pay months" and so on, for the expanded category row. */
     fun averageLabel(view: BudgetView): String = when (view) {
-        BudgetView.PAYDAY -> "Avg last 3 cycles"
+        BudgetView.PAYDAY -> "Avg last 3 pay months"
         BudgetView.WEEKLY -> "Avg last 3 weeks"
         BudgetView.MONTHLY -> "Avg last 3 months"
     }

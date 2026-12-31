@@ -15,6 +15,8 @@ export interface Goal { id: Id; name: string; target: number; perCycle: number; 
 export interface Bill {
   id: Id; name: string; amount: number; dueDay: number; icon: string; categoryId?: Id; accountId?: Id; remindDaysBefore?: number
   isSubscription?: boolean; shared?: boolean; paidThroughEpochDay?: number; archived?: boolean
+  /** Months from one payment to the next, and one day it falls on, for a bill that skips months. */
+  everyMonths?: number; firstDueEpochDay?: number
 }
 export interface Emi {
   id: Id; name: string; monthlyAmount: number; totalMonths: number; paidMonths: number; dueDay: number; annualRateBps?: number; accountId?: Id

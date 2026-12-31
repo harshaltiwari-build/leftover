@@ -11,6 +11,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import app.leftover.data.ThemeMode
 import app.leftover.ui.AppNav
@@ -96,7 +97,17 @@ class MainActivity : FragmentActivity() {
                     val style = if (dark) SystemBarStyle.dark(clear) else SystemBarStyle.light(clear, clear)
                     enableEdgeToEdge(statusBarStyle = if (light) SystemBarStyle.dark(clear) else style, navigationBarStyle = style)
                 }
-                androidx.compose.runtime.CompositionLocalProvider(app.leftover.ui.components.LocalBuddy provides (snapshot?.settings?.company ?: app.leftover.domain.BuddyChoice())) {
+                val company = snapshot?.settings?.company ?: app.leftover.domain.BuddyChoice()
+                val ledger = snapshot?.ledger
+                // Read again as the hour turns, so a page left open still nods off at night.
+                val hour by produceState(java.time.LocalTime.now().hour) {
+                    while (true) { val now = java.time.LocalTime.now(); value = now.hour; kotlinx.coroutines.delay((60L - now.minute) * 60_000L) }
+                }
+                // Worked out away from the screen's own thread: it reads every entry.
+                val casting by produceState(app.leftover.domain.Casting.Usual, ledger, hour, company.buddy) {
+                    if (ledger != null) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { app.leftover.domain.Casting.of(ledger, hour, company.buddy) }
+                }
+                androidx.compose.runtime.CompositionLocalProvider(app.leftover.ui.components.LocalBuddy provides company, app.leftover.ui.components.LocalCasting provides casting) {
                 Box(Modifier.fillMaxSize()) {
                     // While locked, nothing under the lock screen is drawn for screen readers either.
                     Box(Modifier.fillMaxSize().then(if (locked) Modifier.clearAndSetSemantics {} else Modifier)) { AppNav(viewModel) }

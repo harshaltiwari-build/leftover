@@ -23,7 +23,7 @@ class HeldPageJourneyTest : JourneyBase() {
         letGo()
         hold(-40f)
         withViewModel { it.requestRoute(Routes.ACTIVITY) }
-        waitForText("Spent this cycle", substring = true)
+        waitForText("Spent this month", substring = true)
         letGo()
         hold(40f)
         withViewModel { it.requestRoute(Routes.HOME) }

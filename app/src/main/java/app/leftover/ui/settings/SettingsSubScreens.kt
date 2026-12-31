@@ -85,7 +85,7 @@ fun MoneyRhythmScreen(
     var income by rememberSaveable(s.usualIncome) { mutableStateOf(if (s.usualIncome > 0) (s.usualIncome / 100).toString() else "") }
     val typed = income.toLongOrNull()?.let(::rupees) ?: 0L
     val types = listOf("Salary", "Pocket money", "Freelance", "A mix")
-    SubPage("Payday and income", onBack, "Your cycle, and what Left to spend is worked out from.", Scene.PAYDAY) {
+    SubPage("Payday and income", onBack, "When you're paid, and what Left to spend is worked out from.", Scene.PAYDAY) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SectionLabel("Payday")
             Card(padding = PaddingValues(vertical = 16.dp)) { PaydayPicker(s.paydayDay, snapshot.today, side = 16.dp, onSetPayday) }
@@ -97,7 +97,7 @@ fun MoneyRhythmScreen(
                     types.forEach { type -> Chip(type, s.incomeType == type, { onSetIncome(type, s.usualIncome) }) }
                 }
                 Spacer(Modifier.height(14.dp))
-                LabeledField("Usual amount each cycle", income, "0", { income = it.filter(Char::isDigit).take(8) }, KeyboardType.Number, prefix = "₹")
+                LabeledField("Usual amount each month", income, "0", { income = it.filter(Char::isDigit).take(8) }, KeyboardType.Number, prefix = "₹")
                 if (typed != s.usualIncome) {
                     Spacer(Modifier.height(12.dp))
                     LButton("Save amount", { onSetIncome(s.incomeType, typed) }, height = 48.dp)
@@ -107,7 +107,7 @@ fun MoneyRhythmScreen(
         }
         // Only for income that changes month to month, or when it's already on.
         if (s.irregularIncome || s.incomeType in listOf("Freelance", "A mix")) Column {
-            ToggleRow("Irregular income", "Plan on your leanest recent cycle and treat the rest as a buffer.", s.irregularIncome, onSetIrregular)
+            ToggleRow("Irregular income", "Plan on your leanest recent month and treat the rest as a buffer.", s.irregularIncome, onSetIrregular)
         }
     }
 }
@@ -144,7 +144,7 @@ private fun PaydayPicker(day: Int, today: java.time.LocalDate, side: androidx.co
             }
         }
         Text(
-            "The next cycle starts ${UiFormat.dayMonth(cycle.nextPayday)}, in ${UiFormat.count(cycle.daysUntilPayday(today), "day")}. Short months use their last day.",
+            "The next month starts ${UiFormat.dayMonth(cycle.nextPayday)}, in ${UiFormat.count(cycle.daysUntilPayday(today), "day")}. Short months use their last day.",
             style = Type.small, color = c.muted, modifier = Modifier.padding(horizontal = side).padding(top = 10.dp),
         )
     }
@@ -153,12 +153,12 @@ private fun PaydayPicker(day: Int, today: java.time.LocalDate, side: androidx.co
 /** "When does your cycle start?", from the Payday row. Nothing changes until Save. */
 @Composable
 internal fun PaydaySheet(open: Boolean, snapshot: Snapshot, onSave: (Int) -> Unit, onDismiss: () -> Unit) =
-    app.leftover.ui.components.SheetWhile(open, onDismiss, "When does your cycle start?") {
+    app.leftover.ui.components.SheetWhile(open, onDismiss, "When does your month start?") {
         val c = Leftover.colors
         var day by rememberSaveable(open) { mutableStateOf(snapshot.settings.paydayDay) }
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(top = 10.dp, bottom = 16.dp)) {
             Column(Modifier.padding(horizontal = 20.dp)) {
-                app.leftover.ui.components.SheetTitle("When does your cycle start?", onDismiss)
+                app.leftover.ui.components.SheetTitle("When does your month start?", onDismiss)
                 Text("Pick the day you're paid, and every total runs from it. No fixed payday? The 1st works.", style = Type.body, color = c.muted, modifier = Modifier.padding(top = 6.dp, bottom = 18.dp))
             }
             PaydayPicker(day, snapshot.today) { day = it }
@@ -294,6 +294,7 @@ fun AboutScreen(onBack: () -> Unit) {
 
 /** Leftover's website, without the scheme. */
 const val WEBSITE = "harshaltiwari-build.github.io/leftover"
+const val WEB_APP = "leftover.harshaltiwari.xyz"
 
 @Composable
 private fun About(title: String, text: String, onClick: (() -> Unit)? = null) {

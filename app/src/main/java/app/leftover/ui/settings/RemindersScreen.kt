@@ -90,9 +90,9 @@ fun RemindersScreen(
             Column {
                 ToggleRow("Bills due", "A day before, or whatever you set on each bill", s.billReminders, switch(s.billReminders, onBills))
                 Divider()
-                ToggleRow("Payday", "A note on the day your cycle starts", s.paydayReminder, switch(s.paydayReminder, onPayday))
+                ToggleRow("Payday", "A note on the day you're paid", s.paydayReminder, switch(s.paydayReminder, onPayday))
                 Divider()
-                ToggleRow("Close to a budget limit", "Once per category per cycle, at 90% used", s.budgetAlerts, switch(s.budgetAlerts, onBudgets))
+                ToggleRow("Close to a budget limit", "Once per category per month, at 90% used", s.budgetAlerts, switch(s.budgetAlerts, onBudgets))
                 Divider()
                 ToggleRow("Log today", "9 pm, only on days with nothing added yet", s.dailyLog, switch(s.dailyLog, onDaily))
                 Divider()

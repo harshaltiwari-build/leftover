@@ -23,9 +23,9 @@ class BudgetLimitJourneyTest : JourneyBase() {
     @Test fun aBudgetOverTheLimitIsRefusedNotChanged() {
         launchHome()
         navigate { tab("Plan").performClick() }
-        compose.waitUntilAtLeastOneExists(hasText("How much do you want to spend this cycle?"), 10_000)
+        compose.waitUntilAtLeastOneExists(hasText("How much do you want to spend this month?"), 10_000)
         compose.onNode(hasSetTextAction() and hasContentDescription("Spending budget")).performScrollTo().performTextInput("999999999")
-        compose.onNodeWithText("Up to ₹1,00,00,000 a cycle").assertExists()
+        compose.onNodeWithText("Up to ₹1,00,00,000 a month").assertExists()
         compose.onNodeWithText("Enter an amount").performScrollTo().assertIsNotEnabled()
         compose.onNodeWithText("Set ₹99,99,99,999").assertDoesNotExist()
         assertEquals(0L, runBlocking { app.settings.settings.first().spendingBudget })

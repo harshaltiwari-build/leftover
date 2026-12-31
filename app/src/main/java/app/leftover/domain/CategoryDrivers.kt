@@ -41,20 +41,20 @@ object CategoryDrivers {
         val ups = changes.filter { it.difference > 0 && it.before > 0 && significant(it) }.sortedByDescending { it.difference }
         if (ups.isNotEmpty()) {
             val top = ups.first()
-            return if (ups.size == 1) "${top.category.name} is the only category up: ${top.percent}% more than at this point last cycle."
-            else "${top.category.name} is up the most: ${top.percent}% more than at this point last cycle."
+            return if (ups.size == 1) "${top.category.name} is the only category up: ${top.percent}% more than at this point last month."
+            else "${top.category.name} is up the most: ${top.percent}% more than at this point last month."
         }
         val down = changes.filter { it.difference < 0 && significant(it) }.minByOrNull { it.difference }
-        return down?.let { "${it.category.name} is down ${-(it.percent ?: 0)}% on this point last cycle." }
+        return down?.let { "${it.category.name} is down ${-(it.percent ?: 0)}% on this point last month." }
     }
 
     /** What to say when a category is tapped in Insights. */
     fun explain(change: CategoryChange?, hidden: Boolean): String = when {
-        change == null -> "Nothing in this category last cycle to compare with."
-        change.before <= 0 -> "Nothing in this category at this point last cycle, so this is new."
-        hidden -> if (change.difference > 0) "Up on this point last cycle." else if (change.difference < 0) "Down on this point last cycle." else "The same as this point last cycle."
-        change.difference > 0 -> "${Money.format(change.difference)} more than at this point last cycle (${change.percent}% up)."
-        change.difference < 0 -> "${Money.format(-change.difference)} less than at this point last cycle (${-(change.percent ?: 0)}% down)."
-        else -> "The same as at this point last cycle."
+        change == null -> "Nothing in this category last month to compare with."
+        change.before <= 0 -> "Nothing in this category at this point last month, so this is new."
+        hidden -> if (change.difference > 0) "Up on this point last month." else if (change.difference < 0) "Down on this point last month." else "The same as this point last month."
+        change.difference > 0 -> "${Money.format(change.difference)} more than at this point last month (${change.percent}% up)."
+        change.difference < 0 -> "${Money.format(-change.difference)} less than at this point last month (${-(change.percent ?: 0)}% down)."
+        else -> "The same as at this point last month."
     }
 }

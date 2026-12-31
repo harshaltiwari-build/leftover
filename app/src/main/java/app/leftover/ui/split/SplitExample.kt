@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.leftover.domain.SplitExample
 import app.leftover.ui.components.Divider
+import app.leftover.ui.components.LocalSeat
 import app.leftover.ui.components.RollingAmount
 import app.leftover.ui.theme.Leftover
 import app.leftover.ui.theme.Radius
@@ -88,6 +89,8 @@ private fun Round(symbol: String, label: String, enabled: Boolean, onClick: () -
 /** Your character between two others, with the dinner bill about to be split. */
 @Composable
 private fun BuddiesAndBill(you: Buddy) {
+    // The three belong together, so they take the page's place as one.
+    LocalSeat.current?.let { seat -> androidx.compose.runtime.DisposableEffect(seat) { seat.several(true); onDispose { seat.several(false) } } }
     val (left, right) = listOf(Buddy.CUTTING, Buddy.SAMOSA, Buddy.PENNY).filter { it != you }
     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy((-10).dp)) {
         BuddyView(left, 75.dp, mood = Mood.CALM)

@@ -24,6 +24,8 @@ class DatabaseUpgradeTest {
 
     @Test fun `version 13, as in 0_11_1, survives and sync starts empty`() = survives(13)
 
+    @Test fun `version 14, as in 0_12_0, survives and its bills stay monthly`() = survives(14)
+
     private fun survives(from: Int) {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val name = "upgrade-test.db"
@@ -44,6 +46,7 @@ class DatabaseUpgradeTest {
             db.execSQL("INSERT INTO transactions (id,type,amount,accountId,merchant,note,occurredAt,splitOthers,excludeFromBudgets,source,createdAt) VALUES (1,'EXPENSE',180000,1,'','',5,0,0,'MANUAL',5)")
             db.execSQL("INSERT INTO settlements (id,personId,amount,direction,method,occurredAt,note) VALUES (1,1,60000,'THEY_PAID','UPI',7,'thanks')")
             db.execSQL("INSERT INTO card_perks (accountId,points,creditLimit) VALUES (2,0,5000000)")
+            db.execSQL("INSERT INTO bills (id,name,amount,dueDay,icon,remindDaysBefore,isSubscription,shared,archived) VALUES (1,'Rent',900000,5,'home',1,0,0,0)")
             db.version = from
         }
         val db = Room.databaseBuilder(context, LeftoverDatabase::class.java, name).allowMainThreadQueries().build()
@@ -51,6 +54,7 @@ class DatabaseUpgradeTest {
             runBlocking {
                 assertEquals("Main account" to 180_000L, db.accounts().observeAll().first().single().let { it.name to it.openingBalance })
                 assertEquals(180_000L, db.transactions().observeAll().first().single().amount)
+                assertEquals(Triple("Rent", 1, null), db.bills().observeAll().first().single().let { Triple(it.name, it.everyMonths, it.firstDueEpochDay) })
                 val settlement = db.shared().observeSettlements().first().single()
                 assertEquals("thanks", settlement.note); assertEquals(emptySet<Long>(), settlement.coveredIds)
                 val perk = db.more().observePerks().first().single()

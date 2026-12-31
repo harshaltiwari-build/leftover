@@ -67,14 +67,25 @@ class SyncBook(private val db: LeftoverDatabase, private val repository: Leftove
             // Only the fields that changed here are written over what every device knows, so anything a newer Leftover added stays.
             val before = was?.mine?.let(::JSONObject) ?: JSONObject()
             val shared = was?.shared?.let(::JSONObject) ?: JSONObject()
+            // Right after an update this phone can hold a field another device already set, and still have only its starting
+            // value here. That isn't a change made here: what the other device said is taken in instead.
+            val learned = was?.shared != null && was.mine != null && learns(h, before, shared)
+            if (learned) for (f in LEARNED.getValue(h.kind).keys) h.record.opt(f).let { if (it == null) before.remove(f) else before.put(f, it) }
+            if (learned && canon(before) == text) { out += was!!.copy(localId = h.localId, mine = text, arrived = true); continue }
             for (f in (before.keys().asSequence() + h.record.keys().asSequence()).toSet()) {
                 val new = h.record.opt(f)
                 if (was?.shared == null || canonOf(before.opt(f)) != canonOf(new)) { if (new == null) shared.remove(f) else shared.put(f, new) }
             }
-            out += SyncRowEntity(key, h.kind, h.id, h.localId, canon(shared), text, at, was?.rev ?: 0, dirty = true, arrived = was?.arrived == true && was.shared != null)
+            out += SyncRowEntity(key, h.kind, h.id, h.localId, canon(shared), text, at, was?.rev ?: 0, dirty = true, arrived = learned || was?.arrived == true && was.shared != null)
         }
         for (was in look.rows.values) if (was.mine != null && was.key !in look.now) out += was.copy(shared = null, mine = null, at = maxOf(clock(), was.at + 1), dirty = true, arrived = false)
         if (out.isNotEmpty()) dao.save(out)
+    }
+
+    /** Whether another device filled in a field that this phone has only just come to know, and nobody has touched here. */
+    private fun learns(h: Here, before: JSONObject, shared: JSONObject): Boolean {
+        val fields = LEARNED[h.kind] ?: return false
+        return fields.keys.none(before::has) && fields.keys.any(shared::has) && fields.all { (f, start) -> canonOf(h.record.opt(f)) == start }
     }
 
     /** Starter categories and the goals account get the same id on every device, so joining doesn't double them. */
@@ -244,6 +255,8 @@ class SyncBook(private val db: LeftoverDatabase, private val repository: Leftove
             "recurring" to mapOf("paidBy" to Link("people", true), "participants" to Link("people", many = true), GROUP, CATEGORY, ACCOUNT),
             "changes" to mapOf("transactionId" to Link("transactions", true)), "imports" to mapOf(GROUP, "people" to Link("people", many = true), "categories" to Link("categories", many = true)),
         )
+        /** Fields added after sync first came out, with what a phone holds in each until it's told otherwise. */
+        private val LEARNED = mapOf("bills" to mapOf("everyMonths" to "1", "firstDueEpochDay" to null))
         private val STARTERS = DefaultCategories.all.map { it.kind.name to it.name }
         fun starterId(kind: String, name: String) = "start-${kind.lowercase(Locale.ROOT)}-" + Normalizer.normalize(name.lowercase(Locale.ROOT), Normalizer.Form.NFKD).replace(Regex("[^a-z0-9]+"), "-").trim('-')
 

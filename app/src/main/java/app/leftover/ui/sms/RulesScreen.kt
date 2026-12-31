@@ -27,7 +27,6 @@ import androidx.compose.ui.unit.dp
 import app.leftover.data.Snapshot
 import app.leftover.data.db.CategoryKind
 import app.leftover.ui.components.Card
-import app.leftover.ui.components.CategoryTile
 import app.leftover.ui.components.Chip
 import app.leftover.ui.components.Divider
 import app.leftover.ui.components.IconTile
@@ -81,7 +80,7 @@ fun RulesScreen(snapshot: Snapshot, onBack: () -> Unit, onAdd: (String, Long) ->
                         if (index > 0) Divider()
                         val category = snapshot.ledger.category(rule.categoryId)
                         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            CategoryTile(category?.icon ?: "other", category?.color ?: "grey", size = 40.dp)
+                            app.leftover.ui.components.EntryTile(rule.pattern, category?.icon ?: "other", category?.color ?: "grey", size = 40.dp)
                             Column(Modifier.weight(1f)) {
                                 Text("Contains “${rule.pattern}”", style = Type.bodyStrong, color = c.ink, maxLines = 1)
                                 Text("→ ${category?.name ?: "A category that was removed"}", style = Type.small, color = c.muted)

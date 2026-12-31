@@ -120,7 +120,8 @@ fun TipHost(page: TipPage, spots: TipSpots, onDone: () -> Unit) {
             }
         }) {
             Column(Modifier.safeDrawingPadding().padding(horizontal = 20.dp).widthIn(max = 440.dp)) {
-                LocalBuddy.current.buddy?.let { BuddyView(it, 92.dp, Modifier.padding(start = 14.dp), tip.mood, shadow = false) }
+                // When your picture is the same character it's on the page already.
+                LocalBuddy.current.let { it.buddy.takeIf { _ -> it.picture == null } }?.let { BuddyView(it, 78.dp, Modifier.padding(start = 14.dp), tip.mood, shadow = false, calm = true) }
                 Column(
                     Modifier.fillMaxWidth().clip(Radius.xl).background(c.surface).padding(start = 20.dp, end = 12.dp, top = 18.dp, bottom = 10.dp).semantics { liveRegion = LiveRegionMode.Polite },
                     verticalArrangement = Arrangement.spacedBy(6.dp),

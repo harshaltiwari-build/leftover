@@ -17,7 +17,7 @@ enum class TipPage(val tips: List<Tip>) {
     MONEY(listOf(Tip("Where it went", "Every entry, day by day. Swipe one right to change its category, or left to delete it. Reports has the charts.", Mood.HAPPY))),
     PLAN(listOf(Tip("What's coming", "Bills, EMIs and goals are set aside before Leftover tells you what's left. Give a category a limit and it warns you early.", Mood.CALM))),
     PEOPLE(listOf(Tip("Who owes whom", "Split a bill and Leftover keeps count. Friends don't need the app: settle up with a UPI QR.", Mood.HAPPY))),
-    REPORTS(listOf(Tip("Any dates you like", "Pick a cycle, a year or your own dates. Tap a category to see what's inside it.", Mood.HAPPY)));
+    REPORTS(listOf(Tip("Any dates you like", "Pick a month, a year or your own dates. Tap a category to see what's inside it.", Mood.HAPPY)));
 
     companion object {
         val all: Set<String> = entries.map { it.name }.toSet()

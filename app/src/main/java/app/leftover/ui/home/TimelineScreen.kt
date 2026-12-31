@@ -54,7 +54,6 @@ fun TimelineScreen(snapshot: Snapshot, onBack: () -> Unit) {
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             BackButton(onBack)
             Text("Until payday", style = Type.h2, color = c.ink, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f).semantics { heading() }.travelsAsTitle())
-            app.leftover.ui.components.TitleBuddy(app.leftover.domain.Scene.UNTIL_PAYDAY)
         }
         Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
@@ -94,8 +93,8 @@ fun TimelineScreen(snapshot: Snapshot, onBack: () -> Unit) {
                     Text(dayLabel(timeline.payday.date, today), style = Type.captionBold, color = c.ink)
                 }
                 Text(
-                    if (timeline.payday.amount > 0) "About ${Money.display(timeline.payday.amount, hidden)} usually comes in, and a fresh cycle starts."
-                    else "A fresh cycle starts.",
+                    if (timeline.payday.amount > 0) "About ${Money.display(timeline.payday.amount, hidden)} usually comes in, and a fresh month starts."
+                    else "A fresh month starts.",
                     style = Type.caption, color = c.ink,
                 )
             }

@@ -82,7 +82,7 @@ fun BillsScreen(
     val emisBeforePayday = EmiSchedule.dueBy(snapshot.emis, snapshot.today, snapshot.cycle.nextPayday)
     val payments = beforePayday.size + emisBeforePayday.size
     val subscriptions = snapshot.bills.filter { it.isSubscription }
-    val monthly = subscriptions.sumOf { it.amount }
+    val monthly = subscriptions.sumOf { it.perMonth }
 
     if (snapshot.bills.isEmpty() && snapshot.emis.isEmpty()) {
         androidx.activity.compose.BackHandler { onSelectTab(Routes.PLAN) }
@@ -106,14 +106,14 @@ fun BillsScreen(
         val (paid, all) = remember(snapshot) { BillCalendar.paidOf(snapshot.bills, snapshot.emis, snapshot.cycle, snapshot.today) }
         if (all > 0) {
             ProgressBar(paid.toFloat() / all, Modifier.padding(top = 8.dp), color = c.heroNumber, height = 10.dp)
-            Text("$paid of $all paid this cycle", style = Type.captionBold, color = c.ink)
+            Text("$paid of $all paid this month", style = Type.captionBold, color = c.ink)
         }
     }) {
         Segmented(listOf("Upcoming", "Subscriptions", "EMIs"), tab, { tab = it })
 
         if (tab == "Upcoming") {
             BillCalendarCard(snapshot)
-            if (upcoming.isEmpty()) EmptyCard(Scene.BILLS, "No bills yet", "Add rent, recharges and EMIs so they never surprise you.")
+            if (upcoming.isEmpty()) EmptyCard(Scene.BILLS, "No bills yet", "Add rent, recharges and EMIs so they never surprise you.", "Add a bill") { onAddBill(null) }
             upcoming.forEach { (bill, due) ->
                 val soon = !due.isAfter(snapshot.today.plusDays(1))
                 val from = snapshot.accounts.firstOrNull { it.id == bill.accountId } ?: snapshot.accounts.firstOrNull { it.type == AccountType.BANK }
@@ -144,7 +144,7 @@ fun BillsScreen(
             Column(Modifier.fillMaxWidth().clip(Radius.lg).background(c.lavender).padding(horizontal = 16.dp, vertical = 14.dp)) {
                 Text("Subscriptions", style = Type.captionBold, color = c.lavenderInk)
                 Text("${Money.display(monthly, hidden)} / month", style = Type.h2, color = c.lavenderInk)
-                Text("${Money.display(monthly * 12, hidden)} a year", style = Type.caption, color = c.lavenderMuted)
+                Text("${Money.display(subscriptions.sumOf { it.perYear }, hidden)} a year", style = Type.caption, color = c.lavenderMuted)
             }
             val context = LocalContext.current
             var nudgeMessage by rememberSaveable { mutableStateOf<String?>(null) }
@@ -158,7 +158,7 @@ fun BillsScreen(
                 Card(padding = PaddingValues(16.dp), modifier = Modifier.border(1.5.dp, c.ink, Radius.lg)) {
                     Text(if (days <= 0) "Renews today" else "Renews in ${UiFormat.count(days, "day")}", style = Type.label, color = c.muted)
                     Text("${nudge.name} · ${Money.display(nudge.amount, hidden)} / month", style = Type.bodyExtra, color = c.ink, modifier = Modifier.padding(top = 4.dp))
-                    Text("Still using it? Cancelling would save ${Money.display(nudge.amount * 12, hidden)} a year.", style = Type.caption, color = c.muted, modifier = Modifier.padding(top = 2.dp))
+                    Text("Still using it? Cancelling would save ${Money.display(nudge.perYear, hidden)} a year.", style = Type.caption, color = c.muted, modifier = Modifier.padding(top = 2.dp))
                     Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         LButton("Keep it", { onKeepSubscription(nudge.id) }, modifier = Modifier.weight(1f), height = 48.dp)
                         LButton("Remind me to cancel", {
@@ -172,7 +172,7 @@ fun BillsScreen(
                 }
             }
             nudgeMessage?.let { Text(it, style = Type.caption, color = c.muted) }
-            if (subscriptions.isEmpty()) EmptyCard(Scene.SUBSCRIPTIONS, "No subscriptions tracked", "Mark a bill as a subscription when you add it and it'll show up here.")
+            if (subscriptions.isEmpty()) EmptyCard(Scene.SUBSCRIPTIONS, "No subscriptions tracked", "Mark a bill as a subscription when you add it and it'll show up here.", "Add one") { onAddBill(null) }
             Card(padding = PaddingValues(horizontal = 14.dp, vertical = 2.dp)) {
                 subscriptions.forEachIndexed { index, bill ->
                     if (index > 0) Divider()
@@ -201,12 +201,13 @@ fun BillsScreen(
 
 
 @Composable
-private fun EmptyCard(scene: Scene, title: String, body: String) {
+private fun EmptyCard(scene: Scene, title: String, body: String, action: String, onAction: () -> Unit) {
     val c = Leftover.colors
     Card(padding = PaddingValues(20.dp)) {
         app.leftover.ui.components.SceneBuddy(scene)
         Text(title, style = Type.bodyExtra, color = c.ink)
         Text(body, style = Type.caption, color = c.muted)
+        LButton(action, onAction, Modifier.padding(top = 12.dp), height = 48.dp)
     }
 }
 
@@ -265,11 +266,16 @@ private fun BillCatalogPage(onBack: () -> Unit, onPick: (BillIdea) -> Unit) {
     }
 }
 
-/** The same bill with new details. A month that was paid stays paid when the due day moves, so it isn't asked for twice. */
-internal fun BillEntity.changed(name: String, amount: Long, dueDay: Int, accountId: Long?, remindDaysBefore: Int, isSubscription: Boolean): BillEntity = copy(
+/**
+ * The same bill with new details. A month that was paid stays paid when the due day moves, so it isn't asked for twice.
+ * [first] is the day picked for a bill that skips months, and it's always the next one due.
+ */
+internal fun BillEntity.changed(name: String, amount: Long, dueDay: Int, accountId: Long?, remindDaysBefore: Int, isSubscription: Boolean, every: Int = everyMonths, first: Long? = firstDueEpochDay): BillEntity = copy(
+    everyMonths = every, firstDueEpochDay = if (every > 1) first else null,
     name = name, amount = amount, dueDay = dueDay, accountId = accountId, remindDaysBefore = remindDaysBefore, isSubscription = isSubscription,
     icon = if (name == this.name) icon else LeftoverRepository.billIcon(name),
     paidThroughEpochDay = paidThroughEpochDay?.let {
-        if (dueDay == this.dueDay) it else app.leftover.domain.DueDates.occurrence(dueDay, java.time.YearMonth.from(LocalDate.ofEpochDay(it))).toEpochDay()
+        if (every > 1) it.takeIf { paid -> first == firstDueEpochDay || first == null || paid < first }
+        else if (dueDay == this.dueDay) it else app.leftover.domain.DueDates.occurrence(dueDay, java.time.YearMonth.from(LocalDate.ofEpochDay(it))).toEpochDay()
     },
 )

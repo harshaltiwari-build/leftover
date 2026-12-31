@@ -146,7 +146,6 @@ fun SplitBillScreen(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         BackButton(onClose, "Close", close = true)
         Text(if (editing != null) "Edit split" else "Split a bill", style = Type.h2, color = c.ink, modifier = Modifier.weight(1f))
-        app.leftover.ui.components.TitleBuddy(app.leftover.domain.Scene.SPLITTING)
     }
         Column(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Total bill", style = Type.caption, color = c.muted)

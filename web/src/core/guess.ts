@@ -23,6 +23,8 @@ const INCOME = [['salary', 'Salary'], ['client', 'Freelance'], ['freelance', 'Fr
 const wordsOf = (s: string) => plain(s).trim().split(' ')
 /** "grocer" fits Groceries; "tea." with a stop must be the whole word. */
 const fits = (name: string, token: string) => token.split('-').every(t => wordsOf(name).some(w => t.endsWith('.') ? w === t.slice(0, -1) : w.startsWith(t)))
+/** What kind of thing a spend is, from its own name, or else from its category's. Each topic lists its closest names first, so the soonest wins. */
+export const topicFor = (title: string, category = '') => topicOf(title) ?? topicOf(category) ?? (category ? Object.entries(data.topics as Record<string, string>).map(([t, w]) => ({ t, n: w.split(' ').findIndex(x => fits(category, x)) })).filter(x => x.n >= 0).sort((a, b) => a.n - b.n)[0]?.t : undefined)
 /** What you chose for the same name last time wins; then the shop or thing it names; then Other. */
 export const guess = (title: string, kind: Kind, categories: Category[], history: Tx[]): Category | undefined => {
   const mine = categories.filter(c => c.kind === kind && !c.hidden), name = title.trim().toLowerCase()

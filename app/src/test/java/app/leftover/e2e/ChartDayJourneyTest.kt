@@ -41,9 +41,9 @@ class ChartDayJourneyTest : JourneyBase() {
         waitForText(name)
         assertTrue("the day's total", shows("₹437"))
         assertTrue("the day's entries", shows("Corner cafe") && !shows("Recent entries"))
-        compose.onNodeWithText("Whole cycle").performClick()
+        compose.onNodeWithText("Whole month").performClick()
         compose.mainClock.advanceTimeBy(1_500)
         waitForText("Recent entries")
-        assertTrue("back to the cycle", !shows(name) && shows("How?"))
+        assertTrue("back to the month", !shows(name) && shows("How?"))
     }
 }

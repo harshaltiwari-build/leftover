@@ -119,6 +119,8 @@ fun InkPage(
     val held by remember { derivedStateOf { scroll.value.coerceAtMost((headHeight - pinHeight).coerceAtLeast(0)) } }
     SettleHead(scroll) { (headHeight - pinHeight).takeIf { it in 1..scroll.maxValue } }
     val c = Leftover.colors
+    val seat = remember { Seat() }
+    CompositionLocalProvider(LocalSeat provides seat, LocalPeek provides pull.takeIf { peek }) {
     Column(Modifier.fillMaxSize().background(c.ground)) {
     Box(Modifier.weight(1f).onSizeChanged { room = it.height }.then(if (peek) Modifier.nestedScroll(pull) else Modifier)) {
         InkGround()
@@ -147,6 +149,7 @@ fun InkPage(
         InkPin(done, big, small, { pinHeight = it }, pinned, onBack)
     }
     if (footer != null) Box(Modifier.navigationBarsPadding()) { footer() }
+    }
     }
 }
 
@@ -183,6 +186,8 @@ fun InkListPage(
     SettleHead(state) { (headHeight - pinHeight).takeIf { it > 0 && state.firstVisibleItemIndex == 0 } }
     // Once the sheet's own top has scrolled away there's nothing but sheet behind the list.
     val allSheet by remember { derivedStateOf { state.firstVisibleItemIndex > 1 } }
+    val seat = remember { Seat() }
+    CompositionLocalProvider(LocalSeat provides seat, LocalPeek provides pull) {
     Box(Modifier.fillMaxSize().nestedScroll(pull)) {
         if (allSheet) Box(Modifier.fillMaxSize().background(c.ground)) else InkGround()
         LazyColumn(Modifier.fillMaxSize(), state, contentPadding = PaddingValues(bottom = 140.dp)) {
@@ -200,12 +205,13 @@ fun InkListPage(
         }
         InkPin(done, big, small, { pinHeight = it }, pinned)
     }
+    }
 }
 
-/** What's left under a short page once its head has folded: someone asleep, and a word to say that's all there is. It fades in as the head goes. */
+/** What's left under a short page once its head has folded: a word to say that's all there is, with someone asleep over it if the page has nobody yet. It fades in as the head goes. */
 @Composable
 private fun PageEnd(text: String, scene: Scene?, done: () -> Float) = Column(Modifier.fillMaxWidth().graphicsLayer { alpha = ((done() - 0.3f) / 0.7f).coerceIn(0f, 1f) }.padding(horizontal = 24.dp, vertical = 8.dp), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
-    LocalBuddy.current.let { if (scene == null) it.keeping else it.at(scene) }?.let { BuddyView(it, 82.dp, mood = Mood.ASLEEP) }
+    LocalCasting.current.let { casting -> LocalBuddy.current.let { if (scene == null) it.keeping else it.at(scene, casting) } }?.takeIf { LocalSeat.current.let { seat -> seat == null || seat.free && seat.suits(it) } }?.let { BuddyView(it, 82.dp, mood = Mood.ASLEEP) }
     Text(text, style = Type.caption, color = Leftover.colors.muted, textAlign = TextAlign.Center)
 }
 

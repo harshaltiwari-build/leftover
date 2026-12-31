@@ -81,10 +81,9 @@ fun ReviewScreen(
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         BackButton(onBack)
         Text("To review", style = Type.h2, color = c.ink, modifier = Modifier.weight(1f))
-        app.leftover.ui.components.TitleBuddy(app.leftover.domain.Scene.TO_REVIEW)
     }
     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Stat("From texts and apps", autoSaved.toString(), Modifier.weight(1f))
+        Stat("Saved from other apps", autoSaved.toString(), Modifier.weight(1f))
         Stat("Need you", snapshot.pendingSms.size.toString(), Modifier.weight(1f))
     }
     if (ready > 1) {

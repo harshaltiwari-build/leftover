@@ -20,7 +20,7 @@ class SharedTextJourneyTest : ConfirmJourneyBase() {
         Thread.sleep(4_000)
         compose.waitForIdle()
         waitForText("Read from the text you shared")
-        compose.onNodeWithText("Amount, Swiggy filled in. Check them before saving.").assertExists()
+        compose.onNodeWithText("Filled in ₹349 at Swiggy. Check it before saving.").assertExists()
         assertEquals(0, saved().size)
 
         compose.onNodeWithText("Save ₹349 · Eating out").performClick()

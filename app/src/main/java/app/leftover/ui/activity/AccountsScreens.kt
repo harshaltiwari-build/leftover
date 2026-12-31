@@ -75,19 +75,25 @@ fun AccountsScreen(snapshot: Snapshot, onBack: () -> Unit, onAdd: () -> Unit, on
     val hidden = snapshot.settings.hideBalances
     val totals = remember(ledger, snapshot.accounts) { app.leftover.domain.AccountTotals.of(snapshot.accounts, ledger::balance, ledger.leftToSpend.inAccounts) }
     val netWorth = snapshot.accounts.sumOf { ledger.balance(it.id) }
-    val views = listOf("Money you have" to totals.have, "Money to spend" to totals.toSpend, "What you owe" to totals.owe, "Net worth" to netWorth)
+    // Spending from a balance nobody has given yet isn't being below zero, so those totals wait until one is added.
+    val unsaid = ledger.needsBalance && totals.have < 0
+    val views: List<Pair<String, Long?>> = listOf(
+        "Money you have" to totals.have.takeIf { !unsaid }, "Money to spend" to totals.toSpend.takeIf { !unsaid }, "What you owe" to totals.owe, "Net worth" to netWorth.takeIf { !unsaid },
+    )
     var view by rememberSaveable { mutableIntStateOf(0) }
     var choosing by remember { mutableStateOf(false) }
 
     val page = c
     app.leftover.ui.components.InkPage(
         onBack = onBack,
-        pinned = { c -> val total = views[view].second; PinnedNumber("Accounts", total, hidden, if (total < 0) c.emberText else c.heroNumber) }, bottom = 40.dp, spacing = 20.dp,
+        pinned = { c ->
+            val total = views[view].second
+            if (total != null) PinnedNumber("Accounts", total, hidden, if (total < 0) c.emberText else c.heroNumber) else Text("Accounts", style = Type.h2, color = c.ink)
+        }, bottom = 40.dp, spacing = 20.dp,
         head = { c ->
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             BackButton(onBack)
             Text("Accounts", style = Type.h2, color = c.ink, modifier = Modifier.weight(1f).semantics { heading() }.travelsAsTitle())
-            app.leftover.ui.components.TitleBuddy(app.leftover.domain.Scene.ACCOUNTS)
             IconTile(LeftoverIcons.Plus, onAdd, "Add account", filled = true)
         }
         Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -105,7 +111,7 @@ fun AccountsScreen(snapshot: Snapshot, onBack: () -> Unit, onAdd: () -> Unit, on
                             text = {
                                 Row(Modifier.widthIn(min = 220.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                                     Text(label, style = if (index == view) Type.bodyStrong else Type.body, color = page.ink, modifier = Modifier.padding(end = 16.dp))
-                                    Amount(amount, hidden, Type.caption, color = page.muted)
+                                    if (amount != null) Amount(amount, hidden, Type.caption, color = page.muted) else Text("Not added yet", style = Type.caption, color = page.muted)
                                 }
                             },
                             onClick = { view = index; choosing = false },
@@ -114,7 +120,12 @@ fun AccountsScreen(snapshot: Snapshot, onBack: () -> Unit, onAdd: () -> Unit, on
                 }
             }
             val shownAmount = views[view].second
-            RollingAmount(shownAmount, hidden, Type.display48, color = if (shownAmount < 0) c.emberText else c.heroNumber)}
+            if (shownAmount != null) RollingAmount(shownAmount, hidden, Type.display48, color = if (shownAmount < 0) c.emberText else c.heroNumber)
+            else {
+                Text("Not added yet", style = Type.display36, color = c.heroNumber)
+                Text("Tap an account and say roughly what's in it.", style = Type.body, color = c.muted)
+            }
+        }
         },
     ) {
             val shown = snapshot.accounts.filter { !it.archived }
@@ -160,6 +171,7 @@ private fun AccountGroup(title: String, accounts: List<AccountEntity>, snapshot:
             accounts.forEachIndexed { i, account ->
                 if (i > 0) Divider(Modifier.padding(start = 52.dp))
                 val balance = ledger.balance(account.id)
+                val unsaid = ledger.needsBalance && account.includeInLeft && !account.type.owes && balance < 0
                 ListRow(
                     inset = 0.dp,
                     onClick = { onEdit(account.id) },
@@ -185,7 +197,8 @@ private fun AccountGroup(title: String, accounts: List<AccountEntity>, snapshot:
                     },
                     trailing = {
                         Column(horizontalAlignment = Alignment.End) {
-                            Amount(if (account.type.owes) ledger.cardOwed(account) else balance, hidden, Type.body, color = if (!account.type.owes && balance < 0) c.emberText else c.ink)
+                            if (unsaid) Text("Add balance", style = Type.bodyStrong, color = c.ink)
+                            else Amount(if (account.type.owes) ledger.cardOwed(account) else balance, hidden, Type.body, color = if (!account.type.owes && balance < 0) c.emberText else c.ink)
                             if (account.type.owes) Text("owed", style = Type.small, color = c.muted)
                         }
                     },
@@ -231,7 +244,6 @@ fun AddAccountScreen(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 BackButton(onClose, "Close", close = true)
                 Text(if (existing == null) "Add an account" else "Edit account", style = Type.h2, color = c.ink, modifier = Modifier.weight(1f).semantics { heading() })
-                app.leftover.ui.components.TitleBuddy(app.leftover.domain.Scene.ACCOUNTS)
             }
             val label = defaults.getValue(type).second
             HeroForm(

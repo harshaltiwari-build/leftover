@@ -46,9 +46,9 @@ data class PaceWarning(val category: CategoryEntity, val spent: Paise, val limit
     val alreadyOver: Boolean get() = spent > limit
 
     fun text(hidden: Boolean): String = when {
-        hidden && alreadyOver -> "${category.name} is over its limit this cycle."
-        hidden -> "At this pace ${category.name} goes over its limit this cycle."
-        alreadyOver -> "${category.name} is ${Money.format(spent - limit)} over its ${Money.format(limit)} limit this cycle."
+        hidden && alreadyOver -> "${category.name} is over its limit this month."
+        hidden -> "At this pace ${category.name} goes over its limit this month."
+        alreadyOver -> "${category.name} is ${Money.format(spent - limit)} over its ${Money.format(limit)} limit this month."
         else -> "At this pace ${category.name} ends about ${Money.format(projectedOver)} over. Keeping to ${Money.format(perDayToHold)} a day holds it at ${Money.format(limit)}."
     }
 

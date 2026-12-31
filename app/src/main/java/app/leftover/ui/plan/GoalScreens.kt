@@ -175,7 +175,7 @@ fun GoalsScreen(
         val c = Leftover.colors
         Text("Saved across ${UiFormat.count(snapshot.goals.size, "goal")}", style = Type.body, color = c.muted)
         RollingAmount(totalSaved, hidden, Type.display48, color = c.heroNumber)
-        if (reserved > 0) Text("${Money.display(reserved, hidden)} still to set aside this cycle", style = Type.caption, color = c.muted)
+        if (reserved > 0) Text("${Money.display(reserved, hidden)} still to set aside this month", style = Type.caption, color = c.muted)
     }) {
         app.leftover.domain.GoalsBehind.of(ledger).firstOrNull()?.let { behind -> BehindStrip(behind, hidden, behind.canRaise(snapshot.settings.usualIncome), onUpdateGoal) }
         snapshot.goals.forEach { goal ->
@@ -241,7 +241,6 @@ fun GoalDetailScreen(
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             BackButton(onBack)
-            app.leftover.ui.components.TitleBuddy(app.leftover.domain.Scene.GOAL)
             Text(
                 if (changingCover) "Done" else "Change colour", style = Type.captionBold, color = c.ink,
                 modifier = Modifier.heightIn(min = 44.dp).clip(Radius.pill).border(1.dp, c.ink, Radius.pill).clickable(role = Role.Button) { changingCover = !changingCover }.padding(horizontal = 16.dp, vertical = 12.dp),
@@ -335,7 +334,7 @@ fun GoalDetailScreen(
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     InfoBox("You'd get it by", whatIf.finishDate?.format(monthYear) ?: "—", c.surfaceAlt, c.ink, Modifier.weight(1f))
-                    InfoBox("Left to spend impact", if (delta == 0L) "No change" else (if (delta > 0) "−" else "+") + Money.format(kotlin.math.abs(delta)) + "/cycle", c.surfaceAlt, c.ink, Modifier.weight(1f))
+                    InfoBox("Left to spend impact", if (delta == 0L) "No change" else (if (delta > 0) "−" else "+") + Money.format(kotlin.math.abs(delta)) + "/month", c.surfaceAlt, c.ink, Modifier.weight(1f))
                 }
                 if (delta != 0L) {
                     Spacer(Modifier.height(10.dp))
@@ -343,13 +342,13 @@ fun GoalDetailScreen(
                 }
             }
             Card(padding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
-                ToggleRow("Auto set-aside on payday", "${Money.display(goal.perCycle, hidden)} reserved every cycle", goal.autoSave, { onUpdate(goal.copy(autoSave = it)) })
+                ToggleRow("Auto set-aside on payday", "${Money.display(goal.perCycle, hidden)} reserved every month", goal.autoSave, { onUpdate(goal.copy(autoSave = it)) })
             }
             GoalMonthsCard(remember(snapshot.transactions, goal.id) { app.leftover.domain.GoalMonths.of(snapshot.transactions, goal.id, snapshot.today) }, goal.target, hidden)
             if (progress.saved >= goal.target) Card { app.leftover.ui.components.SceneHint(app.leftover.domain.Scene.GOAL_REACHED, "Every rupee of it is set aside.", title = "You did it") }
             SectionLabel("History")
             Card(padding = PaddingValues(horizontal = 16.dp, vertical = 2.dp)) {
-                if (history.isEmpty()) app.leftover.ui.components.SceneHint(app.leftover.domain.Scene.GOAL_JUST_SET, "No money moved yet. Add some to get started.", size = 82.dp)
+                if (history.isEmpty()) app.leftover.ui.components.SceneHint(app.leftover.domain.Scene.GOAL_JUST_SET, "No money moved yet. Add some to get started.", size = 82.dp, buddy = remember(goal.name) { app.leftover.domain.Casting.forGoal(goal.name) })
                 history.forEachIndexed { index, tx ->
                     if (index > 0) Divider()
                     Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -472,7 +471,7 @@ fun AddGoalScreen(snapshot: Snapshot, onClose: () -> Unit, onSave: (GoalEntity) 
                                 if (undated) Text("Nothing is set aside for you. Add money whenever you have some to spare, and give it a date any time.", style = Type.body, color = c.muted)
                                 else GoalClimb(perCycle, price, months, snapshot.cycle.nextPayday, finish, name)
                                 if (!undated) Text(
-                                    "Your Left to spend will be ${Money.format(rupees(perCycle))} lower each cycle, starting with this one. " +
+                                    "Your Left to spend will be ${Money.format(rupees(perCycle))} lower each month, starting with this one. " +
                                         if (others in 1 until perCycle) "That's more than your other goals combined, so consider a later date." else if (others > 0) "Your other goals stay on track." else "You can change this any time.",
                                     style = Type.caption, color = c.muted,
                                 )

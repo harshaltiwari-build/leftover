@@ -15,16 +15,15 @@ data class HeroState(val kind: HeroKind, val title: String, val line: String?, v
     companion object {
         fun of(ledger: Ledger, usualIncome: Paise, hidden: Boolean): HeroState {
             val left = ledger.leftToSpend
-            val noBalance = ledger.accounts.none { it.includeInLeft && it.type != AccountType.CARD }
-            if (noBalance) return HeroState(
+            if (ledger.needsBalance) return HeroState(
                 HeroKind.NO_BALANCE, "Left until payday", "Add roughly what's in your accounts and Leftover works out what's safe.", "Add balance",
             )
             if (left.left < 0) {
                 val goal = left.goals.maxByOrNull { it.amount }
                 val way = when {
                     goal == null -> " Adding money that came in covers it."
-                    hidden -> " Pausing ${goal.label} this cycle would help."
-                    else -> " Pausing ${goal.label} this cycle frees ${Money.format(goal.amount)}."
+                    hidden -> " Pausing ${goal.label} this month would help."
+                    else -> " Pausing ${goal.label} this month frees ${Money.format(goal.amount)}."
                 }
                 return HeroState(
                     HeroKind.OVER, "Over until payday",

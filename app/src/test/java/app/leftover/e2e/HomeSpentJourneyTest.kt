@@ -26,8 +26,8 @@ class HomeSpentJourneyTest : HomeSpent() {
         seedExpense("Corner cafe", 437)
         launchHome()
         waitForText("Corner cafe")
-        assertTrue(shows("Spent this cycle") && shows("₹437"))
-        assertTrue("what's left comes after what was spent", top("Spent this cycle") < top("Left until payday"))
+        assertTrue(shows("Spent this month") && shows("₹437"))
+        assertTrue("what's left comes after what was spent", top("Spent this month") < top("Left until payday"))
         assertTrue("entries come after both", top("Left until payday") < top("Recent entries"))
         // ₹10,000 to start with, less the ₹437.
         assertTrue(shows("₹9,563"))

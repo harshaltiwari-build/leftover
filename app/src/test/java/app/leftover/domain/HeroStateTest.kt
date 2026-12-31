@@ -44,13 +44,13 @@ class HeroStateTest {
         val h = HeroState.of(ledger(mid, listOf(bank(3_125)), listOf(spent), listOf(goa)), 0, false)
         assertEquals(HeroKind.OVER, h.kind)
         assertEquals("Over until payday", h.title)
-        assertEquals("This would come out of bill or goal money. Pausing Goa trip this cycle frees ₹3,125.", h.line)
+        assertEquals("This would come out of bill or goal money. Pausing Goa trip this month frees ₹3,125.", h.line)
         assertEquals("See options", h.action)
     }
 
     @Test fun `over with no bills or goals doesn't blame bill or goal money`() {
         val spent = TransactionEntity(id = 1, type = TxType.EXPENSE, amount = rupees(600), accountId = 1, categoryId = 1, occurredAt = at(mid))
-        val h = HeroState.of(ledger(mid, listOf(bank(0)), listOf(spent)), 0, false)
+        val h = HeroState.of(ledger(mid, listOf(bank(500)), listOf(spent)), 0, false)
         assertEquals("You've spent more than your accounts hold. Adding money that came in covers it.", h.line)
     }
 

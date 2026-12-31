@@ -123,8 +123,8 @@ internal fun LeftContent(model: WidgetModel, widget: Int = 0, saved: LastLogged.
         val room = size.width.value.toInt() - 28 - if (wide) 102 else 0
         Row(GlanceModifier.fillMaxSize().background(ImageProvider(R.drawable.widget_bg)).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(GlanceModifier.defaultWeight()) {
-                Words("Left to spend", 12, WidgetColors.muted, bold = true, maxWidthDp = room)
-                Words(Money.display(model.left, model.hidden), 28, WidgetColors.ink, bold = true, maxWidthDp = room)
+                Words(model.headline, 12, WidgetColors.muted, bold = true, maxWidthDp = room)
+                Words(Money.display(model.number, model.hidden), 28, WidgetColors.ink, bold = true, maxWidthDp = room)
             }
             if (wide) Pill("+ Add", R.drawable.widget_btn_primary, WidgetColors.onPrimary, addExpense, GlanceModifier.width(92.dp))
         }
@@ -204,8 +204,8 @@ internal fun LeftContent(model: WidgetModel, widget: Int = 0, saved: LastLogged.
 private fun Summary(model: WidgetModel, short: Boolean = false, beside: Boolean = false) {
     // The edges, and the buttons when they're beside it.
     val room = LocalSize.current.width.value.toInt() - 28 - if (beside) 122 else 0
-    Words("Left to spend", 12, WidgetColors.muted, bold = true)
-    Words(Money.display(model.left, model.hidden), 30, WidgetColors.ink, bold = true, maxWidthDp = room)
+    Words(model.headline, 12, WidgetColors.muted, bold = true)
+    Words(Money.display(model.number, model.hidden), 30, WidgetColors.ink, bold = true, maxWidthDp = room)
     Words(
         model.safe.removeSuffix(if (room < 130) " today" else "").ifEmpty { if (model.hidden) "Hidden" else "${model.daysToPayday} ${if (model.daysToPayday == 1) "day" else "days"} to payday" },
         12, WidgetColors.muted, maxWidthDp = room,

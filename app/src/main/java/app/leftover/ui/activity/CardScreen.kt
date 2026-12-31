@@ -86,7 +86,6 @@ fun CardScreen(snapshot: Snapshot, id: Long, onBack: () -> Unit, onSave: (Accoun
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 BackButton(onBack)
                 Text(card.name, style = Type.h2, color = c.ink, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f).semantics { heading() }.travelsAsTitle())
-                app.leftover.ui.components.TitleBuddy(app.leftover.domain.Scene.CARD)
             }
             Text("Owed on this card", style = Type.caption, color = c.onHeroMuted, modifier = Modifier.padding(top = 14.dp, bottom = 6.dp))
             RollingAmount(owed, hidden, Type.display48, color = c.heroNumber)
@@ -278,7 +277,7 @@ private fun CashbackCard(snapshot: Snapshot, card: AccountEntity, perk: CardPerk
         if (received) Text("Cashback received is recorded.", style = Type.captionBold, color = c.positive, modifier = Modifier.padding(top = 10.dp))
         else if (last > 0) {
             Spacer(Modifier.height(12.dp))
-            Text("Last ${if (statement != null) "statement" else "cycle"} earned about ${Money.display(last, hidden)}. Record it when it arrives; it comes off what you owe.", style = Type.caption, color = c.muted)
+            Text("Last ${if (statement != null) "statement" else "month"} earned about ${Money.display(last, hidden)}. Record it when it arrives; it comes off what you owe.", style = Type.caption, color = c.muted)
             Spacer(Modifier.height(10.dp))
             var typed by rememberSaveable(card.id) { mutableStateOf("") }
             LabeledField("Cashback received", typed, (last / 100).toString(), { typed = it.filter(Char::isDigit).take(6) }, KeyboardType.Number, prefix = "₹")

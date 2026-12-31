@@ -133,7 +133,7 @@ fun PageHead(
                     )
                     if (subtitle != null) Text(subtitle, style = Type.body, color = c.muted, modifier = Modifier.padding(top = 6.dp))
                 }
-                if (scene != null) SceneBuddy(scene, 78.dp, Modifier.offset(y = 8.dp), shadow = false)
+                if (scene != null) SceneBuddy(scene, 78.dp, Modifier.offset(y = 8.dp), shadow = false, title = true)
             }
             folds?.invoke(this)
         }
@@ -169,13 +169,14 @@ fun SheetPage(head: @Composable () -> Unit, content: @Composable ColumnScope.() 
     InkTops.Here()
     // Kept while another page is open over this one, so coming back finds the page where it was left.
     val fold = androidx.compose.runtime.saveable.rememberSaveable(saver = androidx.compose.runtime.saveable.Saver<HeadFold, Float>({ it.gone }, { HeadFold(it) })) { HeadFold() }
-    Box(Modifier.fillMaxSize()) {
+    val seat = remember { Seat() }
+    CompositionLocalProvider(LocalSeat provides seat, LocalPeek provides null) { Box(Modifier.fillMaxSize()) {
         InkGround()
         Column(Modifier.fillMaxSize().statusBarsPadding().nestedScroll(fold)) {
             OnTop { CompositionLocalProvider(LocalHeadFold provides fold) { Box(Modifier.padding(bottom = 16.dp)) { head() } } }
             Column(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(Leftover.colors.ground), content = content)
         }
-    }
+    } }
 }
 
 /** A [SheetPage] with a [PageHead], its content, and a button that stays at the bottom if it has one. */

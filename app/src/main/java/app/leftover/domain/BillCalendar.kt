@@ -15,7 +15,7 @@ object BillCalendar {
     fun of(bills: List<BillEntity>, emis: List<EmiEntity>, cycle: PayCycle, today: LocalDate): List<BillOnDay> {
         val fromBills = bills.filter { !it.archived }.flatMap { b ->
             val paid = b.paidThroughEpochDay?.let(LocalDate::ofEpochDay)
-            days(b.dueDay, cycle).map { BillOnDay(b.name, b.icon, b.amount, it, state(it, paid, today)) }
+            days(b.dueDay, cycle).filter { DueDates.fallsIn(b, YearMonth.from(it)) }.map { BillOnDay(b.name, b.icon, b.amount, it, state(it, paid, today)) }
         }
         val fromEmis = emis.filter { !it.archived }.flatMap { e ->
             val paid = e.paidThroughEpochDay?.let(LocalDate::ofEpochDay)

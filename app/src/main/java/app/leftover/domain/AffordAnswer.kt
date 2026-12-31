@@ -91,7 +91,7 @@ data class AffordAnswer(val verdict: Verdict, val title: String, val body: Strin
                         else -> "${m(-remaining)} over"
                     }
                     val after = categoryLimit - categorySpent - price
-                    add(ImpactRow("$categoryName budget", state(categoryLimit - categorySpent), state(after), if (hidden) "This cycle" else "Of ${m(categoryLimit)} this cycle", warning = after < 0))
+                    add(ImpactRow("$categoryName budget", state(categoryLimit - categorySpent), state(after), if (hidden) "This month" else "Of ${m(categoryLimit)} this month", warning = after < 0))
                 }
             }
 

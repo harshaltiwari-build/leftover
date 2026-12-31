@@ -20,7 +20,7 @@ class PaydaySheetJourneyTest : JourneyBase() {
         withViewModel { it.requestRoute(Routes.SETTINGS) }
         waitForText("Preferences")
         compose.onNodeWithText("Payday").performScrollTo().performClick()
-        waitForText("When does your cycle start?")
+        waitForText("When does your month start?")
         compose.onNodeWithText("Save").assertIsNotEnabled()
         compose.onNodeWithText("25th").performClick()
         compose.onNodeWithText("Save").assertIsEnabled()
@@ -28,7 +28,7 @@ class PaydaySheetJourneyTest : JourneyBase() {
         compose.onNodeWithText("Save").performClick()
         compose.waitForIdle()
         compose.waitUntil(10_000) { payday() == 25 }
-        compose.waitUntil(10_000) { compose.onAllNodesWithText("When does your cycle start?").fetchSemanticsNodes().isEmpty() }
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("When does your month start?").fetchSemanticsNodes().isEmpty() }
         compose.onNodeWithText("25th").assertExists()
     }
 }

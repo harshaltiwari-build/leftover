@@ -6,6 +6,7 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -54,6 +55,8 @@ import androidx.compose.ui.unit.dp
 import app.leftover.R
 import app.leftover.ui.components.ButtonKind
 import app.leftover.ui.components.LButton
+import app.leftover.ui.onboarding.across
+import app.leftover.ui.onboarding.toss
 import app.leftover.ui.theme.Leftover
 import app.leftover.ui.theme.LeftoverIcons
 import app.leftover.ui.theme.Radius
@@ -256,6 +259,8 @@ fun WelcomeContent(progress: (Int) -> Float, enabled: Boolean, restoreError: Str
     val c = Leftover.colors
     // A short phone, or large text: less air around the picture, so the words never touch the button.
     val short = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp / androidx.compose.ui.platform.LocalDensity.current.fontScale < 780
+    // Once everything has come in, three spends are added, over and over: each note slides in and hops, its coin lands on the card and the numbers move.
+    val at = if (enabled) app.leftover.ui.onboarding.rememberLoop(9_600) else remember { { 0f } }
     Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 24.dp).padding(bottom = if (short) 8.dp else 28.dp)) {
         Spacer(Modifier.height(20.dp + LOCKUP_HEIGHT.dp))
 
@@ -267,27 +272,40 @@ fun WelcomeContent(progress: (Int) -> Float, enabled: Boolean, restoreError: Str
                 .graphicsLayer {
                     alpha = progress(0)
                     translationY = (1f - progress(0)) * 28.dp.toPx()
+                }
+                .drawWithContent {
+                    drawContent()
+                    val on = Offset(284.dp.toPx(), 138.dp.toPx() - each(at()).first * 4.dp.toPx()); val u = each(at()).second
+                    toss(across(u, 0.36f, 0.62f), Offset(size.width - 150.dp.toPx(), 214.dp.toPx()), on, 11.dp, 44.dp)
+                    val ring = across(u, 0.61f, 0.82f)
+                    if (ring > 0f && ring < 1f) drawCircle(Color(0xFFD6F478), (8 + ring * 22).dp.toPx(), on, (1f - ring) * 0.7f, Stroke(2.dp.toPx()))
                 },
         ) {
-            WelcomeHeroCard(Modifier.offset(x = 18.dp, y = 26.dp))
-            WelcomeChip(
-                title = "₹180 · Coffee", subtitle = "Saved in 4 seconds", rotation = 3f,
-                background = c.surface, titleColor = c.ink, subtitleColor = c.muted, iconBackground = c.lime, iconTint = c.onLime,
-                icon = LeftoverIcons.Check,
-                modifier = Modifier.align(Alignment.TopEnd).offset(y = 196.dp),
-            )
+            WelcomeHeroCard(at, Modifier.offset(x = 18.dp, y = 26.dp).floats(at, 0f, 4f))
+            val now by remember(at) { androidx.compose.runtime.derivedStateOf { each(at()).first } }
+            Box(Modifier.align(Alignment.TopEnd).offset(y = 196.dp).graphicsLayer { val u = across(each(at()).second, 0.2f, 0.46f); translationY = -kotlin.math.sin(u * Math.PI).toFloat() * 12.dp.toPx(); val s = 1f + kotlin.math.sin(u * Math.PI).toFloat() * 0.05f; scaleX = s; scaleY = s }) {
+                androidx.compose.animation.AnimatedContent(now, label = "spend", contentAlignment = Alignment.TopEnd, transitionSpec = {
+                    ((androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.spring(0.7f, 300f)) { it / 2 } + androidx.compose.animation.fadeIn(tween(220))) togetherWith (androidx.compose.animation.slideOutVertically(tween(220)) { -it / 3 } + androidx.compose.animation.fadeOut(tween(160)))).using(androidx.compose.animation.SizeTransform(clip = false))
+                }) { i ->
+                    val spend = WELCOME_SPENDS[i]
+                    WelcomeChip(
+                        title = "₹${spend.rupees} · ${spend.name}", subtitle = "Saved in 4 seconds", rotation = 3f,
+                        background = c.surface, titleColor = c.ink, subtitleColor = c.muted, iconBackground = c.lime, iconTint = c.onLime,
+                        icon = LeftoverIcons.Check, picture = spend.brand?.let { { app.leftover.ui.plan.BillPicture(it, "", 34.dp) } },
+                    )
+                }
+            }
             WelcomeChip(
                 title = "Phone goal", subtitle = "Halfway there", rotation = -2f,
                 background = c.lavender, titleColor = c.lavenderInk, subtitleColor = c.lavenderMuted, iconBackground = c.surface, iconTint = c.lavenderMuted,
-                icon = LeftoverIcons.Phone,
-                modifier = Modifier.offset(y = 262.dp),
+                icon = LeftoverIcons.Phone, half = at,
+                modifier = Modifier.offset(y = 262.dp).floats(at, 0.4f, 3f),
             )
-            // Two of the characters, come to say hello.
-            Row(Modifier.align(Alignment.BottomEnd).offset(y = 14.dp), horizontalArrangement = Arrangement.spacedBy((-14).dp)) {
-                listOf(app.leftover.domain.Buddy.CUTTING, app.leftover.domain.Buddy.PENNY).forEachIndexed { i, buddy ->
-                    app.leftover.ui.components.BuddyView(buddy, 68.dp, mood = if (i == 0) app.leftover.domain.Mood.CALM else app.leftover.domain.Mood.HAPPY)
-                }
-            }
+            // One of the characters, waving you in.
+            app.leftover.ui.components.BuddyView(
+                app.leftover.domain.Buddy.PENNY, 88.dp, Modifier.align(Alignment.BottomEnd).offset(x = (-14).dp, y = 14.dp).graphicsLayer { translationY = (1f - progress(1)) * 24.dp.toPx(); alpha = progress(1) },
+                act = app.leftover.domain.BuddyAct.HELLO, calm = true,
+            )
         }
 
         Column(
@@ -325,8 +343,24 @@ fun WelcomeContent(progress: (Int) -> Float, enabled: Boolean, restoreError: Str
     }
 }
 
+private class WelcomeSpend(val name: String, val rupees: Long, val brand: String?)
+
+private val WELCOME_SPENDS = listOf(WelcomeSpend("Coffee", 180, null), WelcomeSpend("Swiggy", 349, "Swiggy"), WelcomeSpend("Uber", 220, "Uber"))
+
+/** Which of the spends the loop is on, and how far through that one it is. */
+private fun each(life: Float): Pair<Int, Float> { val x = life * WELCOME_SPENDS.size; val i = x.toInt().coerceAtMost(WELCOME_SPENDS.lastIndex); return i to x - i }
+
+/** Drifts up and down by [by] dp, twice a loop, so the picture never sits quite still. */
+private fun Modifier.floats(life: () -> Float, late: Float, by: Float) = graphicsLayer { translationY = kotlin.math.sin((life() * 2 + late) * 2 * Math.PI).toFloat() * by * density * kotlin.math.min(1f, kotlin.math.min(life(), 1f - life()) * 10f) }
+
 @Composable
-private fun WelcomeHeroCard(modifier: Modifier = Modifier) {
+private fun WelcomeHeroCard(life: () -> Float, modifier: Modifier = Modifier) {
+    // Goes up by each spend as its coin lands, and back down as it all starts over.
+    fun spent(): Float {
+        val (i, u) = each(life()); val land = across(u, 0.6f, 0.8f).let { it * it * (3 - 2 * it) }
+        return (WELCOME_SPENDS.take(i).sumOf { it.rupees } + WELCOME_SPENDS[i].rupees * land) * (1f - across(life(), 0.965f, 0.995f))
+    }
+    val more by remember(life) { androidx.compose.runtime.derivedStateOf { spent().toLong() } }
     Column(
         modifier
             .width(300.dp)
@@ -336,13 +370,13 @@ private fun WelcomeHeroCard(modifier: Modifier = Modifier) {
             .padding(22.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text("Spent this cycle", style = Type.caption, color = Color(0xFFB9BDB0))
-        Text("₹8,740", style = Type.display48, color = Color(0xFFD6F478))
+        Text("Spent since payday", style = Type.caption, color = Color(0xFFB9BDB0))
+        Text(app.leftover.domain.Money.format(app.leftover.domain.rupees(8_740L + more)), style = Type.display48, color = Color(0xFFD6F478))
         Row(Modifier.fillMaxWidth().height(36.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.Bottom) {
-            val days = listOf(0.2f, 0.45f, 0.15f, 0.35f, 0.25f, 0.6f, 0.2f, 1f, 0.5f, 0.4f, 0.3f, 0.55f)
-            days.forEachIndexed { i, share -> Box(Modifier.weight(1f).height((36 * share).dp).clip(Radius.pill).background(if (i == days.lastIndex) Color(0xFFD6F478) else Color(0xFF6B7064))) }
+            val days = listOf(0.2f, 0.45f, 0.15f, 0.35f, 0.25f, 0.6f, 0.2f, 0.9f, 0.5f, 0.4f, 0.3f, 0.55f)
+            days.forEachIndexed { i, share -> Box(Modifier.weight(1f).height((if (i == days.lastIndex) 12 + more * 0.032f else 36 * share).dp).clip(Radius.pill).background(if (i == days.lastIndex) Color(0xFFD6F478) else Color(0xFF6B7064))) }
         }
-        Text("₹4,280 left", style = Type.caption, color = Color(0xFFB9BDB0))
+        Text("${app.leftover.domain.Money.format(app.leftover.domain.rupees(4_280L - more))} left", style = Type.caption, color = Color(0xFFB9BDB0))
     }
 }
 
@@ -350,13 +384,24 @@ private fun WelcomeHeroCard(modifier: Modifier = Modifier) {
 private fun WelcomeChip(
     title: String, subtitle: String, rotation: Float, background: Color, titleColor: Color, subtitleColor: Color,
     iconBackground: Color, iconTint: Color, icon: ImageVector, modifier: Modifier = Modifier,
+    picture: (@Composable () -> Unit)? = null, half: (() -> Float)? = null,
 ) {
     Row(
         modifier.graphicsLayer { rotationZ = rotation }.clip(Radius.md).background(background).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Box(Modifier.size(34.dp).clip(Radius.sm).background(iconBackground), contentAlignment = Alignment.Center) {
+        if (picture != null) picture()
+        else Box(
+            // A goal's ring fills to halfway, and rests there.
+            Modifier.size(34.dp).clip(if (half != null) Radius.pill else Radius.sm).background(iconBackground).drawWithContent {
+                drawContent()
+                if (half != null) {
+                    val w = 3.dp.toPx(); val u = if (half() == 0f) 1f else across(half(), 0.02f, 0.2f).let { it * it * (3 - 2 * it) }
+                    drawArc(iconTint, -90f, 180f * u, false, Offset(w / 2, w / 2), androidx.compose.ui.geometry.Size(size.width - w, size.height - w), style = Stroke(w, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                }
+            }, contentAlignment = Alignment.Center,
+        ) {
             Icon(icon, null, tint = iconTint, modifier = Modifier.size(18.dp))
         }
         Column {
