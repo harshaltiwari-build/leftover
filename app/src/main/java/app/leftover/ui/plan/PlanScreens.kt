@@ -38,6 +38,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -113,6 +114,7 @@ fun PlanScaffold(title: String = "Plan", current: String, onSelectTab: (String) 
             else Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 BackButton({ onSelectTab(Routes.PLAN) })
                 Text(name, style = Type.h2, color = c.ink, modifier = Modifier.weight(1f).travelsAsTitle())
+                app.leftover.ui.components.TitleBuddy(if (current == Routes.GOALS) app.leftover.domain.Scene.ALL_GOALS else app.leftover.domain.Scene.RECURRING)
                 action?.invoke()
             }
             // The page's one big number.
@@ -408,10 +410,12 @@ fun EditLimitsScreen(snapshot: Snapshot, onClose: () -> Unit, onSave: (List<Cate
     val room = income - fixed
     val over = total > room && income > 0
 
-    Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding().imePadding().navigationBarsPadding()) {
+    val scroll = rememberScrollState()
+    Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding().clipToBounds().imePadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         BackButton(onClose, "Close", close = true)
         Text("Budget limits", style = Type.h2, color = c.ink, modifier = Modifier.weight(1f))
+        app.leftover.ui.components.TitleBuddy(app.leftover.domain.Scene.LIMITS, scrolled = { scroll.value })
     }
     Column(Modifier.padding(horizontal = 20.dp)) {
         HeroCard(spacing = 10.dp) { c ->
@@ -430,7 +434,7 @@ fun EditLimitsScreen(snapshot: Snapshot, onClose: () -> Unit, onSave: (List<Cate
             )
         }
     }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 20.dp, bottom = 12.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = 20.dp).padding(top = 20.dp, bottom = 12.dp)) {
             Card(padding = PaddingValues(horizontal = 14.dp, vertical = 2.dp)) {
                 categories.forEachIndexed { index, cat ->
                     if (index > 0) Divider()

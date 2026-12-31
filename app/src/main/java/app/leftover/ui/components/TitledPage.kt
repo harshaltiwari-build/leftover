@@ -117,15 +117,17 @@ fun PageHead(
                 val placed = measurable.measure(limits)
                 fold.whole = placed.height.toFloat()
                 layout(placed.width, (placed.height - fold.gone).roundToInt().coerceAtLeast(0)) { placed.place(0, -fold.gone.roundToInt()) }
-            }.graphicsLayer {
+            },
+        ) {
+            // The words fade as they go. Whoever is beside them just goes up with the page, under the row with the arrow.
+            val fades = Modifier.graphicsLayer {
                 alpha = 1f - (fold.share / HEAD_GONE).coerceIn(0f, 1f)
                 // What sits under the title goes up no faster than the title does, so the two never cross.
                 if (shrinks()) translationY = (fold.gone - (large.at.getValue(Travels.LABEL).bottom - small.at.getValue(Travels.LABEL).bottom) * fold.share).coerceAtLeast(0f)
-            },
-        ) {
+            }
             // Whoever suits the page sits on the edge of the sheet, beside the title.
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.Bottom) {
-                Column(Modifier.weight(1f)) {
+                Column(Modifier.weight(1f).then(fades)) {
                     Text(
                         title, style = Type.h1, color = c.ink, onTextLayout = { lines = it.lineCount },
                         modifier = Modifier.padding(top = 14.dp).semantics { heading() }.onGloballyPositioned { if (fold.gone == 0f) large.place(Travels.LABEL, it) }
@@ -133,9 +135,9 @@ fun PageHead(
                     )
                     if (subtitle != null) Text(subtitle, style = Type.body, color = c.muted, modifier = Modifier.padding(top = 6.dp))
                 }
-                if (scene != null) SceneBuddy(scene, 78.dp, Modifier.offset(y = 8.dp), shadow = false, title = true)
+                if (scene != null) SceneBuddy(scene, 78.dp, Modifier.offset(y = 8.dp).graphicsLayer { alpha = ((1f - fold.share) * 4f).coerceAtMost(1f) }, shadow = false, title = true)
             }
-            folds?.invoke(this)
+            if (folds != null) Column(fades, content = folds)
         }
         more?.invoke(this)
     }

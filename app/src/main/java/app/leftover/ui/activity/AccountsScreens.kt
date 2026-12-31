@@ -94,6 +94,7 @@ fun AccountsScreen(snapshot: Snapshot, onBack: () -> Unit, onAdd: () -> Unit, on
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             BackButton(onBack)
             Text("Accounts", style = Type.h2, color = c.ink, modifier = Modifier.weight(1f).semantics { heading() }.travelsAsTitle())
+            app.leftover.ui.components.TitleBuddy(app.leftover.domain.Scene.ACCOUNTS)
             IconTile(LeftoverIcons.Plus, onAdd, "Add account", filled = true)
         }
         Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -244,6 +245,7 @@ fun AddAccountScreen(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 BackButton(onClose, "Close", close = true)
                 Text(if (existing == null) "Add an account" else "Edit account", style = Type.h2, color = c.ink, modifier = Modifier.weight(1f).semantics { heading() })
+                app.leftover.ui.components.TitleBuddy(app.leftover.domain.Scene.ACCOUNTS)
             }
             val label = defaults.getValue(type).second
             HeroForm(

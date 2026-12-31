@@ -214,7 +214,7 @@ object BackupCodec {
                 exportedAt = root.optLong("exportedAt", 0L),
                 settings = BackupSettings(
                     name = s.optString("name"),
-                    paydayDay = s.optInt("paydayDay", 1).coerceIn(1, 31),
+                    paydayDay = s.optInt("paydayDay", 1).coerceIn(1, app.leftover.domain.Payday.LAST_WORKING),
                     incomeType = s.optString("incomeType", "Salary"),
                     usualIncome = s.optLong("usualIncome", 0),
                     hideBalances = s.optBoolean("hideBalances", false),

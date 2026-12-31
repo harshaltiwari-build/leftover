@@ -91,8 +91,8 @@ class OnboardingDraft {
     /** Bills offered on the "two quick numbers" step; any can be switched on, edited or removed. */
     var bills by mutableStateOf(BillDrafts.suggested())
 
-    /** The day of the month chosen, e.g. "5th" is 5. "Last working day" is treated as the 28th and "It varies" as the 1st. */
-    val paydayDay: Int get() = paydayLabel.takeWhile { it.isDigit() }.toIntOrNull() ?: if (paydayLabel == "Last working day") 28 else 1
+    /** The day of the month chosen, e.g. "5th" is 5. "It varies" is treated as the 1st. */
+    val paydayDay: Int get() = paydayLabel.takeWhile { it.isDigit() }.toIntOrNull() ?: if (paydayLabel == "Last working day") app.leftover.domain.Payday.LAST_WORKING else 1
 
     val billsTotalRupees: Long get() = bills.rupeesBeforePayday(paydayDay, LocalDate.now())
     val balanceRupees: Long get() = balanceDigits.toLongOrNull() ?: 0L
@@ -307,6 +307,7 @@ private fun paydaySummary(draft: OnboardingDraft): String = when (draft.paydayLa
     else -> {
         val next = app.leftover.domain.PayCycle.forPayday(draft.paydayDay, LocalDate.now()).nextPayday
         val days = java.time.temporal.ChronoUnit.DAYS.between(LocalDate.now(), next)
+        if (draft.paydayDay == app.leftover.domain.Payday.LAST_WORKING) return "We find the last Monday to Friday of every month for you. The next one is ${UiFormat.weekdayDate(next)}, in ${UiFormat.count(days.toInt(), "day")}."
         "Your month runs ${draft.paydayDay}${ordinal(draft.paydayDay)} to the day before. Next payday is ${next.dayOfMonth} ${next.month.name.lowercase().replaceFirstChar { it.uppercase() }.take(3)} — in $days days."
     }
 }
@@ -385,7 +386,7 @@ fun BalanceScreen(draft: OnboardingDraft, onBack: () -> Unit, onNext: () -> Unit
                                 IconBadge(LeftoverIcons.forKey(app.leftover.data.LeftoverRepository.billIcon(bill.name)), c.track, c.ink, size = 34.dp)
                                 Column(Modifier.weight(1f)) {
                                     Text(bill.name, style = Type.bodyStrong, color = c.ink, maxLines = 1)
-                                    Text(bill.dueDay?.let { "Due on the $it${ordinal(it)}" + if (bill.afterPayday(draft.paydayDay, today)) ", after payday" else "" } ?: "Due the day before payday", style = Type.small, color = c.muted)
+                                    Text(bill.dueDay?.let { "Due on the $it${ordinal(it)}" + if (bill.afterPayday(draft.paydayDay, today)) ", after payday" else "" } ?: if (draft.paydayDay == app.leftover.domain.Payday.LAST_WORKING) "Due on the 25th, before payday" else "Due the day before payday", style = Type.small, color = c.muted)
                                 }
                                 Text(Money.format(rupees(bill.rupees)), style = Type.captionBold, color = c.ink)
                                 Text(

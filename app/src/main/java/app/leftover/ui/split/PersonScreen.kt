@@ -168,10 +168,10 @@ fun PersonScreen(
                     )
                 }
             }
-            Column(Modifier.padding(top = 18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(Modifier.fillMaxWidth().padding(top = 18.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(if (balance > 0) "Owes you" else if (balance < 0) "You owe" else "All settled up", style = Type.body, color = c.muted)
                 Amount(abs(balance), hidden, Type.display48, Modifier.travels(Travels.NUMBER), color = c.heroNumber, showPaise = true)
-            }
+            }; app.leftover.ui.components.TitleBuddy(Scene.PERSON, 72.dp) }
         },
     ) {
         Row(Modifier.fillMaxWidth()) {

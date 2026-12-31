@@ -47,6 +47,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -151,12 +152,14 @@ fun SettleScreen(
     val direction = if (youPay) SettleDirection.YOU_PAID else SettleDirection.THEY_PAID
     val upiDraftError = if (upiDraft.isNotBlank() && !UpiLink.isValidId(upiDraft)) "That doesn't look like a UPI id, for example name@bank" else null
 
-    Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding().imePadding().navigationBarsPadding().padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 16.dp)) {
+    val scroll = rememberScrollState()
+    Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding().clipToBounds().imePadding().navigationBarsPadding().padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 16.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         BackButton(onClose, "Close", close = true)
         Text("Settle up", style = Type.h2, color = c.ink, modifier = Modifier.weight(1f))
+        app.leftover.ui.components.TitleBuddy(app.leftover.domain.Scene.SETTLING, scrolled = { scroll.value })
     }
-        Column(Modifier.weight(1f).padding(top = 12.dp).verticalScroll(rememberScrollState()).padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.weight(1f).padding(top = 12.dp).verticalScroll(scroll).padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             HeroCard(spacing = 0.dp) { c ->
                 Text(if (youPay) "You owe ${person.name}" else "${person.name} owes you", style = Type.caption, color = c.muted)
                 Text(if (hidden) Money.HIDDEN else Money.format(owed, showPaise = true), style = Type.display36, color = c.heroNumber)

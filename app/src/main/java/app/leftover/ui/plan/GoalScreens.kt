@@ -241,6 +241,7 @@ fun GoalDetailScreen(
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             BackButton(onBack)
+            app.leftover.ui.components.TitleBuddy(app.leftover.domain.Scene.GOAL, buddy = remember(goal.name) { app.leftover.domain.Casting.forGoal(goal.name) })
             Text(
                 if (changingCover) "Done" else "Change colour", style = Type.captionBold, color = c.ink,
                 modifier = Modifier.heightIn(min = 44.dp).clip(Radius.pill).border(1.dp, c.ink, Radius.pill).clickable(role = Role.Button) { changingCover = !changingCover }.padding(horizontal = 16.dp, vertical = 12.dp),

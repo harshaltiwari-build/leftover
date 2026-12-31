@@ -320,6 +320,8 @@ private fun Headline(
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             RollingAmount(shown.spent, hidden, Type.display48, Modifier.weight(1f), if (shown.back != null) c.ink else c.heroNumber)
+            // The way back takes its place while you're looking at another day or month.
+            if (shown.back == null) app.leftover.ui.components.TitleBuddy(app.leftover.domain.Scene.TODAY, 72.dp)
             if (shown.back != null) Row(
                 Modifier.height(44.dp).clip(Radius.pill).background(c.ink.copy(alpha = 0.07f)).clickable(role = Role.Button, onClick = ticking(onBack)).padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),

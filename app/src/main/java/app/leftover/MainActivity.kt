@@ -107,6 +107,7 @@ class MainActivity : FragmentActivity() {
                 val casting by produceState(app.leftover.domain.Casting.Usual, ledger, hour, company.buddy) {
                     if (ledger != null) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { app.leftover.domain.Casting.of(ledger, hour, company.buddy) }
                 }
+                androidx.compose.runtime.LaunchedEffect(Unit) { app.leftover.ui.components.BuddyShapes.warm() }
                 androidx.compose.runtime.CompositionLocalProvider(app.leftover.ui.components.LocalBuddy provides company, app.leftover.ui.components.LocalCasting provides casting) {
                 Box(Modifier.fillMaxSize()) {
                     // While locked, nothing under the lock screen is drawn for screen readers either.

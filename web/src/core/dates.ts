@@ -24,12 +24,18 @@ export const friendly = (n: Day, now = today()) => n === now ? 'Today' : n === n
 export const toInput = (n: Day) => { const p = parts(n); return `${p.y}-${String(p.m).padStart(2, '0')}-${String(p.d).padStart(2, '0')}` }
 export const fromInput = (s: string): Day | null => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(s); return m ? day(+m[1], +m[2], +m[3]) : null }
 
+/** The last Monday to Friday of each month, kept as a payday past the 31st, the same as in the Android app. */
+export const LAST_WORKING = 32
+export const paydayIn = (y: number, m: number, payday: number): Day => {
+  const d = occurrence(y, m, payday), w = parts(d).w
+  return payday < LAST_WORKING ? d : w === 6 ? d - 1 : w === 0 ? d - 2 : d
+}
 export interface Cycle { start: Day; end: Day; nextPayday: Day }
 /** The pay cycle [n] falls in: from one payday to the day before the next. Short months use their last day. */
 export const cycleFor = (payday: number, n: Day): Cycle => {
-  const p = parts(n), here = occurrence(p.y, p.m, payday)
-  const start = n < here ? occurrence(p.y, p.m - 1, payday) : here
-  const s = parts(start), next = occurrence(s.y, s.m + 1, payday)
+  const p = parts(n), here = paydayIn(p.y, p.m, payday)
+  const start = n < here ? paydayIn(p.y, p.m - 1, payday) : here
+  const s = parts(start), next = paydayIn(s.y, s.m + 1, payday)
   return { start, end: next - 1, nextPayday: next }
 }
 export const inCycle = (c: Cycle, n: Day) => n >= c.start && n <= c.end

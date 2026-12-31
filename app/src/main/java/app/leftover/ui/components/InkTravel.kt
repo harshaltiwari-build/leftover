@@ -9,7 +9,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import app.leftover.domain.Paise
 import app.leftover.ui.theme.Leftover
 import app.leftover.ui.theme.Type
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -34,6 +42,15 @@ internal class InkPlaces {
     private var root: LayoutCoordinates? = null
     val at = mutableStateMapOf<Travels, Rect>()
 
+    /** The character beside the title, drawn on its own: it goes up with the page, while the rest of the head fades. */
+    var rider: GraphicsLayer? by mutableStateOf(null)
+    var riderAt = Offset.Zero
+        private set
+    /** On while the head is being drawn without it. */
+    var riding = false
+
+    fun rider(coordinates: LayoutCoordinates) { root?.takeIf { it.isAttached }?.let { riderAt = it.localPositionOf(coordinates, Offset.Zero) } }
+
     fun root(coordinates: LayoutCoordinates) { root = coordinates }
 
     fun place(part: Travels, coordinates: LayoutCoordinates) {
@@ -52,6 +69,21 @@ fun Modifier.travels(part: Travels): Modifier {
     return onGloballyPositioned { places.place(part, it) }
 }
 
+/** For the character in a page's head. On a page whose head doesn't fold there's nothing to do. */
+@Composable
+internal fun Modifier.rides(): Modifier {
+    val places = LocalInkPlaces.current ?: return this
+    val layer = rememberGraphicsLayer()
+    DisposableEffect(places, layer) { places.rider = layer; onDispose { if (places.rider === layer) places.rider = null } }
+    return onGloballyPositioned { places.rider(it) }.drawWithContent {
+        layer.record { this@drawWithContent.drawContent() }
+        if (!places.riding) drawLayer(layer)
+    }
+}
+
+/** For the character on a page whose title stays while the rest scrolls: it goes up [by] as much as the page has. The page cuts it off under the clock. */
+internal fun Modifier.scrollsAway(by: () -> Int): Modifier = graphicsLayer { translationY = -by().toFloat() }
+
 /** For a title beside the way back: it keeps its place in the row, but only its words travel. */
 @Composable
 fun Modifier.travelsAsTitle(): Modifier = wrapContentWidth(Alignment.Start).travels(Travels.LABEL)
@@ -67,12 +99,13 @@ internal fun Modifier.travelRoot(places: InkPlaces): Modifier = onPlaced { place
 
 /**
  * Draws a page's head as it scrolls away. The marked parts shrink into their small copies at the top; everything else fades,
- * moving slower than the sheet that slides over it.
+ * moving slower than the sheet that slides over it. The character is the exception: it goes up with the page.
  */
 internal fun Modifier.leaves(done: () -> Float, distance: () -> Float, big: InkPlaces, small: InkPlaces): Modifier = drawWithContent {
     val along = done().coerceIn(0f, 1f)
     if (along == 0f) { drawContent(); return@drawWithContent }
     val scrolled = distance()
+    big.riding = true
     val moving = big.at.filterKeys { it in small.at }
     val rest = 1f - (along / HEAD_GONE).coerceIn(0f, 1f)
     // What sits under the number goes up no faster than the number does, so the two never cross.
@@ -100,6 +133,8 @@ internal fun Modifier.leaves(done: () -> Float, distance: () -> Float, big: InkP
             clipRect(from.left, from.top, from.right, from.bottom)
         }) { this@drawWithContent.drawContent() }
     }
+    big.riding = false
+    if (along < 1f) big.rider?.let { layer -> translate(big.riderAt.x, big.riderAt.y) { drawLayer(layer) } }
 }
 
 /** How far along the scroll everything but the travelling parts is gone. */

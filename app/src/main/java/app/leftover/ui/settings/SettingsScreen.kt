@@ -156,7 +156,7 @@ fun SettingsScreen(snapshot: Snapshot, actions: SettingsActions, sync: app.lefto
 
         PlainGroup(
             "Preferences",
-            { PlainRow(icons.getValue("Payday and income"), "Payday", { payday = true }, value = if (s.paydayDay >= 29) "Last day" else UiFormat.ordinal(s.paydayDay)) },
+            { PlainRow(icons.getValue("Payday and income"), "Payday", { payday = true }, value = app.leftover.domain.Payday.name(s.paydayDay)) },
             { PlainRow(LeftoverIcons.Income, "Income", actions.onOpenRhythm, value = if (s.usualIncome > 0) app.leftover.domain.Money.display(s.usualIncome, s.hideBalances) else "Not set") },
             {
                 // Three choices beside the row's name, unless large text needs the room.

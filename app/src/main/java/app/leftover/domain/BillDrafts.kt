@@ -60,7 +60,12 @@ data class BillDrafts(val items: List<BillDraft>) {
 
     companion object {
         /** When a bill with no day of its own is due. Before the 1st comes a month's last day, and a due day of 31 is that in every month. */
-        fun dayBeforePayday(paydayDay: Int): Int = if (paydayDay > 1) paydayDay - 1 else 31
+        fun dayBeforePayday(paydayDay: Int): Int = when {
+            // The last working day is never earlier than the 26th, so the 25th always comes before it.
+            paydayDay >= Payday.LAST_WORKING -> 25
+            paydayDay > 1 -> paydayDay - 1
+            else -> 31
+        }
 
         const val MAX_NAME = 24
         const val MAX_BILLS = 30

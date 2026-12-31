@@ -233,7 +233,7 @@ class SettingsRepository(context: Context, private val store: DataStore<Preferen
     suspend fun takeShared(o: org.json.JSONObject) = store.edit {
         it[Keys.name] = o.optString("name")
         val upi = o.optString("upiId"); if (upi.isBlank()) it.remove(Keys.upiId) else it[Keys.upiId] = upi
-        it[Keys.paydayDay] = o.optInt("paydayDay", 1).coerceIn(1, 31)
+        it[Keys.paydayDay] = o.optInt("paydayDay", 1).coerceIn(1, app.leftover.domain.Payday.LAST_WORKING)
         it[Keys.incomeType] = o.optString("incomeType").ifBlank { "Salary" }
         it[Keys.usualIncome] = o.optLong("usualIncome").coerceAtLeast(0)
         it[Keys.spendingBudget] = o.optLong("monthlyBudget").coerceIn(0, MAX_BUDGET)

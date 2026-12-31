@@ -365,8 +365,8 @@ private fun WelcomeHeroCard(life: () -> Float, modifier: Modifier = Modifier) {
         modifier
             .width(300.dp)
             .graphicsLayer { rotationZ = -4f }
-            .clip(Radius.xl)
-            .background(Color(0xFF20251B))
+            // Its own rounded shape, not a rounded cut-out: cutting a tilted one out again on every frame is slow.
+            .background(Color(0xFF20251B), Radius.xl)
             .padding(22.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -387,7 +387,7 @@ private fun WelcomeChip(
     picture: (@Composable () -> Unit)? = null, half: (() -> Float)? = null,
 ) {
     Row(
-        modifier.graphicsLayer { rotationZ = rotation }.clip(Radius.md).background(background).padding(horizontal = 14.dp, vertical = 12.dp),
+        modifier.graphicsLayer { rotationZ = rotation }.background(background, Radius.md).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
