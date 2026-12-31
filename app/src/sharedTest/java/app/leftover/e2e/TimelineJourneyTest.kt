@@ -17,8 +17,8 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class TimelineJourneyTest : JourneyBase() {
     @Test fun leftToSpendCanBeFollowedDayByDay() {
-        // Due tomorrow, unless tomorrow is payday's month change; payday is the 1st, so pick a day safely inside the cycle.
-        val due = LocalDate.now().plusDays(1).let { if (it.dayOfMonth == 1) it.plusDays(1) else it }.dayOfMonth
+        // Due tomorrow. Payday is the 1st, so on the last day of a month it's due today instead, to stay inside this cycle.
+        val due = LocalDate.now().plusDays(1).let { if (it.dayOfMonth == 1) it.minusDays(1) else it }.dayOfMonth
         runBlocking { app.repository.saveBill(BillEntity(name = "Netflix", amount = rupees(649), dueDay = due, icon = "tv")) }
         launchHome()
         compose.onNodeWithText("How?").performClick()

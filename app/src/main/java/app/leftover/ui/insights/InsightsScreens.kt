@@ -110,7 +110,7 @@ internal fun WhereItWent(snapshot: Snapshot, report: app.leftover.domain.RangeRe
         Text("Where it went", style = Type.title, color = c.ink, modifier = Modifier.padding(bottom = 6.dp))
         report.categories.take(if (all) report.categories.size else 6).forEach { entry ->
             val open = opens && entry.category.id == selected
-            CategoryBar(entry, top, (entry.spent * 100 / total).toInt(), hidden, open, if (opens) ({ selected = if (open) null else entry.category.id }) else null)
+            CategoryBar(entry, top, app.leftover.domain.sharePercent(entry.spent, total), hidden, open, if (opens) ({ selected = if (open) null else entry.category.id }) else null)
             if (opens) AnimatedVisibility(open, enter = expandVertically(tween(Motion.ENTER_MS, easing = Motion.settle)) + fadeIn(tween(200)), exit = shrinkVertically(tween(220)) + fadeOut(tween(120))) {
                 Column {
                     WentOn(snapshot, entry, hidden)
@@ -327,7 +327,7 @@ fun RecapScreen(snapshot: Snapshot, onClose: () -> Unit) {
             spent <= spentBefore -> if (hideAmounts) "Less than the cycle before." else "${Money.format(spentBefore - spent)} less than the cycle before."
             else -> if (hideAmounts) "More than the cycle before." else "${Money.format(spent - spentBefore)} more than the cycle before."
         }, "Recaps appear once you have a full cycle of entries.", false, accent = true),
-        RecapCard("Biggest category", top?.first?.name ?: "—", if (top == null) "No spending recorded." else if (hideAmounts) "${(top.second * 100 / spent.coerceAtLeast(1))}% of spending" else "${Money.format(top.second)} · ${(top.second * 100 / spent.coerceAtLeast(1))}% of spending", "", true),
+        RecapCard("Biggest category", top?.first?.name ?: "—", if (top == null) "No spending recorded." else if (hideAmounts) "${app.leftover.domain.sharePercent(top.second, spent)}% of spending" else "${Money.format(top.second)} · ${app.leftover.domain.sharePercent(top.second, spent)}% of spending", "", true),
         RecapCard("Into your goals", if (hideAmounts) "—" else "+${Money.format(saved)}", if (saved > 0) "You moved money into goals this cycle." else "Nothing moved into goals this cycle.", if (hideAmounts) "Sharing shows percentages and counts only." else "Amounts will be visible to anyone you share with.", true),
     )
     val card = cards[index]
@@ -346,7 +346,7 @@ fun RecapScreen(snapshot: Snapshot, onClose: () -> Unit) {
             BackButton(onClose, "Close recap", close = true)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-            if (index == 0) app.leftover.ui.components.SceneBuddy(app.leftover.domain.Scene.RECAP, 120.dp, Modifier.padding(bottom = 20.dp))
+            if (index == 0) app.leftover.ui.components.SceneBuddy(app.leftover.domain.Scene.RECAP, 122.dp, Modifier.padding(bottom = 20.dp))
             Text(card.kicker, style = Type.bodyStrong, color = foreground.copy(alpha = 0.85f))
             Spacer(Modifier.height(16.dp))
             Text(card.big, style = if (card.big.length > 8) Type.display48 else Type.display64, color = numberColor)
@@ -367,7 +367,7 @@ fun RecapScreen(snapshot: Snapshot, onClose: () -> Unit) {
                     hideAmounts -> "my first tracked cycle."
                     else -> "spent ${Money.format(spent)}, ${Money.format(saved)} into goals."
                 }
-                val share = (top?.second ?: 0L) * 100 / spent.coerceAtLeast(1)
+                val share = app.leftover.domain.sharePercent(top?.second ?: 0L, spent)
                 val stats = listOf(
                     RecapStat(
                         "You spent",

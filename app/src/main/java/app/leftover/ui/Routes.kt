@@ -14,6 +14,10 @@ object Routes {
     /** The same tour, opened again from Settings. */
     const val TOUR = "settings/tour"
     const val CHARACTERS = "settings/characters"
+    const val SYNC = "settings/sync"
+
+    /** Signing in from the first screen, before anything is set up. */
+    const val JOIN = "join"
 
     const val HOME = "home"
     const val LEFT = "home/left"
@@ -82,7 +86,7 @@ object Routes {
     const val REPORTS = "insights/reports"
     const val SETTINGS = "settings"
     const val PROFILE = "profile"
-    const val SMS = "settings/sms"
+    const val OTHER_APPS = "settings/entries"
     const val REMINDERS = "settings/reminders"
     const val RHYTHM = "settings/rhythm"
     const val APPEARANCE = "settings/appearance"
@@ -93,8 +97,8 @@ object Routes {
     const val BACKUP = "settings/backup"
     const val IMPORT_CSV = "settings/backup/import"
     const val REVIEW = "review"
-    const val MANDATES = "settings/sms/mandates"
-    const val RULES = "settings/sms/rules"
+    const val MANDATES = "settings/entries/mandates"
+    const val RULES = "settings/entries/rules"
 
     val withBottomBar = setOf(HOME, ACTIVITY, PLAN, SPLIT, INSIGHTS)
 }

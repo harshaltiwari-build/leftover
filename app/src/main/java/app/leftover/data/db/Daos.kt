@@ -82,9 +82,6 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions WHERE partOf = :first ORDER BY id")
     suspend fun parts(first: Long): List<TransactionEntity>
 
-    @Query("SELECT COUNT(*) FROM transactions WHERE source IN ('SMS', 'NOTIFICATION')")
-    suspend fun countFromSms(): Int
-
     @Query("DELETE FROM transactions WHERE source IN ('SMS', 'NOTIFICATION')")
     suspend fun deleteFromSms()
 }
@@ -213,39 +210,12 @@ interface SmsDao {
     @Query("SELECT * FROM mandates ORDER BY CASE status WHEN 'NEW' THEN 0 WHEN 'TRACKED' THEN 1 ELSE 2 END, lastSeen DESC")
     fun observeMandates(): Flow<List<MandateEntity>>
 
-    @Query("SELECT * FROM mandates WHERE lower(merchant) = lower(:merchant) AND amount = :amount LIMIT 1")
-    suspend fun mandate(merchant: String, amount: Long): MandateEntity?
-
     @Upsert suspend fun upsertMandate(mandate: MandateEntity): Long
-
-    @Query("SELECT * FROM sms_senders WHERE sender = :sender")
-    suspend fun sender(sender: String): SmsSenderEntity?
-
-    @Upsert suspend fun upsertSender(sender: SmsSenderEntity)
 
     @Insert suspend fun insertPending(pending: PendingSmsEntity): Long
 
-    @Query("SELECT * FROM pending_sms WHERE id = :id")
-    suspend fun pending(id: Long): PendingSmsEntity?
-
     @Query("DELETE FROM pending_sms WHERE id = :id")
     suspend fun deletePending(id: Long)
-
-    @Insert suspend fun insertKey(key: SmsKeyEntity)
-
-    @Query("SELECT COUNT(*) FROM sms_keys WHERE fingerprint = :fingerprint AND at BETWEEN :from AND :to")
-    suspend fun countKey(fingerprint: String, from: Long, to: Long): Int
-
-    @Query("SELECT accountId FROM sms_account_links WHERE accountKey = :accountKey")
-    suspend fun linkedAccount(accountKey: String): Long?
-
-    @Upsert suspend fun upsertLink(link: SmsAccountLinkEntity)
-
-    @Query("SELECT accountKey FROM sms_account_links WHERE accountId = :accountId")
-    suspend fun linksFor(accountId: Long): List<String>
-
-    @Query("DELETE FROM sms_account_links WHERE accountId = :accountId AND accountKey LIKE :prefix || '%'")
-    suspend fun clearLinksFor(accountId: Long, prefix: String)
 
     @Query("SELECT COUNT(*) FROM pending_sms")
     suspend fun pendingCount(): Int

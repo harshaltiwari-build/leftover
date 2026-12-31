@@ -33,7 +33,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -41,7 +40,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -99,9 +97,9 @@ import app.leftover.ui.backup.BackupScreen
 import app.leftover.ui.backup.ImportScreen
 import app.leftover.ui.backup.PassphraseDialog
 import app.leftover.ui.sms.MandatesScreen
+import app.leftover.ui.sms.OtherAppsScreen
 import app.leftover.ui.sms.ReviewScreen
 import app.leftover.ui.sms.RulesScreen
-import app.leftover.ui.sms.SmsScreen
 import app.leftover.ui.split.AddGroupScreen
 import app.leftover.ui.split.GroupScreen
 import app.leftover.ui.split.PersonScreen
@@ -152,6 +150,7 @@ private fun Modifier.dropsStrayTaps(nav: NavHostController, entry: NavBackStackE
 fun AppNav(viewModel: AppViewModel) {
     val snapshot by viewModel.snapshot.collectAsState()
     val toast by viewModel.toast.collectAsState()
+    val syncView by viewModel.sync.view.collectAsState()
     val sheets = remember { SheetNavigator() }
     val nav = rememberNavController(sheets)
     val draft = remember { OnboardingDraft() }
@@ -230,7 +229,7 @@ fun AppNav(viewModel: AppViewModel) {
                     LaunchScreen(
                         showWelcome = !data.settings.onboarded,
                         restoreError = restoreError,
-                        onGetStarted = { nav.navigate(Routes.ONB_TOUR) },
+                        onGetStarted = { nav.navigate(Routes.ONB_TOUR) }, onSignIn = { nav.navigate(Routes.JOIN) },
                         onRestore = { pickBackup.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
                         onFinished = { nav.navigate(Routes.HOME) { popUpTo(Routes.LAUNCH) { inclusive = true } } },
                     )
@@ -293,8 +292,10 @@ fun AppNav(viewModel: AppViewModel) {
                         onOpenTimeline = { nav.navigate(Routes.TIMELINE) },
                         onOpenProfile = { nav.navigate(Routes.SETTINGS) },
                         onOpenSplit = { nav.switchTab(Routes.SPLIT) },
-                        onOpenSms = { nav.navigate(Routes.SMS) },
+                        onOpenMandates = { nav.navigate(Routes.MANDATES) },
                         onOpenPlan = { nav.switchTab(Routes.PLAN) },
+                        onOpenGoals = { nav.switchTab(Routes.GOALS) },
+                        onOpenGoal = { nav.navigate(Routes.goal(it)) },
                         onBillPaid = { bill, due ->
                             val from = data.accounts.firstOrNull { it.id == bill.accountId } ?: data.accounts.firstOrNull()
                             if (from != null) viewModel.markBillPaid(bill, due, from.id)
@@ -328,6 +329,7 @@ fun AppNav(viewModel: AppViewModel) {
                         onDeleteTemplate = viewModel::deleteTemplate,
                         onOpenVoice = { nav.navigate(Routes.VOICE) { popUpTo(Routes.ADD_PATTERN) { inclusive = true } } },
                         onOpenImport = { nav.navigate(Routes.IMPORT_CSV) { popUpTo(Routes.ADD_PATTERN) { inclusive = true } } },
+                        onAddAccount = { nav.navigate(Routes.addAccount()) },
                     )
                     }
                 }
@@ -381,14 +383,9 @@ fun AppNav(viewModel: AppViewModel) {
                     val id = backStack.arguments?.getLong("id") ?: 0L
                     val account = (data.accounts + data.hiddenAccounts).firstOrNull { it.id == id }
                     val isCard = account?.type == app.leftover.data.db.AccountType.CARD
-                    val linkable = account?.type == app.leftover.data.db.AccountType.BANK || isCard
-                    // Wait for the saved digits before drawing the form, so the field starts with them.
-                    val digits by androidx.compose.runtime.produceState<String?>(null, id) { value = if (linkable) viewModel.accountDigits(id, isCard).orEmpty() else "" }
                     if (account == null) LaunchedEffect(Unit) { nav.back() }
-                    else if (digits != null) AddAccountScreen(
+                    else AddAccountScreen(
                         onClose = { nav.back() }, onSave = viewModel::updateAccount, existing = account,
-                        linkedDigits = digits.takeIf { linkable },
-                        onSaveDigits = { viewModel.setAccountDigits(id, isCard, it) },
                         currentBalance = data.ledger.balance(account.id), accounts = data.accounts,
                         onSetHidden = viewModel::setAccountHidden,
                         onOpenDetail = when (account.type) {
@@ -550,13 +547,10 @@ fun AppNav(viewModel: AppViewModel) {
                 composable(Routes.INSIGHTS) { ReportsScreen(data, onBack = { nav.back() }, onOpenRecap = { nav.navigate(Routes.RECAP) }, onOpenGoals = { nav.navigate(Routes.GOALS) }) }
                 composable(Routes.REPORTS) { ReportsScreen(data, onBack = { nav.back() }, onOpenRecap = { nav.navigate(Routes.RECAP) }) }
                 composable(Routes.RECAP) { RecapScreen(data, onClose = { nav.back() }) }
-                composable(Routes.SMS) {
-                    SmsScreen(
-                        snapshot = data, onBack = { nav.back() }, onSetTracking = viewModel::setSmsTracking, onSetTrusted = viewModel::setSenderTrusted,
-                        onScan = viewModel::scanInbox, onOpenReview = { nav.navigate(Routes.REVIEW) }, onOpenRules = { nav.navigate(Routes.RULES) },
-                        onOpenMandates = { nav.navigate(Routes.MANDATES) }, onSetIgnored = viewModel::setSenderIgnored, onAcceptLinks = viewModel::setAcceptLinks,
-                        onSetAutoSave = viewModel::setSmsAutoSave, onSetNotify = viewModel::setSmsNotify, onSetNotifications = viewModel::setCaptureNotifications, onSetNotificationApp = viewModel::setNotificationApp,
-                        onDeleteData = viewModel::deleteSmsData, onCatchUp = viewModel::catchUpSms,
+                composable(Routes.OTHER_APPS) {
+                    OtherAppsScreen(
+                        data, onBack = { nav.back() }, onOpenReview = { nav.navigate(Routes.REVIEW) }, onOpenRules = { nav.navigate(Routes.RULES) },
+                        onAcceptLinks = viewModel::setAcceptLinks, onDeleteTextEntries = viewModel::deleteSmsData,
                     )
                 }
                 composable(Routes.BACKUP) {
@@ -600,11 +594,21 @@ fun AppNav(viewModel: AppViewModel) {
                             onSetTheme = viewModel::setThemeMode, onSetVoiceLanguage = viewModel::setVoiceLanguage, onOpenProfile = { nav.navigate(Routes.PROFILE) },
                             onOpenAccounts = { nav.navigate(Routes.ACCOUNTS) }, onOpenRecurring = { nav.navigate(Routes.BILLS) }, onOpenGoals = { nav.navigate(Routes.GOALS) },
                             onOpenCategories = { nav.navigate(Routes.CATEGORIES) },
-                            onSetPayday = viewModel::setPaydayDay, onOpenRhythm = { nav.navigate(Routes.RHYTHM) }, onOpenSms = { nav.navigate(Routes.SMS) }, onOpenReminders = { nav.navigate(Routes.REMINDERS) },
+                            onSetPayday = viewModel::setPaydayDay, onOpenRhythm = { nav.navigate(Routes.RHYTHM) }, onOpenOtherApps = { nav.navigate(Routes.OTHER_APPS) }, onOpenReminders = { nav.navigate(Routes.REMINDERS) },
                             onOpenLock = { nav.navigate(Routes.LOCK) }, onOpenBackup = { nav.navigate(Routes.BACKUP) }, onOpenImport = { nav.navigate(Routes.IMPORT_CSV) },
                             onOpenPrivacy = { nav.navigate(Routes.PRIVACY) }, onOpenAppearance = { nav.navigate(Routes.APPEARANCE) }, onOpenAbout = { nav.navigate(Routes.ABOUT) },
                             onOpenDelete = { nav.navigate(Routes.DELETE) }, onOpenCharacters = { nav.navigate(Routes.CHARACTERS) }, onOpenTour = { nav.navigate(Routes.TOUR) },
+                            onOpenSync = { nav.navigate(Routes.SYNC) },
                         ),
+                        syncView,
+                    )
+                }
+                composable(Routes.SYNC) { app.leftover.ui.sync.SyncScreen(viewModel.sync, syncView, onBack = { nav.back() }, onUseSynced = viewModel::tidyAfterSyncedCopy) }
+                composable(Routes.JOIN) {
+                    app.leftover.ui.sync.SyncScreen(
+                        viewModel.sync, syncView, onBack = { nav.back() }, onUseSynced = viewModel::tidyAfterSyncedCopy, startWithSignIn = true,
+                        // An account with nothing in it yet still needs setting up, so that carries on here.
+                        onSignedIn = { viewModel.afterJoining { ready -> if (ready) nav.navigate(Routes.HOME) { popUpTo(0) } else nav.navigate(Routes.ONB_TOUR) { popUpTo(Routes.LAUNCH) } } },
                     )
                 }
                 composable(Routes.LOCK) {
@@ -618,7 +622,7 @@ fun AppNav(viewModel: AppViewModel) {
                 composable(Routes.PRIVACY) { PrivacyScreen(onBack = { nav.back() }) }
                 composable(Routes.ABOUT) { AboutScreen(onBack = { nav.back() }) }
                 composable(Routes.DELETE) {
-                    DeleteDataScreen(data, onBack = { nav.back() }, onBackup = { nav.navigate(Routes.BACKUP) }, onDelete = { viewModel.deleteEverything { nav.navigate(Routes.LAUNCH) { popUpTo(0) } } })
+                    DeleteDataScreen(data, synced = syncView.state != app.leftover.sync.SyncState.OFF, onBack = { nav.back() }, onBackup = { nav.navigate(Routes.BACKUP) }, onDelete = { viewModel.deleteEverything { nav.navigate(Routes.LAUNCH) { popUpTo(0) } } })
                 }
             }
         }

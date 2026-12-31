@@ -87,6 +87,7 @@ fun AccountsScreen(snapshot: Snapshot, onBack: () -> Unit, onAdd: () -> Unit, on
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             BackButton(onBack)
             Text("Accounts", style = Type.h2, color = c.ink, modifier = Modifier.weight(1f).semantics { heading() }.travelsAsTitle())
+            app.leftover.ui.components.TitleBuddy(app.leftover.domain.Scene.ACCOUNTS)
             IconTile(LeftoverIcons.Plus, onAdd, "Add account", filled = true)
         }
         Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -207,7 +208,6 @@ fun AddAccountScreen(
     onClose: () -> Unit, onSave: (AccountEntity) -> Unit, initialType: AccountType = AccountType.BANK,
     existing: AccountEntity? = null, currentBalance: Long = 0, accounts: List<AccountEntity> = emptyList(),
     onSetHidden: (AccountEntity, Boolean) -> Unit = { _, _ -> }, onOpenDetail: (() -> Unit)? = null,
-    linkedDigits: String? = null, onSaveDigits: (String?) -> Unit = {},
 ) {
     val c = Leftover.colors
     var type by rememberSaveable { mutableStateOf(existing?.type ?: initialType) }
@@ -217,7 +217,6 @@ fun AddAccountScreen(
     var statementDay by rememberSaveable { mutableStateOf(existing?.statementDay?.toString().orEmpty()) }
     var include by rememberSaveable { mutableStateOf(existing?.includeInLeft) }
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
-    var digits by rememberSaveable { mutableStateOf(linkedDigits.orEmpty()) }
 
     val defaults = mapOf(
         AccountType.BANK to ("Bank" to "Current balance"), AccountType.CASH to ("Cash" to "Cash in hand"), AccountType.CARD to ("Card" to "Amount owed now"),
@@ -229,9 +228,10 @@ fun AddAccountScreen(
 
     Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding().imePadding()) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 22.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 BackButton(onClose, "Close", close = true)
-                Text(if (existing == null) "Add an account" else "Edit account", style = Type.h2, color = c.ink, modifier = Modifier.semantics { heading() })
+                Text(if (existing == null) "Add an account" else "Edit account", style = Type.h2, color = c.ink, modifier = Modifier.weight(1f).semantics { heading() })
+                app.leftover.ui.components.TitleBuddy(app.leftover.domain.Scene.ACCOUNTS)
             }
             val label = defaults.getValue(type).second
             HeroForm(
@@ -271,13 +271,6 @@ fun AddAccountScreen(
                     LabeledField("Bill due day", dueDay, "28", { dueDay = it.filter(Char::isDigit).take(2); problem = null }, KeyboardType.Number, modifier = Modifier.weight(1f))
                 }
             }
-            if (linkedDigits != null) {
-                LabeledField(
-                    if (type == AccountType.CARD) "Card's last 4 digits" else "Account's last digits", digits, "1234",
-                    { digits = it.filter(Char::isDigit).take(4); problem = null }, KeyboardType.Number,
-                )
-                Text("Bank texts that mention these digits go straight to this account. Only the digits are kept.", style = Type.small, color = c.muted)
-            }
             if (held) Text(
                 if (type == AccountType.LOAN) "Pay it down with a transfer to this account, so a payment isn't counted as spending. It's part of your net worth, not Left to spend."
                 else "Put money in with a transfer, so investing isn't counted as spending. When its value changes, edit the amount here.",
@@ -315,15 +308,9 @@ fun AddAccountScreen(
         }
         PageFooter {
         LButton(if (existing == null) "Add account" else "Save changes", onClick = {
-            val minDigits = if (type == AccountType.CARD) 4 else 3
-            if (linkedDigits != null && digits.isNotEmpty() && digits.length < minDigits) {
-                problem = if (minDigits == 4) "Type all 4 last digits of the card, or leave it empty." else "Type the last 3 or 4 digits, or leave it empty."
-                return@LButton
-            }
             when (val result = AccountForm.save(existing, type, currentBalance, name, balance, counts, dueDay, statementDay, accounts)) {
                 is AccountForm.Result.Ok -> {
                     onSave(result.account)
-                    if (linkedDigits != null && digits != linkedDigits) onSaveDigits(digits.ifEmpty { null })
                     onClose()
                 }
                 is AccountForm.Result.Invalid -> problem = result.message

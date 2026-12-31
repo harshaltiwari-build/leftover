@@ -160,7 +160,7 @@ fun BackupScreen(
                         }
                     }
                 }
-                Text("Leftover has no account, so it can't reset a forgotten passphrase. Write it down somewhere safe.", style = Type.small, color = c.muted)
+                Text("Leftover can't reset a forgotten passphrase. Write it down somewhere safe.", style = Type.small, color = c.muted)
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -198,7 +198,7 @@ fun BackupScreen(
                 if (confirmRestore) {
                     Card(padding = PaddingValues(16.dp)) {
                         Text("Replace everything with a backup?", style = Type.bodyExtra, color = c.ink)
-                        Text("Everything on this phone is replaced by what's in the file. If the file can't be read, nothing changes. Back up first if you may want today's data.", style = Type.caption, color = c.muted)
+                        Text("Everything on this phone, and on every device you sync with, is replaced by what's in the file. If the file can't be read, nothing changes. Back up first if you may want today's data.", style = Type.caption, color = c.muted)
                         Spacer(Modifier.height(12.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             LButton("Cancel", { confirmRestore = false }, modifier = Modifier.weight(1f), height = 48.dp)
@@ -230,14 +230,14 @@ fun BackupScreen(
                     SettingsRow("Import from another app", "Splitwise, Money Manager, or a bank statement", onOpenImport)
                 }
             }
-            Text("Not included in backups: bank-text senders and waiting items, and the settings that belong to this phone (tracking switch, backup folder).", style = Type.small, color = c.muted)
+            Text("Not included in backups: payments waiting in the review queue, and settings that belong to this phone, like the backup folder.", style = Type.small, color = c.muted)
         }
     }
 
     when (asking) {
         Asking.NEW_PASSPHRASE -> PassphraseDialog(
             title = "Choose a passphrase",
-            message = "Pick one you'll remember. Leftover has no account, so we can't reset it for you. Without it, protected backups can't be opened.",
+            message = "Pick one you'll remember. We can't reset it for you. Without it, protected backups can't be opened.",
             confirmLabel = "Protect backups", creating = true, error = dialogError, busy = working,
             onSubmit = { pass ->
                 working = true

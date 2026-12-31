@@ -44,7 +44,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.leftover.BuildConfig
@@ -86,7 +85,7 @@ fun MoneyRhythmScreen(
     var income by rememberSaveable(s.usualIncome) { mutableStateOf(if (s.usualIncome > 0) (s.usualIncome / 100).toString() else "") }
     val typed = income.toLongOrNull()?.let(::rupees) ?: 0L
     val types = listOf("Salary", "Pocket money", "Freelance", "A mix")
-    SubPage("Payday and income", onBack, "Your cycle, and what Left to spend is worked out from.") {
+    SubPage("Payday and income", onBack, "Your cycle, and what Left to spend is worked out from.", Scene.PAYDAY) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SectionLabel("Payday")
             Card(padding = PaddingValues(vertical = 16.dp)) { PaydayPicker(s.paydayDay, snapshot.today, side = 16.dp, onSetPayday) }
@@ -174,7 +173,7 @@ fun AppearanceScreen(
 ) {
     val c = Leftover.colors
     val s = snapshot.settings
-    SubPage("Colours", onBack) {
+    SubPage("Colours", onBack, scene = Scene.COLOURS) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SectionLabel("Theme")
             Card(padding = PaddingValues(16.dp)) {
@@ -228,36 +227,28 @@ fun PrivacyScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     fun granted(permission: String) = ContextCompat.checkSelfPermission(context, permission) == android.content.pm.PackageManager.PERMISSION_GRANTED
     var mic by remember { mutableStateOf(granted(Manifest.permission.RECORD_AUDIO)) }
-    var sms by remember { mutableStateOf(granted(Manifest.permission.RECEIVE_SMS)) }
-    var readSms by remember { mutableStateOf(granted(Manifest.permission.READ_SMS)) }
     var notifications by remember { mutableStateOf(Build.VERSION.SDK_INT < 33 || granted(Manifest.permission.POST_NOTIFICATIONS)) }
-    var listener by remember { mutableStateOf(NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)) }
     LifecycleResumeEffect(Unit) {
         mic = granted(Manifest.permission.RECORD_AUDIO)
-        sms = granted(Manifest.permission.RECEIVE_SMS)
-        readSms = granted(Manifest.permission.READ_SMS)
         notifications = Build.VERSION.SDK_INT < 33 || granted(Manifest.permission.POST_NOTIFICATIONS)
-        listener = NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
         onPauseOrDispose { }
     }
     SubPage("Permissions", onBack, "What Leftover can and can't access.", Scene.PERMISSIONS) {
         Card(color = c.lavender, bordered = false, padding = PaddingValues(16.dp)) {
-            Text("Everything stays on this phone", style = Type.bodyExtra, color = c.lavenderInk)
+            Text("Your entries stay on this phone unless you sync", style = Type.bodyExtra, color = c.lavenderInk)
             Text(
-                "Leftover has no accounts and no servers, and no internet permission: it can't go online at all. Your entries never leave the phone, and the file they're kept in is encrypted. You can take any permission back in Android settings.",
+                "Leftover goes online only for Sync, and only after you sign in to it. Until then it makes no connection at all. The file your entries are kept in is encrypted, and synced entries are locked before they leave the phone. You can take any permission back in Android settings.",
                 style = Type.caption, color = c.lavenderMuted, modifier = Modifier.padding(top = 6.dp),
             )
         }
         Column {
             Perm("Microphone", "Only while you tap Voice, to hear a spend you say aloud.", if (mic) "Allowed" else "Not allowed", mic)
             Divider()
-            Perm("Receive texts", "Sees new texts from bank-style senders only, never phone numbers. Used for automatic tracking.", if (sms) "Allowed" else "Not allowed", sms)
+            Perm("Internet", "Only for Sync, once you've signed in. Android gives this to every app that asks, without a question.", "Only for Sync", true)
             Divider()
-            Perm("Read texts", "Only when you tap Scan, or once after a restore to pick up bank texts since the backup.", if (readSms) "Allowed" else "Not allowed", readSms)
+            Perm("Notifications", "Shows the reminders you switch on.", if (notifications) "Allowed" else "Not allowed", notifications)
             Divider()
-            Perm("Notifications", "Shows reminders and bank-text results.", if (notifications) "Allowed" else "Not allowed", notifications)
-            Divider()
-            Perm("Notification access", "Lets Leftover read notices from payment apps you choose. Off unless you turn it on.", if (listener) "On" else "Off", listener)
+            Perm("Text messages", "Leftover can't read your SMS or other apps' notifications. Share a payment text or screenshot to Leftover instead.", "Never", true)
         }
         LButton("Open Android settings", {
             context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -280,10 +271,10 @@ private fun Perm(title: String, detail: String, status: String, good: Boolean) {
 @Composable
 fun AboutScreen(onBack: () -> Unit) {
     val c = Leftover.colors
-    SubPage("About Leftover", onBack) {
+    SubPage("About Leftover", onBack, scene = Scene.ABOUT) {
         Card(padding = PaddingValues(16.dp)) {
             Text("Leftover ${BuildConfig.VERSION_NAME}", style = Type.title, color = c.ink)
-            Text("A money app for knowing what's safe to spend. Built for people who earn once a month and want it to last.", style = Type.caption, color = c.muted, modifier = Modifier.padding(top = 6.dp))
+            Text("A money app that shows where your money goes, and what's left until payday. Built for people who earn once a month and want it to last.", style = Type.caption, color = c.muted, modifier = Modifier.padding(top = 6.dp))
         }
         val context = androidx.compose.ui.platform.LocalContext.current
         Column {
@@ -296,7 +287,7 @@ fun AboutScreen(onBack: () -> Unit) {
             Divider()
             About("Font", "Figtree, under the SIL Open Font Licence.")
             Divider()
-            About("Your data", "Never sold, never shared, never uploaded. There is no account to delete because there is no account.")
+            About("Your data", "Never sold and never shared. It leaves this phone only if you turn on Sync, and then only in a form nobody else can open.")
         }
     }
 }
@@ -318,7 +309,7 @@ private fun About(title: String, text: String, onClick: (() -> Unit)? = null) {
 
 /** A page of its own, with the safe choice first. A backup is one tap away before anything is removed. */
 @Composable
-fun DeleteDataScreen(snapshot: Snapshot, onBack: () -> Unit, onBackup: () -> Unit, onDelete: () -> Unit) {
+fun DeleteDataScreen(snapshot: Snapshot, synced: Boolean = false, onBack: () -> Unit, onBackup: () -> Unit, onDelete: () -> Unit) {
     val c = Leftover.colors
     var understood by rememberSaveable { mutableStateOf(false) }
     val backedUp = snapshot.settings.lastBackupAt > 0
@@ -330,6 +321,7 @@ fun DeleteDataScreen(snapshot: Snapshot, onBack: () -> Unit, onBackup: () -> Uni
                 else "You haven't made a backup. Save one first if you might want this data again.",
                 style = Type.caption, color = c.muted, modifier = Modifier.padding(top = 8.dp),
             )
+            if (synced) Text("This phone stops syncing first. Your synced copy and other devices keep everything. To remove the synced copy as well, delete it in Sync before this.", style = Type.caption, color = c.muted, modifier = Modifier.padding(top = 8.dp))
         }
         LButton("Keep my data", onBack)
         LButton("Back up first", onBackup, kind = ButtonKind.Outline)

@@ -429,7 +429,7 @@ fun SetupDoneScreen(draft: OnboardingDraft, onFinish: (next: String?) -> Unit) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
         Spacer(Modifier.height(28.dp))
         val buddy = app.leftover.ui.components.LocalBuddy.current.buddy
-        if (buddy != null) app.leftover.ui.components.BuddyView(buddy, 124.dp, mood = app.leftover.domain.Mood.CHEERING)
+        if (buddy != null) app.leftover.ui.components.BuddyView(buddy, 106.dp, mood = app.leftover.domain.Mood.CHEERING)
         else Box(Modifier.size(72.dp).clip(Radius.xl).background(c.lime), contentAlignment = Alignment.Center) {
             Icon(LeftoverIcons.Check, null, tint = c.onLime, modifier = Modifier.size(34.dp))
         }
@@ -454,8 +454,6 @@ fun SetupDoneScreen(draft: OnboardingDraft, onFinish: (next: String?) -> Unit) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SectionLabel("Optional next steps")
             Card(padding = PaddingValues(horizontal = 16.dp, vertical = 2.dp)) {
-                SettingsRow("Track automatically", "Log payments from bank texts", { onFinish(Routes.SMS) })
-                Divider()
                 SettingsRow("Start a savings goal", "A phone, a trip, an emergency fund", { onFinish(Routes.addGoal()) })
                 Divider()
                 SettingsRow("Add rent and recharges", "So they never surprise you", { onFinish(Routes.addBill()) })

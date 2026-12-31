@@ -33,7 +33,7 @@ private const val WHERE = "Where they show"
 @Composable
 fun CharactersScreen(choice: BuddyChoice, onBack: () -> Unit, onChange: (BuddyChoice) -> Unit) {
     var view by rememberSaveable { mutableStateOf(WHO) }
-    SheetPage({ PageHead("Characters", onBack, folds = { BuddyStage(choice.buddy, 132.dp, Modifier.padding(top = 4.dp)) }) }) {
+    SheetPage({ PageHead("Characters", onBack, folds = { BuddyStage(choice.buddy, 126.dp, Modifier.padding(top = 4.dp)) }) }) {
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 16.dp).padding(top = 18.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(22.dp),
@@ -43,7 +43,7 @@ fun CharactersScreen(choice: BuddyChoice, onBack: () -> Unit, onChange: (BuddyCh
             else Column(Modifier.padding(horizontal = 4.dp)) {
                 PlainToggle(LeftoverIcons.ChevronDown, "When you pull a page down", "Looks over the edge at the top of Today, Money, Plan and People.", choice.peeks) { onChange(choice.copy(peeks = it)) }
                 Divider(Modifier.padding(start = 38.dp))
-                PlainToggle(LeftoverIcons.Slip, "Around the app", "On empty pages, and when something is saved, settled or done.", choice.onEmptyPages) { onChange(choice.copy(onEmptyPages = it)) }
+                PlainToggle(LeftoverIcons.Slip, "Around the app", "Beside page titles, on empty pages, and when something is saved, settled or done.", choice.onEmptyPages) { onChange(choice.copy(onEmptyPages = it)) }
                 Divider(Modifier.padding(start = 38.dp))
                 PlainToggle(LeftoverIcons.People, "Let the others help", "Each page brings the one that suits it. Off, yours does it all.", choice.others) { onChange(choice.copy(others = it)) }
                 Divider(Modifier.padding(start = 38.dp))

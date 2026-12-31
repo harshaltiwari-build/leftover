@@ -100,7 +100,7 @@ abstract class JourneyBase {
     protected fun passTheTour() {
         waitForText("Get started")
         navigate { compose.onNodeWithText("Get started").performClick() }
-        waitForText("Know what's really left")
+        waitForText("See where it goes")
         navigate { compose.onNodeWithText("Skip").performClick() }
         waitForText("Who keeps you company?")
         navigate { compose.onNodeWithText("Skip").performClick() }

@@ -26,7 +26,7 @@ class IconsJourneyTest : JourneyBase() {
         navigate { tab("Today").performClick() }
         navigate { compose.onNodeWithContentDescription("Your profile").performClick() }
         compose.waitUntilAtLeastOneExists(hasText("Preferences"), 10_000)
-        assertIcons("repeat", "target", "grid", "moon", "bell", "shield", "lock", "palette", "message", "file", "globe", "info")
+        assertIcons("repeat", "target", "grid", "moon", "bell", "shield", "lock", "palette", "list", "file", "globe", "info")
         navigate { compose.onNodeWithText("Everything stays on this phone").performClick() }
         compose.waitUntilAtLeastOneExists(hasText("Your money rhythm"), 10_000)
         assertIcons("calendar", "income", "receipt", "wallet", "jar")

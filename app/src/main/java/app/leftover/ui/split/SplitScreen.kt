@@ -63,13 +63,13 @@ fun SplitScreen(
         val owedBy = book.balances.values.count { it > 0 }
         val owedTo = book.balances.values.count { it < 0 }
     app.leftover.ui.components.InkPage(
-        peek = true, end = "That's everyone",
+        peek = true, end = "That's everyone", scene = app.leftover.domain.Scene.PEOPLE,
         pinned = { c ->
             if (fresh) Text("People", style = Type.title, color = c.ink, modifier = Modifier.travels(Travels.LABEL))
             else { Text(if (up) "You're owed" else "You owe", style = Type.small, color = c.muted, modifier = Modifier.travels(Travels.LABEL)); Amount(if (up) owed else owing, hidden, Type.h2, Modifier.travels(Travels.NUMBER), color = c.heroNumber) }
         },
         head = { c ->
-            Box(Modifier.heightIn(min = 44.dp), contentAlignment = Alignment.CenterStart) { app.leftover.ui.components.InkTitle("People", travels = fresh) }
+            Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f)) { app.leftover.ui.components.InkTitle("People", travels = fresh) }; app.leftover.ui.components.TitleBuddy(app.leftover.domain.Scene.PEOPLE) }
             if (!fresh) Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(if (up) "You're owed" else "You owe", style = Type.body, color = c.muted, modifier = Modifier.travels(Travels.LABEL))
             RollingAmount(if (up) owed else owing, hidden, Type.display48, color = c.heroNumber)
@@ -92,7 +92,7 @@ fun SplitScreen(
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 SectionHeader("Friends", "Add friend", onAddPerson)
                 if (people.isEmpty()) {
-                    Text("Add the people you share costs with. Everything stays on this phone.", style = Type.caption, color = c.muted)
+                    Text("Add the people you share costs with. Nobody else sees them.", style = Type.caption, color = c.muted)
                 } else {
                     Column {
                         people.forEachIndexed { index, person ->

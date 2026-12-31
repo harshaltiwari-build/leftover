@@ -133,7 +133,7 @@ fun PageHead(
                     )
                     if (subtitle != null) Text(subtitle, style = Type.body, color = c.muted, modifier = Modifier.padding(top = 6.dp))
                 }
-                if (scene != null) SceneBuddy(scene, 72.dp, Modifier.offset(y = 8.dp), shadow = false)
+                if (scene != null) SceneBuddy(scene, 78.dp, Modifier.offset(y = 8.dp), shadow = false)
             }
             folds?.invoke(this)
         }

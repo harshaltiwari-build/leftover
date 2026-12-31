@@ -74,4 +74,11 @@ class InsightsTest {
         assertEquals("date,type,amount_inr,account,to_account,category,merchant,note", lines[0])
         assertEquals("2026-10-20,expense,180.00,\"HDFC, main\",,Eating out,\"Shop \"\"A\"\"\",", lines[1])
     }
+
+    @Test fun sharesAreRoundedToTheNearestPercent() {
+        assertEquals(57, sharePercent(rupees(240), rupees(420)))
+        assertEquals(43, sharePercent(rupees(180), rupees(420)))
+        assertEquals(100, sharePercent(rupees(420), rupees(420)))
+        assertEquals(0, sharePercent(rupees(180), 0))
+    }
 }

@@ -29,8 +29,6 @@ import app.leftover.data.db.SettleDirection
 import app.leftover.data.db.SettleMethod
 import app.leftover.data.db.PendingSmsEntity
 import app.leftover.data.db.SettlementEntity
-import app.leftover.data.db.SmsAccountLinkEntity
-import app.leftover.data.db.SmsKeyEntity
 import app.leftover.data.db.SmsSenderEntity
 import app.leftover.data.db.TxSource
 import app.leftover.data.db.SharedExpenseEntity
@@ -38,7 +36,6 @@ import app.leftover.data.db.SplitShareEntity
 import app.leftover.data.db.TransactionEntity
 import app.leftover.data.db.TxType
 import app.leftover.data.db.WishEntity
-import app.leftover.data.db.WishStatus
 import app.leftover.domain.Ledger
 import app.leftover.domain.ME
 import app.leftover.domain.PayCycle
@@ -105,6 +102,9 @@ data class OnboardingAnswers(
     val balanceNow: Long,
     val bills: List<app.leftover.domain.BillAnswer>,
 )
+
+/** Who sent a waiting payment, when it was another app and not an old bank text. */
+private const val OTHER_APP = "OTHER APP"
 
 class LeftoverRepository(private val db: LeftoverDatabase, private val settingsRepository: SettingsRepository) {
 
@@ -550,9 +550,12 @@ class LeftoverRepository(private val db: LeftoverDatabase, private val settingsR
     // ---- backup and restore ----
 
     /** Everything the user entered, as the text of a backup file. */
-    suspend fun exportBackup(): String {
+    suspend fun exportBackup(): String = BackupCodec.encode(everything(), System.currentTimeMillis())
+
+    /** Every record, in the shape a backup and sync both use. */
+    suspend fun everything(): BackupData {
         val settings = settingsRepository.settings.first()
-        val data = BackupData(
+        return BackupData(
             settings = BackupSettings(settings.name, settings.paydayDay, settings.incomeType, settings.usualIncome, settings.hideBalances, settings.themeMode, settings.billReminders, settings.irregularIncome, settings.voiceLanguage, settings.upiId, yearTarget = settings.yearTarget, yearTargetYear = settings.yearTargetYear),
             accounts = db.accounts().all(), categories = db.categories().all(), transactions = db.transactions().all(), goals = db.goals().all(),
             bills = db.bills().all(), wishes = db.wishlist().all(), people = db.shared().allPeople(), groups = db.shared().allGroups(),
@@ -560,7 +563,6 @@ class LeftoverRepository(private val db: LeftoverDatabase, private val settingsR
             emis = db.emis().all(), rules = db.more().allRules(), tags = db.more().allTags(), txTags = db.more().allTxTags(),
             templates = db.more().allTemplates(), perks = db.more().allPerks(), challenges = db.more().allChallenges(), recurring = db.more().allRecurring(), imports = db.imports().all(), changes = db.more().allChanges(),
         )
-        return BackupCodec.encode(data, System.currentTimeMillis())
     }
 
     /** A backup ready to save: sealed with the user's passphrase key when protection is on. */
@@ -589,7 +591,10 @@ class LeftoverRepository(private val db: LeftoverDatabase, private val settingsR
     suspend fun restoreBackup(data: BackupData) {
         withContext(Dispatchers.IO) {
             db.withTransaction {
+                // Sync's own notes stay, so a restored backup reaches the other devices as changes instead of cutting them off.
+                val synced = db.sync().rows(); val facts = db.sync().facts()
                 db.clearAllTables()
+                db.sync().save(synced); db.sync().saveFacts(facts)
                 db.categories().insertAll(data.categories)
                 db.accounts().insertAll(data.accounts)
                 db.transactions().insertAll(data.transactions)
@@ -615,58 +620,12 @@ class LeftoverRepository(private val db: LeftoverDatabase, private val settingsR
             }
         }
         settingsRepository.restore(data.settings)
-        settingsRepository.setSmsCatchUpSince(app.leftover.domain.SmsCatchUp.since(data, System.currentTimeMillis()) ?: 0L)
     }
 
-    // ---- automatic tracking from bank texts ----
-
-    suspend fun setSmsTracking(on: Boolean) = settingsRepository.setSmsTracking(on)
-    suspend fun setSmsAutoSave(on: Boolean) = settingsRepository.setSmsAutoSave(on)
-    suspend fun setSmsNotify(on: Boolean) = settingsRepository.setSmsNotify(on)
-    suspend fun noteSkipped(kind: app.leftover.domain.SmsParser.Skipped) =
-        if (kind == app.leftover.domain.SmsParser.Skipped.OTP) settingsRepository.addSmsSkipped(1, 0) else settingsRepository.addSmsSkipped(0, 1)
-    suspend fun setCaptureNotifications(on: Boolean) = settingsRepository.setCaptureNotifications(on)
-    suspend fun setNotificationApp(packageName: String, allowed: Boolean) = settingsRepository.setNotificationApp(packageName, allowed)
-
-    /** True when this text was already handled. Texts with a reference number match at any time; others only close together. */
-    suspend fun smsSeen(fingerprint: String, at: Long, anyTime: Boolean): Boolean {
-        val (from, to) = if (anyTime) Long.MIN_VALUE to Long.MAX_VALUE else (at - app.leftover.domain.SmsParser.windowMillis) to (at + app.leftover.domain.SmsParser.windowMillis)
-        return db.sms().countKey(fingerprint, from, to) > 0
-    }
-
-    suspend fun rememberSms(fingerprint: String, at: Long) = db.sms().insertKey(SmsKeyEntity(fingerprint = fingerprint, at = at))
-
-    /** Records that this sender sent a transaction text and returns its settings. */
-    suspend fun touchSender(sender: String, at: Long): SmsSenderEntity {
-        val existing = db.sms().sender(sender)
-        val updated = existing?.copy(lastSeen = maxOf(existing.lastSeen, at), seen = existing.seen + 1) ?: SmsSenderEntity(sender = sender, lastSeen = at)
-        db.sms().upsertSender(updated)
-        return updated
-    }
-
-    suspend fun setSenderTrusted(sender: String, trusted: Boolean) {
-        db.sms().sender(sender)?.let { db.sms().upsertSender(it.copy(trusted = trusted)) }
-    }
+    // ---- category rules, entries from other apps, and what older versions read from bank texts ----
 
     suspend fun addRule(pattern: String, categoryId: Long) { db.sms().insertRule(CaptureRuleEntity(pattern = pattern.trim(), categoryId = categoryId)) }
     suspend fun deleteRule(id: Long) = db.sms().deleteRule(id)
-
-    suspend fun setSenderIgnored(sender: String, ignored: Boolean) {
-        db.sms().sender(sender)?.let { db.sms().upsertSender(it.copy(ignored = ignored)) }
-    }
-
-    suspend fun senderIgnored(sender: String): Boolean = db.sms().sender(sender)?.ignored == true
-
-    /** Records a recurring debit. Returns true when it is one the user hasn't seen before. */
-    suspend fun noteMandate(merchant: String, amount: Long, frequency: String, nextDebit: java.time.LocalDate?, at: Long): Boolean {
-        val existing = db.sms().mandate(merchant, amount)
-        if (existing == null) {
-            db.sms().upsertMandate(MandateEntity(merchant = merchant, amount = amount, frequency = frequency, nextDueEpochDay = nextDebit?.toEpochDay(), firstSeen = at, lastSeen = at))
-            return true
-        }
-        db.sms().upsertMandate(existing.copy(lastSeen = at, frequency = frequency.ifBlank { existing.frequency }, nextDueEpochDay = nextDebit?.toEpochDay() ?: existing.nextDueEpochDay))
-        return false
-    }
 
     suspend fun setMandateStatus(mandate: MandateEntity, status: MandateStatus) { db.sms().upsertMandate(mandate.copy(status = status)) }
 
@@ -680,7 +639,7 @@ class LeftoverRepository(private val db: LeftoverDatabase, private val settingsR
     /** An entry handed over by another app. It waits in the review queue; nothing is saved without the user. */
     suspend fun queueFromApp(entry: app.leftover.domain.LinkEntry): Long = db.sms().insertPending(
         PendingSmsEntity(
-            sender = "OTHER APP", kind = entry.kind, amount = entry.amount, merchant = entry.merchant, last4 = null, isCard = false,
+            sender = OTHER_APP, kind = entry.kind, amount = entry.amount, merchant = entry.merchant, last4 = null, isCard = false,
             occurredAt = System.currentTimeMillis(), reason = app.leftover.domain.PendingReason.FROM_APP,
             suggestedCategoryId = if (entry.kind == app.leftover.domain.SmsKind.DEBIT) app.leftover.domain.SmsPolicy.categoryFor(entry.merchant, db.transactions().all()) else null,
         ),
@@ -688,47 +647,20 @@ class LeftoverRepository(private val db: LeftoverDatabase, private val settingsR
 
     suspend fun setAcceptLinks(on: Boolean) = settingsRepository.setAcceptLinks(on)
 
-    suspend fun linkedAccount(accountKey: String): Long? = db.sms().linkedAccount(accountKey)
-
-    /** The digits bank texts use for this account ("acct:1234" or "card:1234" with the prefix removed), if linked. */
-    suspend fun accountDigits(accountId: Long, isCard: Boolean): String? {
-        val prefix = if (isCard) "card:" else "acct:"
-        return db.sms().linksFor(accountId).firstOrNull { it.startsWith(prefix) }?.removePrefix(prefix)
-    }
-
-    /**
-     * Links bank texts that mention [digits] to this account, replacing its old digits. Digits already linked to
-     * another account move here. Null or blank removes the link.
-     */
-    suspend fun setAccountDigits(accountId: Long, isCard: Boolean, digits: String?) = db.withTransaction {
-        val prefix = if (isCard) "card:" else "acct:"
-        db.sms().clearLinksFor(accountId, prefix)
-        digits?.takeIf { it.isNotBlank() }?.let { db.sms().upsertLink(SmsAccountLinkEntity(prefix + it, accountId)) }
-    }
-    suspend fun addPending(pending: PendingSmsEntity): Long = db.sms().insertPending(pending)
-    suspend fun pendingSms(id: Long): PendingSmsEntity? = db.sms().pending(id)
     suspend fun dismissPending(id: Long) = db.sms().deletePending(id)
 
-    /** Saves a waiting text as a real transaction and remembers which account its digits belong to. */
+    /** Saves a waiting payment as a real transaction. */
     suspend fun approvePending(pending: PendingSmsEntity, type: TxType, categoryId: Long?, accountId: Long): Long = db.withTransaction {
-        pending.last4?.let { digits ->
-            db.sms().upsertLink(SmsAccountLinkEntity((if (pending.isCard) "card:" else "acct:") + digits, accountId))
-        }
         db.sms().deletePending(pending.id)
         addTransaction(
             TransactionEntity(
                 type = type, amount = pending.amount, accountId = accountId, categoryId = categoryId,
-                merchant = pending.merchant, occurredAt = pending.occurredAt, source = if (pending.sender.startsWith("APP:")) TxSource.NOTIFICATION else TxSource.SMS,
+                merchant = pending.merchant, occurredAt = pending.occurredAt, source = if (pending.sender.startsWith("APP:") || pending.sender == OTHER_APP) TxSource.NOTIFICATION else TxSource.SMS,
             ),
         )
     }
 
-    suspend fun saveFromSms(type: TxType, amount: Long, accountId: Long, categoryId: Long?, merchant: String, at: Long, source: TxSource = TxSource.SMS): Long =
-        addTransaction(TransactionEntity(type = type, amount = amount, accountId = accountId, categoryId = categoryId, merchant = merchant, occurredAt = at, source = source))
-
-    suspend fun smsTransactionCount(): Int = db.transactions().countFromSms()
-
-    /** Turns tracking off and removes everything that came from texts. Entries the user added themselves stay. */
+    /** Removes every payment that came from texts or other apps, and what was kept about them. Entries the user added themselves stay. */
     suspend fun deleteSmsData() {
         db.withTransaction {
             db.transactions().deleteFromSms()
@@ -738,8 +670,6 @@ class LeftoverRepository(private val db: LeftoverDatabase, private val settingsR
             db.sms().clearLinks()
             db.sms().clearMandates()
         }
-        settingsRepository.setSmsTracking(false)
-        settingsRepository.setCaptureNotifications(false)
     }
 
     // ---- tags, templates, card perks, challenges ----

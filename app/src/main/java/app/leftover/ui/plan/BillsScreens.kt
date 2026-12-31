@@ -87,7 +87,7 @@ fun BillsScreen(
     if (snapshot.bills.isEmpty() && snapshot.emis.isEmpty()) {
         androidx.activity.compose.BackHandler { onSelectTab(Routes.PLAN) }
         TitledPage(
-            "What do you pay for, month after month?", { onSelectTab(Routes.PLAN) }, "Tap one. Leftover reminds you before it's due, and keeps the money aside.", label = "Recurring", spacing = 26.dp,
+            "What do you pay for, month after month?", { onSelectTab(Routes.PLAN) }, "Tap one. Leftover reminds you before it's due, and keeps the money aside.", label = "Recurring", spacing = 26.dp, scene = Scene.RECURRING,
         ) {
             BillGrid(BillCatalog.popular) { onAddBill(it.name) }
             LButton("See all, or add your own", { onAddBill(null) }, kind = ButtonKind.Outline)
@@ -253,7 +253,7 @@ private fun BillCatalogPage(onBack: () -> Unit, onPick: (BillIdea) -> Unit) {
     val own = query.trim().take(BillDrafts.MAX_NAME)
     TitledPage(
         "What do you pay for?", onBack, head = { SearchPill(query, { query = it }, "Netflix, rent, gym…", Modifier.padding(top = 14.dp)) },
-        footer = { LButton(if (own.isEmpty()) "Add your own" else "Add “$own”", { onPick(BillIdea(own.replaceFirstChar(Char::titlecase))) }, kind = ButtonKind.Outline) }, spacing = 28.dp,
+        footer = { LButton(if (own.isEmpty()) "Add your own" else "Add “$own”", { onPick(BillIdea(own.replaceFirstChar(Char::titlecase))) }, kind = ButtonKind.Outline) }, spacing = 28.dp, scene = Scene.PICK_BILL,
     ) {
         if (found.isEmpty()) app.leftover.ui.components.SceneHint(Scene.NO_MATCH, "Nothing called “$own” here. Add it as your own below.")
         found.forEach { (title, ideas) ->

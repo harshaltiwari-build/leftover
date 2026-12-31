@@ -473,7 +473,7 @@ private fun ReceiptCard(tx: TransactionEntity, onAttach: (String?) -> Unit) {
                 LButton("Remove", { onAttach(null) }, modifier = Modifier.weight(1f), kind = ButtonKind.Outline, height = 44.dp)
             }
         } else {
-            Text("Keep a photo of the bill for returns, warranties or splitting later. It stays on this phone and isn't part of backups.", style = Type.caption, color = c.muted)
+            Text("Keep a photo of the bill for returns, warranties or splitting later. Only you can see it and isn't part of backups.", style = Type.caption, color = c.muted)
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 LButton("Take photo", {

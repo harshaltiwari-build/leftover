@@ -32,7 +32,7 @@ import app.leftover.ui.theme.Radius
 import app.leftover.ui.theme.Type
 import java.time.LocalDate
 
-/** Recurring UPI debits (AutoPay) found in bank texts, so a forgotten one can be tracked or cancelled. */
+/** Recurring UPI debits (AutoPay) found in bank texts by versions up to 0.11.1, so a forgotten one can be tracked or cancelled. */
 @Composable
 fun MandatesScreen(snapshot: Snapshot, onBack: () -> Unit, onTrack: (MandateEntity) -> Unit, onStatus: (MandateEntity, MandateStatus) -> Unit) {
     val c = Leftover.colors
@@ -41,16 +41,16 @@ fun MandatesScreen(snapshot: Snapshot, onBack: () -> Unit, onTrack: (MandateEnti
     val tracked = snapshot.mandates.filter { it.status == MandateStatus.TRACKED }
     val ignored = snapshot.mandates.filter { it.status == MandateStatus.IGNORED }
 
-    app.leftover.ui.components.SheetPage({ app.leftover.ui.components.PageHead("UPI AutoPay", onBack, scene = app.leftover.domain.Scene.BANK_TEXTS) }) {
+    app.leftover.ui.components.SheetPage({ app.leftover.ui.components.PageHead("UPI AutoPay", onBack, scene = app.leftover.domain.Scene.AUTOPAY) }) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp).padding(top = 20.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Column(Modifier.fillMaxWidth().clip(Radius.md).background(c.lavender).padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Recurring debits find their way in quietly", style = Type.bodyExtra, color = c.lavenderInk)
-                Text("When a bank text says an AutoPay was set up or is about to be taken, it is listed here. Leftover never counts these as spending until the money actually leaves.", style = Type.caption, color = c.lavenderMuted)
+                Text("Earlier versions of Leftover found these in your bank texts. New ones aren't added any more, so add them in Bills. Leftover never counts these as spending until the money actually leaves.", style = Type.caption, color = c.lavenderMuted)
             }
             if (snapshot.mandates.isEmpty()) {
                 Card(padding = PaddingValues(20.dp)) {
                     Text("Nothing found yet", style = Type.bodyExtra, color = c.ink)
-                    Text("Turn on bank-text tracking and AutoPay notices will show up here as they arrive.", style = Type.caption, color = c.muted)
+                    Text("Add anything that repeats in Bills and Leftover sets it aside.", style = Type.caption, color = c.muted)
                 }
             }
             if (fresh.isNotEmpty()) {

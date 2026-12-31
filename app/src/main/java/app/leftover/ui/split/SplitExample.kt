@@ -90,9 +90,9 @@ private fun Round(symbol: String, label: String, enabled: Boolean, onClick: () -
 private fun BuddiesAndBill(you: Buddy) {
     val (left, right) = listOf(Buddy.CUTTING, Buddy.SAMOSA, Buddy.PENNY).filter { it != you }
     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy((-10).dp)) {
-        BuddyView(left, 88.dp, mood = Mood.CALM)
-        BuddyView(you, 124.dp)
-        BuddyView(right, 88.dp, mood = Mood.CHEERING)
+        BuddyView(left, 75.dp, mood = Mood.CALM)
+        BuddyView(you, 106.dp)
+        BuddyView(right, 75.dp, mood = Mood.CHEERING)
     }
 }
 

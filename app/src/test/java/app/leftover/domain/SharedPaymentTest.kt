@@ -18,4 +18,12 @@ class SharedPaymentTest {
         assertNull(SharedPaymentParser.parse("Check out this screenshot").amount)
         assertEquals("", SharedPaymentParser.parse("₹50 paid to you").payee)
     }
+
+    @Test fun `a bank's own text names the place and says which way the money went`() {
+        val paid = SharedPaymentParser.parse("Rs.349.00 debited from A/c XX1234 on 31-12-26 to VPA swiggy@icici SWIGGY. UPI Ref 636512345678")
+        assertEquals(SharedPayment(rupees(349), "Swiggy"), paid)
+        val received = SharedPaymentParser.parse("Rs.5,000.00 credited to A/c XX1234 on 31-12-26 by VPA rohan@okhdfc. UPI Ref 636512345679")
+        assertEquals(rupees(5_000), received.amount)
+        assertEquals(true, received.income)
+    }
 }

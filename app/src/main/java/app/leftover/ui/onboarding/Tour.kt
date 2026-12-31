@@ -79,11 +79,11 @@ import kotlinx.coroutines.launch
 private class TourPage(val buddy: Buddy, val title: String, val text: String, val show: @Composable ColumnScope.(progress: () -> Float) -> Unit)
 
 private val tour = listOf(
-    TourPage(Buddy.DABBA, "Know what's really left", "Your balance isn't what you can spend. Leftover sets aside bills and savings first, and shows what's left until payday.") { LeftDemo(it) },
+    TourPage(Buddy.DABBA, "See where it goes", "Everything you've spent, day by day. Below it is what's left until payday, once bills and savings are set aside.") { SpentDemo(it) },
     TourPage(Buddy.CUTTING, "Add it in seconds", "Type it, say it, or share a payment screenshot. Leftover picks the category and the logo.") { AddDemo(it) },
     TourPage(Buddy.GHADI, "Nothing sneaks up on you", "Rent, recharges and EMIs show up before they're due, and goals grow a little every payday.") { ComingDemo(it) },
     TourPage(Buddy.NOTE, "Split without the chasing", "Leftover remembers who owes whom. Friends don't need the app: they scan a UPI QR and it's settled.") { SplitDemo(it) },
-    TourPage(Buddy.TIJORI, "It stays on this phone", "Leftover can't go online, so nobody else sees your money. Back it up yourself whenever you like.") { PrivateDemo(it) },
+    TourPage(Buddy.TIJORI, "Only you can see it", "Nobody else sees your money. Back it up yourself, or turn on Sync to have it on all your devices.") { PrivateDemo(it) },
 )
 
 /** What Leftover does, one page each, with one of the characters showing it. Opens on the first run and again from Settings. */
@@ -179,20 +179,20 @@ private fun DemoRow(title: String, sub: String?, value: String, modifier: Modifi
 }
 
 @Composable
-private fun LeftDemo(progress: () -> Float) {
+private fun SpentDemo(progress: () -> Float) {
     val c = Leftover.colors
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf(Triple("In your accounts", "₹45,000", LeftoverIcons.Bank), Triple("Rent and bills", "− ₹12,600", LeftoverIcons.Home), Triple("For your goals", "− ₹3,000", LeftoverIcons.Target)).forEachIndexed { i, (name, value, icon) ->
-            Row(Modifier.comes(progress, i).fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Icon(icon, null, tint = c.muted, modifier = Modifier.size(20.dp))
-                Text(name, style = Type.body, color = c.muted, modifier = Modifier.weight(1f))
-                Text(value, style = Type.bodyExtra, color = c.ink)
-            }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.comes(progress, 0)) {
+            Text("Spent this cycle", style = Type.body, color = c.muted)
+            Text("₹8,740", style = Type.display48, color = c.heroNumber)
         }
-        Box(Modifier.comes(progress, 3).fillMaxWidth().height(1.dp).background(c.ink.copy(alpha = 0.18f)))
-        Column(Modifier.comes(progress, 4)) {
-            Text("Left to spend", style = Type.body, color = c.muted)
-            Text("₹29,400", style = Type.display48, color = c.heroNumber)
+        Row(Modifier.comes(progress, 1).fillMaxWidth().height(64.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
+            val days = listOf(0.2f, 0.45f, 0.1f, 0.35f, 0.25f, 0.6f, 0.15f, 1f, 0.5f, 0.4f, 0.3f, 0.55f, 0.35f, 0.45f)
+            days.forEachIndexed { i, share -> Box(Modifier.weight(1f).height((64 * share).dp).clip(Radius.pill).background(if (i == days.lastIndex) c.lime else c.ink.copy(alpha = 0.45f))) }
+        }
+        Row(Modifier.comes(progress, 3).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Left until payday", style = Type.body, color = c.muted, modifier = Modifier.weight(1f))
+            Text("₹12,471", style = Type.title, color = c.ink)
         }
     }
 }
@@ -241,7 +241,7 @@ private fun SplitDemo(progress: () -> Float) {
 private fun PrivateDemo(progress: () -> Float) {
     val c = Leftover.colors
     val facts: List<Pair<ImageVector, String>> = listOf(
-        LeftoverIcons.Shield to "No internet permission at all", LeftoverIcons.Person to "No account, no bank login", LeftoverIcons.EyeOff to "No ads, nothing tracked", LeftoverIcons.Lock to "Opens with your fingerprint, if you like",
+        LeftoverIcons.Shield to "Never online unless you sync", LeftoverIcons.Person to "No bank login, account optional", LeftoverIcons.EyeOff to "No ads, nothing tracked", LeftoverIcons.Lock to "Opens with your fingerprint, if you like",
     )
     facts.forEachIndexed { i, (icon, text) ->
         Row(Modifier.comes(progress, i).fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -261,7 +261,7 @@ fun CompanyScreen(name: String, onName: (String) -> Unit, chosen: Buddy?, onChoo
                 Text("Who keeps you company?", style = Type.h1, color = c.ink, modifier = Modifier.semantics { heading() })
                 Text("They peek in now and then and sit with you on empty pages. Change them any time in Settings.", style = Type.body, color = c.muted)
             }
-            Column(Modifier.fillMaxWidth().clip(Radius.xl).background(c.surface).padding(vertical = 16.dp, horizontal = 16.dp)) { BuddyStage(chosen, 120.dp) }
+            Column(Modifier.fillMaxWidth().clip(Radius.xl).background(c.surface).padding(vertical = 16.dp, horizontal = 16.dp)) { BuddyStage(chosen, 102.dp) }
             LabeledField("Your name, if you like", name, "What should they call you?", { onName(it.take(24)) }, androidx.compose.ui.text.input.KeyboardType.Text, capitalize = true)
             BuddyShelves(chosen, onChoose)
             Spacer(Modifier.height(4.dp))

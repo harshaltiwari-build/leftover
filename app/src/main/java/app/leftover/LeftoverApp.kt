@@ -7,8 +7,6 @@ import app.leftover.data.db.LeftoverDatabase
 import app.leftover.domain.ReminderPrefs
 import app.leftover.notify.DailyLogScheduler
 import app.leftover.notify.ReminderScheduler
-import app.leftover.sms.SmsIngestor
-import app.leftover.sms.SmsNotifier
 import app.leftover.widget.WidgetModel
 import app.leftover.widget.Widgets
 import kotlinx.coroutines.CoroutineScope
@@ -25,7 +23,10 @@ open class LeftoverApp : Application() {
     val settings by lazy { SettingsRepository(this) }
     val database by lazy { LeftoverDatabase.create(this) }
     val repository by lazy { LeftoverRepository(database, settings) }
-    val ingestor by lazy { SmsIngestor(repository, SmsNotifier(this)) }
+
+    /** Where the web app and the sync service live. Tests point this at a server on the same computer. */
+    protected open val syncAddress get() = "https://leftover.harshaltiwari.xyz"
+    val sync by lazy { app.leftover.sync.SyncAccount(this, database, app.leftover.sync.SyncBook(database, repository, settings), app.leftover.sync.SyncServer({ syncAddress }, "Leftover-Android/${BuildConfig.VERSION_NAME}"), settings, appScope) }
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -44,6 +45,9 @@ open class LeftoverApp : Application() {
             settings.settings.map { it.dailyLog }.distinctUntilChanged().collect { DailyLogScheduler.sync(this@LeftoverApp, it) }
         }
         Shortcuts.publish(this)
+        // Left over from versions that read bank texts, up to 0.11.1.
+        androidx.core.app.NotificationManagerCompat.from(this).deleteNotificationChannel("tracked_transactions")
+        sync.begin()
         // Keep the home-screen widgets in step with the data: redraw whenever what they show changes.
         appScope.launch {
             repository.snapshot.map { Triple(WidgetModel.from(it), app.leftover.widget.BillsWidgetModel.from(it), app.leftover.widget.PadModel.from(it)) }.distinctUntilChanged().debounce(400).collect { Widgets.refreshAll(this@LeftoverApp) }

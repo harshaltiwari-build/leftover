@@ -59,7 +59,10 @@ class RedrawsParts : ShadowAppWidgetManager() {
         check(sizes(whole[id]) == null) { "Android can't redraw a part of a widget that holds every layout" }
         main.post { super.updateAppWidget(id, views) }
     }
-    @Implementation override fun updateAppWidget(id: Int, views: RemoteViews) { whole[id] = views; main.post { super.updateAppWidget(id, picked(views)) } }
+    @Implementation override fun updateAppWidget(id: Int, views: RemoteViews) { whole[id] = views; draw(id, views) }
+
+    /** A drawing left over from the last test can turn up while the next one is still starting. There's no home screen to draw on then. */
+    private fun draw(id: Int, views: RemoteViews) = main.post { if (runCatching { ApplicationProvider.getApplicationContext<Context>() }.isSuccess) super.updateAppWidget(id, picked(views)) }
 
     /** As Android does: by the size the widget is drawn at, whatever the home screen said it would be. */
     private fun picked(views: RemoteViews): RemoteViews =

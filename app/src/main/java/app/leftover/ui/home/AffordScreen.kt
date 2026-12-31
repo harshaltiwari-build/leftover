@@ -139,7 +139,7 @@ fun AffordScreen(snapshot: Snapshot, onBack: () -> Unit, onBought: () -> Unit) {
                             Verdict.COMFORTABLE -> app.leftover.domain.Scene.AFFORD_YES
                             Verdict.STRETCH -> app.leftover.domain.Scene.AFFORD_TIGHT
                             Verdict.NOT_BEFORE_PAYDAY -> app.leftover.domain.Scene.AFFORD_NO
-                        }, 72.dp,
+                        }, 88.dp,
                     )
                 }
                 Text(answer.body, style = Type.body, color = foreground)

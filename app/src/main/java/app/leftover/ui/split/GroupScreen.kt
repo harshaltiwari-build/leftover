@@ -138,6 +138,7 @@ fun GroupScreen(
                 style = Type.small, color = c.muted,
             )
         }
+        app.leftover.ui.components.TitleBuddy(app.leftover.domain.Scene.GROUP)
         IconTile(LeftoverIcons.Settings, { options = !options }, "Group options")
         }
         Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

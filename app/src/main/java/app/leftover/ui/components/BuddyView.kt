@@ -37,6 +37,8 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import app.leftover.domain.Buddy
 import app.leftover.domain.BuddyChoice
@@ -192,13 +194,27 @@ fun EmptyBuddy(mood: Mood = Mood.CALM, size: Dp = 92.dp, modifier: Modifier = Mo
 
 /** Whoever suits [scene], or nothing at all when characters are switched off. */
 @Composable
-fun SceneBuddy(scene: Scene, size: Dp = 76.dp, modifier: Modifier = Modifier, shadow: Boolean = true) {
+fun SceneBuddy(scene: Scene, size: Dp = 82.dp, modifier: Modifier = Modifier, shadow: Boolean = true) {
     LocalBuddy.current.at(scene)?.let { BuddyView(it, size, modifier, scene.mood, shadow = shadow) }
+}
+
+/** Whoever suits the page, at the end of its title row. Taller than the row, so it hangs over a little instead of pushing the page down. */
+@Composable
+fun TitleBuddy(scene: Scene, size: Dp = 62.dp) {
+    val buddy = LocalBuddy.current.at(scene) ?: return
+    BuddyView(
+        buddy, size, Modifier.layout { measurable, _ ->
+            val high = size.roundToPx()
+            val row = 44.dp.roundToPx()
+            val placed = measurable.measure(Constraints.fixed(high, high))
+            layout(high, row) { placed.place(0, (row - high) / 2) }
+        }, scene.mood, shadow = false,
+    )
 }
 
 /** What a page or card says when there's nothing to show, with whoever suits it above the words. */
 @Composable
-fun SceneHint(scene: Scene, text: String, modifier: Modifier = Modifier, title: String? = null, size: Dp = 84.dp) {
+fun SceneHint(scene: Scene, text: String, modifier: Modifier = Modifier, title: String? = null, size: Dp = 92.dp) {
     val c = Leftover.colors
     Column(modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
         SceneBuddy(scene, size, Modifier.padding(bottom = 6.dp))

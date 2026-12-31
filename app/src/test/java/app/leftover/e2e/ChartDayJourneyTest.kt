@@ -32,7 +32,7 @@ class ChartDayJourneyTest : JourneyBase() {
         }
         launchHome()
         waitForText("Corner cafe")
-        assertTrue(shows("Recent"))
+        assertTrue(shows("Recent entries"))
         // Past the last bar there's nothing yet, so a drag to the edge lands on today.
         compose.onNode(hasContentDescription("Daily spending", substring = true)).performTouchInput {
             down(Offset(width * 0.2f, height / 2f)); repeat(10) { moveBy(Offset(width * 0.08f, 0f)) }; up()
@@ -40,10 +40,10 @@ class ChartDayJourneyTest : JourneyBase() {
         compose.mainClock.advanceTimeBy(1_500)
         waitForText(name)
         assertTrue("the day's total", shows("₹437"))
-        assertTrue("the day's entries", shows("Corner cafe") && !shows("Recent"))
+        assertTrue("the day's entries", shows("Corner cafe") && !shows("Recent entries"))
         compose.onNodeWithText("Whole cycle").performClick()
         compose.mainClock.advanceTimeBy(1_500)
-        waitForText("Recent")
+        waitForText("Recent entries")
         assertTrue("back to the cycle", !shows(name) && shows("How?"))
     }
 }

@@ -125,6 +125,7 @@ fun PersonScreen(
             BackButton(onBack)
             PersonAvatar(person, size = 40.dp)
             Text(person.name, style = Type.h2, color = c.ink, maxLines = 1, modifier = Modifier.weight(1f).semantics { heading() }.travelsAsTitle())
+            app.leftover.ui.components.TitleBuddy(app.leftover.domain.Scene.PERSON)
         }
         Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(

@@ -83,13 +83,4 @@ class SafeTodayCopyTest {
         assertTrue(SafeTodayCopy.goesOver(day, rupees(386)))
         assertTrue(SafeTodayCopy.goesOver(safe(7, 200, 27, 0), 0))
     }
-
-    @Test fun `bank text notification line`() {
-        val day = safe(615, 230, 16, 9_610)
-        assertEquals("Save it and today goes ₹385 → ₹225", SafeTodayCopy.notificationLine(day, rupees(160), hidden = false))
-        assertEquals("Save it and today goes ₹385 → ₹115 over", SafeTodayCopy.notificationLine(day, rupees(500), hidden = false))
-        assertEquals("Today is already past its safe amount", SafeTodayCopy.notificationLine(safe(615, 700, 16, 9_000), rupees(100), hidden = false))
-        // On the lock screen, Hide balances means no amounts at all.
-        assertEquals(null, SafeTodayCopy.notificationLine(day, rupees(160), hidden = true))
-    }
 }

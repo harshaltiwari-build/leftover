@@ -1,5 +1,6 @@
 package app.leftover.ui.add
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.semantics.stateDescription
 import app.leftover.data.db.CategoryEntity
@@ -30,6 +31,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.ui.semantics.selected
+import app.leftover.data.db.AccountEntity
+import app.leftover.data.db.AccountType
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.LaunchedEffect
@@ -45,7 +49,6 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.asImageBitmap
 import app.leftover.data.db.TemplateEntity
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -123,6 +126,7 @@ fun QuickAddScreen(
     onOpenVoice: () -> Unit = {},
     onOpenImport: () -> Unit = {},
     editing: TransactionEntity? = null,
+    onAddAccount: (() -> Unit)? = null,
 ) {
     val c = Leftover.colors
     val ledger = snapshot.ledger
@@ -160,6 +164,8 @@ fun QuickAddScreen(
         if (!d.income && d.merchant.isNotBlank()) {
             categoryId = SmsPolicy.categoryFor(d.merchant, snapshot.transactions)
                 ?: SmsPolicy.ruleCategory(d.merchant, snapshot.rules.map { it.pattern to it.categoryId })
+                // A place Leftover knows, like Swiggy. Anything it would only be guessing at is left for you to pick.
+                ?: app.leftover.domain.CategoryGuess.of(d.merchant, false, snapshot.categories, snapshot.transactions)?.takeIf { it.sure }?.category?.id
                 ?: categoryId
         }
     }
@@ -278,6 +284,7 @@ fun QuickAddScreen(
     val touched = if (editing == null) typed.isNotEmpty() || note.isNotBlank()
     else typed != firstTyped || kind != firstKind || note != editing.note || merchant != editing.merchant || categoryId != editing.categoryId || accountId != editing.accountId || toAccountId != editing.toAccountId || daysAgo != firstDaysAgo || tagIds != firstTags
     val leave = { if (touched) asking = true else onClose() }
+    val focus = LocalFocusManager.current
     BackHandler(enabled = !asking && touched) { asking = true }
     app.leftover.ui.components.InkTops.Here()
     Box(Modifier.fillMaxSize()) {
@@ -299,17 +306,10 @@ fun QuickAddScreen(
         AmountDisplay(digits, sum = if (AmountCalculator.isSum(typed)) AmountCalculator.display(typed) else "", sign = if (kind == "Income") "+" else "", signColor = c.positive, big = if (short) Type.display36 else Type.addAmount)
         Spacer(Modifier.height(if (short) 0.dp else 10.dp))
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-            PickPill(if (kind == "Transfer") "From" else null, fromAccount?.name ?: "No account", picking == "from", says = if (kind == "Income") "Received in" else "Paid from") { picking = if (picking == "from") null else "from" }
-            if (kind == "Transfer") PickPill("To", toAccount?.name ?: "Pick one", picking == "to") { picking = if (picking == "to") null else "to" }
+            PickPill(if (kind == "Transfer") "From" else null, fromAccount?.name ?: "No account", picking == "from", says = if (kind == "Income") "Received in" else "Paid from") { focus.clearFocus(); picking = "from" }
+            if (kind == "Transfer") PickPill("To", toAccount?.name ?: "Pick one", picking == "to") { focus.clearFocus(); picking = "to" }
             val day = when (daysAgo) { 0 -> "Today"; 1 -> "Yesterday"; else -> UiFormat.dayMonth(LocalDate.now().minusDays(daysAgo.toLong())) }
-            PickPill(null, day, false, says = "Date") { picking = null; pickingDate = true }
-        }
-        AnimatedContent(picking, transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(90)) }, label = "picker") { which ->
-            when (which) {
-                "from" -> AccountChoices(spendAccounts.map { it.id to it.name }, fromAccount?.id) { accountId = it; picking = null }
-                "to" -> AccountChoices(spendAccounts.filter { it.id != fromAccount?.id }.map { it.id to it.name }, toAccount?.id) { toAccountId = it; picking = null }
-                else -> Spacer(Modifier.fillMaxWidth())
-            }
+            PickPill(null, day, false, says = "Date") { focus.clearFocus(); pickingDate = true }
         }
         Spacer(Modifier.height(10.dp))
         val hidden = snapshot.settings.hideBalances
@@ -325,7 +325,7 @@ fun QuickAddScreen(
                 hidden -> "Left to spend updates when you save"
                 else -> "Left to spend: ${Money.format(before)} → ${Money.format(after)}"
             },
-            style = Type.caption, color = if (over) c.emberText else c.muted, textAlign = TextAlign.Center,
+            style = Type.captionBold, color = if (over) c.emberText else c.muted, textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().heightIn(min = 22.dp).graphicsLayer { alpha = says.value },
         )
         if (editing == null && kind == "Expense" && snapshot.templates.isNotEmpty()) {
@@ -375,7 +375,6 @@ fun QuickAddScreen(
             }
         }
         val keyboard = LocalSoftwareKeyboardController.current
-        val focus = LocalFocusManager.current
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         // Turns the keypad over. While you write a note it puts the phone's keyboard away instead.
         val turn = animateFloatAsState(if (details && !typing) 180f else 0f, tween(Motion.ENTER_MS, easing = Motion.settle), label = "turn")
@@ -418,7 +417,7 @@ fun QuickAddScreen(
                     type = type, amount = amount, accountId = fromAccount!!.id,
                     toAccountId = if (type == TxType.TRANSFER) toAccount?.id else null,
                     categoryId = selectedCategory?.id, merchant = merchant, note = note.trim(), occurredAt = moment,
-                    receiptFile = receipt, source = if (scanned?.read == true) TxSource.SCAN else TxSource.MANUAL,
+                    receiptFile = receipt, source = if (scanned?.read != true) TxSource.MANUAL else if (scanned?.fromText == true) TxSource.SMS else TxSource.SCAN,
                 )
                 val title = when (type) {
                     TxType.EXPENSE -> "Saved ${Money.format(amount, showPaise = true)} · ${selectedCategory?.name}"
@@ -434,6 +433,15 @@ fun QuickAddScreen(
     }
     val today = LocalDate.now()
     DateSheet(pickingDate, today.minusDays(daysAgo.toLong()), today, onPick = { daysAgo = java.time.temporal.ChronoUnit.DAYS.between(it, today).toInt().coerceAtLeast(0); pickingDate = false }, onDismiss = { pickingDate = false })
+    val listed = remember { mutableStateOf("from") }
+    // Kept while the sheet goes down, so its list doesn't change on the way.
+    picking?.let { listed.value = it }
+    val to = listed.value == "to"
+    AccountSheet(
+        picking != null, if (to) "To" else if (kind == "Income") "Received in" else if (kind == "Transfer") "From" else "Paid from", if (to) spendAccounts.filter { it.id != fromAccount?.id } else spendAccounts,
+        (if (to) toAccount else fromAccount)?.id, ledger, snapshot.settings.hideBalances, onPick = { if (to) toAccountId = it else accountId = it; picking = null },
+        onAdd = onAddAccount?.let { add -> { picking = null; add() } }, onDismiss = { picking = null },
+    )
     CategoryPicker(choosing, categories, snapshot.transactions, ideas, picked, onPick = ::pick, onNew = { newCategory = it }, onDismiss = { choosing = false })
     NewCategorySheet(
         newCategory != null, if (kind == "Income") CategoryKind.INCOME else CategoryKind.EXPENSE, snapshot.categories, startName = newCategory.orEmpty(),
@@ -474,15 +482,44 @@ private fun PickPill(label: String?, value: String, open: Boolean, says: String 
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         if (label != null) Text(label, style = Type.addPick, color = c.muted, maxLines = 1)
-        Text(value, style = Type.addPick, color = c.ink, maxLines = 1)
+        Text(value, style = Type.addPick.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), color = c.ink, maxLines = 1)
         Icon(LeftoverIcons.ChevronDown, null, tint = c.muted, modifier = Modifier.size(14.dp).graphicsLayer { rotationZ = turn.value })
     }
 }
 
+/** Where the money comes from or goes: every account with its balance, a tick on the one in use, and a way to add another. */
 @Composable
-private fun AccountChoices(options: List<Pair<Long, String>>, selectedId: Long?, onSelect: (Long) -> Unit) {
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
-        options.forEach { (id, name) -> Chip(name, id == selectedId, { onSelect(id) }, icon = LeftoverIcons.forKey(if (name.contains("cash", true)) "cash" else if (name.contains("card", true)) "card" else "bank")) }
+private fun AccountSheet(open: Boolean, title: String, accounts: List<AccountEntity>, selectedId: Long?, ledger: app.leftover.domain.Ledger, hidden: Boolean, onPick: (Long) -> Unit, onAdd: (() -> Unit)?, onDismiss: () -> Unit) {
+    app.leftover.ui.components.SheetWhile(open, onDismiss, title) {
+        val c = Leftover.colors
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp).padding(top = 10.dp, bottom = 12.dp)) {
+            app.leftover.ui.components.SheetTitle(title, onDismiss)
+            Spacer(Modifier.height(8.dp))
+            accounts.forEach { account ->
+                val on = account.id == selectedId
+                AccountLine(LeftoverIcons.forKey(when (account.type) { AccountType.CASH -> "cash"; AccountType.CARD -> "card"; else -> "bank" }), account.name, Money.display(ledger.balance(account.id), hidden), on, { onPick(account.id) }) {
+                    if (on) Icon(LeftoverIcons.Check, null, tint = c.onLime, modifier = Modifier.size(26.dp).clip(CircleShape).background(c.lime).padding(5.dp))
+                }
+            }
+            if (onAdd != null) AccountLine(LeftoverIcons.Plus, "Add another account", "A bank, cash or a card", null, onAdd) {}
+        }
+    }
+}
+
+@Composable
+private fun AccountLine(icon: androidx.compose.ui.graphics.vector.ImageVector, name: String, under: String, on: Boolean?, onClick: () -> Unit, end: @Composable () -> Unit) {
+    val c = Leftover.colors
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(Radius.md).clickable(role = if (on == null) Role.Button else Role.RadioButton, onClick = app.leftover.ui.theme.ticking(onClick))
+            .semantics(mergeDescendants = true) { if (on != null) selected = on }.padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Icon(icon, null, tint = c.ink, modifier = Modifier.size(44.dp).clip(Radius.sm).background(c.track).padding(11.dp))
+        Column(Modifier.weight(1f)) {
+            Text(name, style = Type.bodyExtra, color = c.ink, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Text(under, style = Type.caption, color = c.muted)
+        }
+        end()
     }
 }
 
@@ -530,7 +567,7 @@ private fun ScreenshotRow(
     val image = preview
     if (scanned != null || (receipt != null && image != null)) {
         val d = scanned
-        // Same amount within a day of this one already in the books, most likely from a bank text.
+        // Same amount within a day of this one already in the books.
         val duplicate = d?.amount != null && amount > 0 && ledger.transactions.any { tx ->
             tx.amount == amount && tx.receiptFile != receipt && kotlin.math.abs(java.time.temporal.ChronoUnit.DAYS.between(tx.occurredAt.toLocalDate(), d.date ?: LocalDate.now())) <= 1
         }
@@ -541,6 +578,7 @@ private fun ScreenshotRow(
                     Text(
                         when {
                             d == null -> "Screenshot attached"
+                            d.fromText -> if (d.read) "Read from the text you shared" else "No payment found in that text"
                             !d.read -> "Couldn't read this screenshot"
                             d.app.isNotBlank() -> "Read from your ${d.app} screenshot"
                             else -> "Read from your screenshot"
@@ -550,9 +588,9 @@ private fun ScreenshotRow(
                     Text(
                         when {
                             d == null -> "Kept with this entry as its receipt."
-                            !d.read -> "Type the amount and pick a category. The screenshot stays as the receipt."
+                            !d.read -> "Type the amount and pick a category." + if (d.fromText) "" else " The screenshot stays as the receipt."
                             else -> listOfNotNull(
-                                d.amount?.let { "amount" }, d.merchant.takeIf { it.isNotBlank() }?.let { "who you paid" },
+                                d.amount?.let { "amount" }, d.merchant.takeIf { it.isNotBlank() }?.let { if (d.fromText) it else if (d.income) "who paid you" else "who you paid" },
                                 d.date?.let { "date" }, d.note.takeIf { it.isNotBlank() }?.let { "UPI ref" },
                             ).joinToString(", ").replaceFirstChar(Char::titlecase) + " filled in. Check them before saving."
                         },
@@ -564,7 +602,7 @@ private fun ScreenshotRow(
             when {
                 d?.status == app.leftover.domain.ScreenshotStatus.FAILED -> Warning("This screenshot says the payment failed. Only save it if money actually left your account.")
                 d?.status == app.leftover.domain.ScreenshotStatus.PENDING -> Warning("This payment was still pending. Save it once it goes through.")
-                duplicate -> Warning("You already have an entry for this amount around this date, maybe from a bank text. Check it isn't the same payment.")
+                duplicate -> Warning("You already have an entry for this amount around this date. Check it isn't the same payment.")
                 d?.income == true -> Text("Marked as income. If a friend paid you back, record it in People instead.", style = Type.small, color = c.muted)
             }
         }
@@ -587,7 +625,7 @@ private fun NoteField(value: String, modifier: Modifier = Modifier, hint: String
         Box(Modifier.align(Alignment.CenterStart)) { app.leftover.ui.components.WordIcon(value, 22.dp) }
         if (value.isEmpty()) Text(hint, style = Type.addNote, color = c.muted, maxLines = 1)
         BasicTextField(
-            value, onChange, textStyle = Type.addNote.copy(color = c.ink, textAlign = TextAlign.Center), cursorBrush = SolidColor(c.ink), singleLine = true,
+            value, onChange, textStyle = Type.addNote.copy(color = c.ink, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, textAlign = TextAlign.Center), cursorBrush = SolidColor(c.ink), singleLine = true,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 30.dp),
         )
     }

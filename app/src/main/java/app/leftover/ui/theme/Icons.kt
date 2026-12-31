@@ -205,7 +205,7 @@ object FeatureIcons {
             "Payday and income" to LeftoverIcons.Calendar, "Theme" to LeftoverIcons.Moon, "Colours" to LeftoverIcons.Palette, "Characters" to LeftoverIcons.Smile,
             "Notifications" to LeftoverIcons.Bell, "Voice language" to LeftoverIcons.Mic,
             "App lock" to LeftoverIcons.Lock, "Hide balance" to LeftoverIcons.EyeOff, "Permissions" to LeftoverIcons.Shield,
-            "Bank SMS" to LeftoverIcons.Message, "Payment screenshots" to LeftoverIcons.Image, "Storage and backup" to LeftoverIcons.File,
+            "Sync" to LeftoverIcons.Transfer, "Rules and other apps" to LeftoverIcons.List, "Payment screenshots" to LeftoverIcons.Image, "Storage and backup" to LeftoverIcons.File,
             "Bring in your history" to LeftoverIcons.Import, "Delete all data" to LeftoverIcons.Trash,
             "How Leftover works" to LeftoverIcons.Cap, "Website and updates" to LeftoverIcons.Globe, "About Leftover" to LeftoverIcons.Info,
         )

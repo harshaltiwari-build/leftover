@@ -13,6 +13,8 @@ enum class Buddy(val label: String, val about: String, val shelf: BuddyShelf) {
     PARCHI("Parchi", "A receipt who was there when you bought it.", BuddyShelf.MONEY),
     SWIPE("Swipe", "A card who always asks about the due date.", BuddyShelf.MONEY),
     TIJORI("Tijori", "A safe who keeps your secrets on this phone.", BuddyShelf.MONEY),
+    HISAAB("Hisaab", "A calculator who shows the working.", BuddyShelf.MONEY),
+    CHITTHI("Chitthi", "An envelope full of old entries.", BuddyShelf.MONEY),
 
     DABBA("Dabba", "A tiffin box who loves what's left over.", BuddyShelf.FOOD),
     CUTTING("Cutting", "Half a glass of chai, and full of energy.", BuddyShelf.FOOD),
@@ -31,6 +33,8 @@ enum class Buddy(val label: String, val about: String, val shelf: BuddyShelf) {
     TIKAT("Tikat", "A ticket who never misses the first show.", BuddyShelf.OUT),
     SAFAR("Safar", "Packed since last month for that trip.", BuddyShelf.OUT),
     PATANG("Patang", "A kite who keeps your goals up high.", BuddyShelf.OUT),
+    NAKSHA("Naksha", "A map who knows the way to payday.", BuddyShelf.OUT),
+    DHOL("Dhol", "Loudest when the whole group is in.", BuddyShelf.OUT),
 
     BIJLI("Bijli", "A bulb who switches off when you leave.", BuddyShelf.HOME),
     BOOND("Boond", "Knows that drops fill a bucket.", BuddyShelf.HOME),
@@ -40,6 +44,14 @@ enum class Buddy(val label: String, val about: String, val shelf: BuddyShelf) {
     PAUDHA("Paudha", "Grows a little every time you save.", BuddyShelf.HOME),
     DIYA("Diya", "A small light for lean days.", BuddyShelf.HOME),
     POTLI("Potli", "A pouch of coins for festival days.", BuddyShelf.HOME),
+    KHOJI("Khoji", "A magnifying glass who finds where it all went.", BuddyShelf.HOME),
+    PANCHANG("Panchang", "A calendar who circles every due date.", BuddyShelf.HOME),
+    SEEDHI("Seedhi", "A ladder. One step at a time gets there.", BuddyShelf.HOME),
+    TALA("Tala", "A lock who only opens for you.", BuddyShelf.HOME),
+    RANG("Rang", "A paint palette with a colour for every mood.", BuddyShelf.HOME),
+    GHANTI("Ghanti", "A bell who rings once, then lets you be.", BuddyShelf.HOME),
+    JHADU("Jhadu", "A broom who leaves nothing behind.", BuddyShelf.HOME),
+    NAL("Nal", "A tap who drips a little every month.", BuddyShelf.HOME),
 }
 
 /** How a character looks right now. */
@@ -58,6 +70,8 @@ data class BuddyChoice(
     val others: Boolean = true,
 ) {
     val peeking: Buddy? get() = buddy.takeIf { peeks }
+    /** Who looks over the edge on a page: whoever suits [scene], or yours where nobody else does. */
+    fun peekingAt(scene: Scene?): Buddy? = peeking?.let { if (others && scene != null) scene.buddy else it }
     val keeping: Buddy? get() = buddy.takeIf { onEmptyPages }
     val picture: Buddy? get() = buddy.takeIf { asPicture }
 

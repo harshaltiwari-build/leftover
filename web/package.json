@@ -1,0 +1,29 @@
+{
+  "name": "leftover-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "license": "GPL-3.0-only",
+  "scripts": {
+    "dev": "vite build && wrangler dev --env local --port 8799 --ip 127.0.0.1",
+    "check": "tsc --noEmit && tsc --noEmit -p worker",
+    "test": "vitest run",
+    "test:chrome": "node test/chrome.mjs",
+    "build": "npm run check && vite build",
+    "deploy": "npm run build && wrangler deploy --env=\"\""
+  },
+  "dependencies": {
+    "react": "^19.2.6",
+    "react-dom": "^19.2.6"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20260702.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "typescript": "^5.9.3",
+    "vite": "^8.0.13",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.92.0"
+  }
+}

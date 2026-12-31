@@ -98,21 +98,4 @@ class EditSplitIntegrationTest {
         assertEquals(0, db.shared().allGroups().count { it.id == group })
     }
 
-    @Test fun `account digits link texts to the account, move between accounts and can be removed`() = runBlocking {
-        val other = repo.addAccount(app.leftover.data.db.AccountEntity(name = "SBI", type = app.leftover.data.db.AccountType.BANK, openingBalance = 0, includeInLeft = true))
-        repo.setAccountDigits(account, isCard = false, digits = "4321")
-        assertEquals(account, repo.linkedAccount("acct:4321"))
-        assertEquals("4321", repo.accountDigits(account, isCard = false))
-        assertNull(repo.accountDigits(account, isCard = true))
-
-        repo.setAccountDigits(account, isCard = false, digits = "9999")
-        assertNull(repo.linkedAccount("acct:4321"))
-
-        repo.setAccountDigits(other, isCard = false, digits = "9999")
-        assertEquals(other, repo.linkedAccount("acct:9999"))
-        assertNull(repo.accountDigits(account, isCard = false))
-
-        repo.setAccountDigits(other, isCard = false, digits = null)
-        assertNull(repo.linkedAccount("acct:9999"))
-    }
 }

@@ -38,7 +38,7 @@ import app.leftover.ui.theme.Leftover
 import app.leftover.ui.theme.LeftoverIcons
 import app.leftover.ui.theme.Type
 
-/** Merchant-to-category rules for bank texts: "if the name contains Swiggy, it is Eating out". Rules beat what Leftover has learned. */
+/** Merchant-to-category rules: "if the name contains Swiggy, it is Eating out". Rules beat what Leftover has learned. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RulesScreen(snapshot: Snapshot, onBack: () -> Unit, onAdd: (String, Long) -> Unit, onDelete: (Long) -> Unit) {
@@ -51,7 +51,7 @@ fun RulesScreen(snapshot: Snapshot, onBack: () -> Unit, onAdd: (String, Long) ->
     app.leftover.ui.components.SheetPage({ app.leftover.ui.components.PageHead("Capture rules", onBack, scene = app.leftover.domain.Scene.RULES) }) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).imePadding().navigationBarsPadding().padding(horizontal = 20.dp).padding(top = 20.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(
-                "When a bank text names a merchant that contains the words below, Leftover files it under the category you pick. Capital letters and punctuation don't matter.",
+                "When a shared payment, an imported file or another app names a merchant that contains the words below, Leftover files it under the category you pick. Capital letters and punctuation don't matter.",
                 style = Type.caption, color = c.muted,
             )
             Card(padding = PaddingValues(16.dp)) {

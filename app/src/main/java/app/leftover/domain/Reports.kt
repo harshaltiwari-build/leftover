@@ -11,6 +11,7 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
+import kotlin.math.roundToInt
 
 /** An inclusive run of days, for reports over any period rather than only the pay cycle. */
 data class DateSpan(val start: LocalDate, val end: LocalDate) {
@@ -98,10 +99,10 @@ data class RangeReport(
     val perDay: Paise get() = spent / span.days.coerceAtLeast(1)
 
     /** Share of income kept, or null when no income came in. Can be negative when spending ran past income. */
-    val savingsRate: Int? get() = if (income <= 0) null else ((income - spent) * 100 / income).toInt()
+    val savingsRate: Int? get() = spendRate?.let { 100 - it }
 
     /** Share of income spent, or null when no income came in. */
-    val spendRate: Int? get() = if (income <= 0) null else (spent * 100 / income).toInt()
+    val spendRate: Int? get() = if (income <= 0) null else (spent * 100.0 / income).roundToInt()
 
     val regret: Paise get() = feelings[TxFeeling.REGRET] ?: 0L
     val marked: Paise get() = feelings.filterKeys { it != null }.values.sum()

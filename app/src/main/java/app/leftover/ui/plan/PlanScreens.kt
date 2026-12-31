@@ -6,6 +6,7 @@ import app.leftover.ui.components.travels
 import app.leftover.ui.components.travelsAsTitle
 import androidx.compose.foundation.shape.RoundedCornerShape
 import app.leftover.ui.components.HeroCard
+import app.leftover.ui.components.Amount
 import app.leftover.ui.components.RollingAmount
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -98,24 +99,25 @@ fun PlanTabs(current: String, onSelect: (String) -> Unit) {
 }
 
 @Composable
-fun PlanScaffold(title: String = "Plan", current: String, onSelectTab: (String) -> Unit, action: (@Composable () -> Unit)? = null, headline: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) {
+fun PlanScaffold(title: String = "Plan", current: String, onSelectTab: (String) -> Unit, action: (@Composable () -> Unit)? = null, headline: (@Composable () -> Unit)? = null, small: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) {
     val c = Leftover.colors
     // The phone's own Back does what the arrow does: a full list goes back to Plan, not Home.
     androidx.activity.compose.BackHandler(enabled = current != Routes.PLAN) { onSelectTab(Routes.PLAN) }
     val name = when (current) { Routes.PLAN -> title; Routes.GOALS -> "Goals"; else -> "Recurring" }
     app.leftover.ui.components.InkPage(
         onBack = if (current == Routes.PLAN) null else ({ onSelectTab(Routes.PLAN) }),
-        pinned = { c -> Text(name, style = Type.title, color = c.ink, modifier = Modifier.travels(Travels.LABEL)) }, spacing = 20.dp, peek = current == Routes.PLAN, end = "That's your whole plan".takeIf { current == Routes.PLAN },
+        pinned = { c -> if (small != null) small() else Text(name, style = Type.title, color = c.ink, modifier = Modifier.travels(Travels.LABEL)) }, spacing = 20.dp, peek = current == Routes.PLAN, scene = app.leftover.domain.Scene.PLAN, end = "That's your whole plan".takeIf { current == Routes.PLAN },
         head = { c ->
             // Plan is one page; Goals and Bills open from it as full lists with a way back.
-            if (current == Routes.PLAN) Box(Modifier.heightIn(min = 44.dp), contentAlignment = Alignment.CenterStart) { app.leftover.ui.components.InkTitle(name) }
+            if (current == Routes.PLAN) Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f)) { app.leftover.ui.components.InkTitle(name, travels = small == null) }; app.leftover.ui.components.TitleBuddy(app.leftover.domain.Scene.PLAN) }
             else Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 BackButton({ onSelectTab(Routes.PLAN) })
                 Text(name, style = Type.h2, color = c.ink, modifier = Modifier.weight(1f).travelsAsTitle())
+                app.leftover.ui.components.TitleBuddy(if (current == Routes.GOALS) app.leftover.domain.Scene.ALL_GOALS else app.leftover.domain.Scene.RECURRING)
                 action?.invoke()
             }
             // The page's one big number.
-            if (headline != null) Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { headline() }
+            if (headline != null) Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { headline() }
         },
     ) { content() }
 }
@@ -161,19 +163,20 @@ private fun BudgetForm(snapshot: Snapshot, first: Boolean, hidden: Boolean, onSe
     }
 }
 
-/** What's left of the spending budget: the number, how far along it is, and one line about the pace. */
+/** What's gone from the spending budget: the number, how far along it is, and one line about what's left. */
 @Composable
 private fun BudgetHeadline(budget: MonthlyBudget, daysLeft: Int, hidden: Boolean, onChange: () -> Unit) {
     val c = Leftover.colors
+    Text("Spent this cycle", style = Type.body, color = c.muted, modifier = Modifier.travels(Travels.LABEL))
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        RollingAmount(budget.left, hidden, Type.display48, Modifier.weight(1f), if (budget.left < 0) c.emberText else c.heroNumber)
+        RollingAmount(budget.spent, hidden, Type.display48, Modifier.weight(1f), if (budget.left < 0) c.emberText else c.heroNumber)
         Box(
             Modifier.heightIn(min = 44.dp).clip(Radius.pill).background(c.ink.copy(alpha = 0.07f)).clickable(role = Role.Button, onClickLabel = "Change the spending budget", onClick = onChange).padding(horizontal = 16.dp),
             contentAlignment = Alignment.Center,
         ) { Text("Change", style = Type.captionBold, color = c.ink) }
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text("left of ${Money.display(budget.budget, hidden)}", style = Type.body, color = c.muted)
+        Text("of ${Money.display(budget.budget, hidden)}", style = Type.body, color = c.muted)
         Text("${UiFormat.count(daysLeft, "day")} left", style = Type.caption, color = c.muted)
     }
     Box(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp), contentAlignment = Alignment.CenterStart) {
@@ -185,11 +188,19 @@ private fun BudgetHeadline(budget: MonthlyBudget, daysLeft: Int, hidden: Boolean
     Text(
         when {
             budget.left < 0 -> if (hidden) "Over budget this cycle." else "${Money.format(-budget.left)} over budget this cycle."
-            fine -> if (hidden) "On pace." else "On pace. About ${Money.format(budget.perDayLeft)} a day is free until payday."
+            fine -> if (hidden) "On pace." else "${Money.format(budget.left)} left, about ${Money.format(budget.perDayLeft)} a day until payday."
             else -> if (hidden) "Ahead of pace: worth easing off." else "At this pace you'd finish about ${Money.format(budget.projectedOver)} over. ${Money.format(budget.perDayLeft)} a day holds it."
         },
         style = Type.caption, color = if (fine) c.muted else c.emberText,
     )
+}
+
+/** With no budget set, just what's been spent. The colours are the page top's own, which is dark in both themes. */
+@Composable
+private fun SpentHeadline(spent: Long, hidden: Boolean) {
+    val c = Leftover.colors
+    Text("Spent this cycle", style = Type.body, color = c.muted, modifier = Modifier.travels(Travels.LABEL))
+    RollingAmount(spent, hidden, Type.display48, Modifier.fillMaxWidth(), c.heroNumber)
 }
 
 /** How much of a month's income is already promised: bills, EMIs and goal money, and what that leaves to spend. */
@@ -241,10 +252,18 @@ fun BudgetsScreen(snapshot: Snapshot, onSelectTab: (String) -> Unit, onOpenEmi: 
     var open by rememberSaveable { mutableStateOf<Long?>(null) }
 
     val budget = remember(ledger, snapshot.settings.spendingBudget) { MonthlyBudget.of(ledger, snapshot.settings.spendingBudget) }
+    val spent = remember(ledger) { ledger.totalSpent(cycle).coerceAtLeast(0) }
     var changing by rememberSaveable { mutableStateOf(false) }
     PlanScaffold(
         current = Routes.PLAN, onSelectTab = onSelectTab,
-        headline = budget?.let { { BudgetHeadline(it, daysLeft, hidden) { changing = !changing } } },
+        headline = {
+            if (budget != null) BudgetHeadline(budget, daysLeft, hidden) { changing = !changing } else SpentHeadline(spent, hidden)
+        },
+        // Scrolled, the top keeps the amount, like Today and Money.
+        small = {
+            Text("Spent this cycle", style = Type.small, color = Leftover.colors.muted, modifier = Modifier.travels(Travels.LABEL))
+            Amount(spent, hidden, Type.h2, Modifier.travels(Travels.NUMBER), color = if (budget != null && budget.left < 0) Leftover.colors.emberText else Leftover.colors.heroNumber)
+        },
     ) {
         val view = snapshot.settings.budgetView
         val period = app.leftover.domain.BudgetPeriod.of(view, snapshot.today, cycle)
@@ -276,17 +295,17 @@ fun BudgetsScreen(snapshot: Snapshot, onSelectTab: (String) -> Unit, onOpenEmi: 
                     Text(Money.display(line.amount, hidden), style = Type.bodyExtra, color = c.ink)
                 }
             }
-            // Found in bank texts, so there's nothing to show until those are read.
-            if (snapshot.settings.smsTracking || snapshot.mandates.isNotEmpty()) {
+            // Found in bank texts by versions up to 0.11.1. Kept for anyone who still has some to track.
+            if (snapshot.mandates.isNotEmpty()) {
                 val fresh = snapshot.mandates.count { it.status == app.leftover.data.db.MandateStatus.NEW }
                 Divider()
-                app.leftover.ui.components.SettingsRow("UPI AutoPay", "Recurring debits found in your texts", onOpenMandates, value = if (fresh > 0) "$fresh new" else null, warning = fresh > 0)
+                app.leftover.ui.components.SettingsRow("UPI AutoPay", "Recurring debits found earlier", onOpenMandates, value = if (fresh > 0) "$fresh new" else null, warning = fresh > 0)
             }
         }
 
         PlanSection("Goals", "All goals", { onSelectTab(Routes.GOALS) }) {
             if (snapshot.goals.isEmpty()) Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                app.leftover.ui.components.SceneBuddy(app.leftover.domain.Scene.GOALS, 64.dp)
+                app.leftover.ui.components.SceneBuddy(app.leftover.domain.Scene.GOALS, 72.dp)
                 Text("Nothing saved for yet. A trip, a phone or an emergency fund, set aside each payday.", style = Type.caption, color = c.muted, modifier = Modifier.weight(1f))
             }
             snapshot.goals.take(3).forEachIndexed { i, goal ->
@@ -393,7 +412,8 @@ fun EditLimitsScreen(snapshot: Snapshot, onClose: () -> Unit, onSave: (List<Cate
     Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding().imePadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         BackButton(onClose, "Close", close = true)
-        Text("Budget limits", style = Type.h2, color = c.ink)
+        Text("Budget limits", style = Type.h2, color = c.ink, modifier = Modifier.weight(1f))
+        app.leftover.ui.components.TitleBuddy(app.leftover.domain.Scene.LIMITS)
     }
     Column(Modifier.padding(horizontal = 20.dp)) {
         HeroCard(spacing = 10.dp) { c ->

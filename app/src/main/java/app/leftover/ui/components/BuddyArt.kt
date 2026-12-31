@@ -47,6 +47,18 @@ internal object BuddyArt {
         Buddy.GHADI -> ghadi
         Buddy.RING -> ring
         Buddy.CYLINDER -> cylinder
+        Buddy.NAKSHA -> naksha
+        Buddy.KHOJI -> khoji
+        Buddy.HISAAB -> hisaab
+        Buddy.PANCHANG -> panchang
+        Buddy.SEEDHI -> seedhi
+        Buddy.CHITTHI -> chitthi
+        Buddy.TALA -> tala
+        Buddy.RANG -> rang
+        Buddy.GHANTI -> ghanti
+        Buddy.DHOL -> dhol
+        Buddy.JHADU -> jhadu
+        Buddy.NAL -> nal
     }
 
     private val penny by lazy {
@@ -771,6 +783,276 @@ internal object BuddyArt {
             Piece("M64 60A4 2.5 0 1 1 72 60A4 2.5 0 1 1 64 60Z", 0xFFF2A07B, alpha = 0.75f),
             ),
             limb = 0xFFC74136, leftArm = 26f, rightArm = 74f, armY = 62f, leftEye = 40f, rightEye = 60f, eyeY = 52f, mouthY = 58f,
+        )
+    }
+
+    private val naksha by lazy {
+        BuddyBody(
+            listOf(
+            Piece("M36 94Q35 88 41 88Q47 88 46 94Z", 0xFF5E7F4E),
+            Piece("M54 94Q53 88 59 88Q65 88 64 94Z", 0xFF5E7F4E),
+            ),
+            listOf(
+            Piece("M16 26L38 18V84L16 92Z", 0xFFCFE8B4),
+            Piece("M38 18L62 26V92L38 84Z", 0xFFE9F5D6),
+            Piece("M62 26L84 18V84L62 92Z", 0xFFBFDDA0),
+            Piece("M16 74L38 66L62 74L84 66V84L62 92L38 84L16 92Z", 0xFF9CCBE6, alpha = 0.8f),
+            Piece("M23 40Q30 30 40 35T58 34T73 38", 0xFFE0823D, 2.6f),
+            Piece("M75 26C79.5 26 82 29 82 32.5C82 37 75 44 75 44C75 44 68 37 68 32.5C68 29 70.5 26 75 26Z", 0xFFE5554B),
+            Piece("M72.6 32.5A2.4 2.4 0 1 1 77.4 32.5A2.4 2.4 0 1 1 72.6 32.5Z", 0xFFFFFFFF),
+            ),
+            listOf(
+            Piece("M28.5 61A4 2.5 0 1 1 36.5 61A4 2.5 0 1 1 28.5 61Z", 0xFFF2A07B, alpha = 0.75f),
+            Piece("M63.5 61A4 2.5 0 1 1 71.5 61A4 2.5 0 1 1 63.5 61Z", 0xFFF2A07B, alpha = 0.75f),
+            ),
+            limb = 0xFF7FA36B, leftArm = 18f, rightArm = 82f, armY = 60f, leftEye = 40f, rightEye = 60f, eyeY = 52f, mouthY = 58f,
+        )
+    }
+
+    private val khoji by lazy {
+        BuddyBody(
+            listOf(
+            Piece("M36 94Q35 88 41 88Q47 88 46 94Z", 0xFF5A4632),
+            Piece("M54 94Q53 88 59 88Q65 88 64 94Z", 0xFF5A4632),
+            ),
+            listOf(
+            Piece("M44 70H56V84Q56 90 50 90Q44 90 44 84Z", 0xFFA9764A),
+            Piece("M52 70H56V84Q56 90 50 90Q52 88 52 84Z", 0xFF8A5C36),
+            Piece("M17 44A33 33 0 1 1 83 44A33 33 0 1 1 17 44Z", 0xFF3C4A57),
+            Piece("M23 44A27 27 0 1 1 77 44A27 27 0 1 1 23 44Z", 0xFFD7ECF7),
+            Piece("M31 37Q35 25 48 22", 0xFFFFFFFF, 4f),
+            Piece("M66 62Q73 55 74 45", 0xFFB9DAEC, 4f),
+            ),
+            listOf(
+            Piece("M29.5 53A4 2.5 0 1 1 37.5 53A4 2.5 0 1 1 29.5 53Z", 0xFFF2A07B, alpha = 0.75f),
+            Piece("M62.5 53A4 2.5 0 1 1 70.5 53A4 2.5 0 1 1 62.5 53Z", 0xFFF2A07B, alpha = 0.75f),
+            ),
+            limb = 0xFF8A6B4B, leftArm = 23f, rightArm = 77f, armY = 66f, leftEye = 41f, rightEye = 59f, eyeY = 44f, mouthY = 50f,
+        )
+    }
+
+    private val hisaab by lazy {
+        BuddyBody(
+            listOf(
+            Piece("M36 94Q35 88 41 88Q47 88 46 94Z", 0xFF39424A),
+            Piece("M54 94Q53 88 59 88Q65 88 64 94Z", 0xFF39424A),
+            ),
+            listOf(
+            Piece("M22 20Q22 12 30 12H70Q78 12 78 20V82Q78 90 70 90H30Q22 90 22 82Z", 0xFF6F7E8A),
+            Piece("M72 12.2Q78 13 78 20V82Q78 90 70 90H66Q72 88 72 82Z", 0xFF596772),
+            Piece("M28 21Q28 18 31 18H69Q72 18 72 21V45Q72 48 69 48H31Q28 48 28 45Z", 0xFFD9F0C2),
+            Piece("M30 54H39V61H30ZM45.5 54H54.5V61H45.5ZM30 65.5H39V72.5H30ZM45.5 65.5H54.5V72.5H45.5ZM30 77H39V84H30ZM45.5 77H54.5V84H45.5Z", 0xFFF4F6F2),
+            Piece("M61 54H70V61H61ZM61 65.5H70V72.5H61Z", 0xFFF3CB5B),
+            Piece("M61 77H70V84H61Z", 0xFFD6F478),
+            ),
+            listOf(
+            Piece("M29.5 40A4 2.5 0 1 1 37.5 40A4 2.5 0 1 1 29.5 40Z", 0xFFF2A07B, alpha = 0.75f),
+            Piece("M62.5 40A4 2.5 0 1 1 70.5 40A4 2.5 0 1 1 62.5 40Z", 0xFFF2A07B, alpha = 0.75f),
+            ),
+            limb = 0xFF5B6770, leftArm = 22f, rightArm = 78f, armY = 60f, leftEye = 41f, rightEye = 59f, eyeY = 33f, mouthY = 38f,
+        )
+    }
+
+    private val panchang by lazy {
+        BuddyBody(
+            listOf(
+            Piece("M36 94Q35 88 41 88Q47 88 46 94Z", 0xFF8C3B32),
+            Piece("M54 94Q53 88 59 88Q65 88 64 94Z", 0xFF8C3B32),
+            ),
+            listOf(
+            Piece("M20 24Q20 17 27 17H73Q80 17 80 24V83Q80 90 73 90H27Q20 90 20 83Z", 0xFFFFF7E6),
+            Piece("M75 17.3Q80 18 80 24V83Q80 90 73 90H70Q75 88 75 83Z", 0xFFEBDDC0),
+            Piece("M20 24Q20 17 27 17H73Q80 17 80 24V36H20Z", 0xFFE5665A),
+            Piece("M34 11V23M66 11V23", 0xFF5B3A34, 4f),
+            Piece("M28 71H34V76H28ZM39.5 71H45.5V76H39.5ZM51 71H57V76H51ZM28 80H34V85H28ZM39.5 80H45.5V85H39.5Z", 0xFFD9C7A2),
+            Piece("M61 70H71V78H61Z", 0xFFD6F478),
+            Piece("M63.5 74L65.5 76L69 72", 0xFF39540F, 1.8f),
+            ),
+            listOf(
+            Piece("M28.5 60A4 2.5 0 1 1 36.5 60A4 2.5 0 1 1 28.5 60Z", 0xFFF2A07B, alpha = 0.75f),
+            Piece("M63.5 60A4 2.5 0 1 1 71.5 60A4 2.5 0 1 1 63.5 60Z", 0xFFF2A07B, alpha = 0.75f),
+            ),
+            limb = 0xFFC9584C, leftArm = 20f, rightArm = 80f, armY = 62f, leftEye = 40f, rightEye = 60f, eyeY = 51f, mouthY = 57f,
+        )
+    }
+
+    private val seedhi by lazy {
+        BuddyBody(
+            listOf(
+            Piece("M36 95Q35 89 41 89Q47 89 46 95Z", 0xFF7A4E22),
+            Piece("M54 95Q53 89 59 89Q65 89 64 95Z", 0xFF7A4E22),
+            ),
+            listOf(
+            Piece("M26 8Q26 5 29.5 5Q33 5 33 8V90H26Z", 0xFFD99A54),
+            Piece("M67 8Q67 5 70.5 5Q74 5 74 8V90H67Z", 0xFFC2833F),
+            Piece("M31 14H69V21H31Z", 0xFFEDB672),
+            Piece("M31 28H69V35H31Z", 0xFFEDB672),
+            Piece("M30 40H70Q73 40 73 43V62Q73 65 70 65H30Q27 65 27 62V43Q27 40 30 40Z", 0xFFF6CB8E),
+            Piece("M31 71H69V78H31Z", 0xFFEDB672),
+            Piece("M31 19H69V21H31ZM31 33H69V35H31ZM31 76H69V78H31Z", 0xFFC2833F),
+            ),
+            listOf(
+            Piece("M29.5 57A4 2.5 0 1 1 37.5 57A4 2.5 0 1 1 29.5 57Z", 0xFFF2A07B, alpha = 0.75f),
+            Piece("M62.5 57A4 2.5 0 1 1 70.5 57A4 2.5 0 1 1 62.5 57Z", 0xFFF2A07B, alpha = 0.75f),
+            ),
+            limb = 0xFFB97C3E, leftArm = 24f, rightArm = 76f, armY = 58f, leftEye = 41f, rightEye = 59f, eyeY = 48f, mouthY = 54f,
+        )
+    }
+
+    private val chitthi by lazy {
+        BuddyBody(
+            listOf(
+            Piece("M36 93Q35 87 41 87Q47 87 46 93Z", 0xFF9A6A2F),
+            Piece("M54 93Q53 87 59 87Q65 87 64 93Z", 0xFF9A6A2F),
+            ),
+            listOf(
+            Piece("M14 32Q14 26 20 26H80Q86 26 86 32V80Q86 87 79 87H21Q14 87 14 80Z", 0xFFFCE7BE),
+            Piece("M81 26Q86 27 86 32V80Q86 87 79 87H75Q81 85 81 80Z", 0xFFEED09A),
+            Piece("M15 29Q17 26 20 26H80Q83 26 85 29L54 52Q50 55 46 52Z", 0xFFF3CF93),
+            Piece("M15 29L46 52Q50 55 54 52L85 29", 0xFFD9A95C, 2.4f),
+            Piece("M43 45A7 7 0 1 1 57 45A7 7 0 1 1 43 45Z", 0xFFE5554B),
+            Piece("M47 45L49.3 47.3L53.3 43", 0xFFFFFFFF, 2f),
+            ),
+            listOf(
+            Piece("M28.5 71A4 2.5 0 1 1 36.5 71A4 2.5 0 1 1 28.5 71Z", 0xFFF2A07B, alpha = 0.75f),
+            Piece("M63.5 71A4 2.5 0 1 1 71.5 71A4 2.5 0 1 1 63.5 71Z", 0xFFF2A07B, alpha = 0.75f),
+            ),
+            limb = 0xFFCFA05A, leftArm = 16f, rightArm = 84f, armY = 62f, leftEye = 40f, rightEye = 60f, eyeY = 62f, mouthY = 68f,
+        )
+    }
+
+    private val tala by lazy {
+        BuddyBody(
+            listOf(
+            Piece("M36 94Q35 88 41 88Q47 88 46 94Z", 0xFF8A6516),
+            Piece("M54 94Q53 88 59 88Q65 88 64 94Z", 0xFF8A6516),
+            ),
+            listOf(
+            Piece("M33 44V28Q33 12 50 12Q67 12 67 28V44", 0xFF8D98A1, 8f),
+            Piece("M37 28Q38 16 50 16", 0xFFC9D2D8, 2.6f),
+            Piece("M20 49Q20 41 28 41H72Q80 41 80 49V80Q80 90 70 90H30Q20 90 20 80Z", 0xFFF3C64B),
+            Piece("M74 41.3Q80 43 80 49V80Q80 90 70 90H66Q74 88 74 80Z", 0xFFDBA62F),
+            Piece("M27 47H45", 0xFFFCE39B, 3f),
+            Piece("M50 73A3.6 3.6 0 0 1 52 79.6L53 85H47L48 79.6A3.6 3.6 0 0 1 50 73Z", 0xFF6B4A0C),
+            ),
+            listOf(
+            Piece("M28.5 66A4 2.5 0 1 1 36.5 66A4 2.5 0 1 1 28.5 66Z", 0xFFF2A07B, alpha = 0.75f),
+            Piece("M63.5 66A4 2.5 0 1 1 71.5 66A4 2.5 0 1 1 63.5 66Z", 0xFFF2A07B, alpha = 0.75f),
+            ),
+            limb = 0xFFC49329, leftArm = 21f, rightArm = 79f, armY = 64f, leftEye = 40f, rightEye = 60f, eyeY = 57f, mouthY = 63f,
+        )
+    }
+
+    private val rang by lazy {
+        BuddyBody(
+            listOf(
+            Piece("M36 93Q35 87 41 87Q47 87 46 93Z", 0xFF8C5A33),
+            Piece("M54 93Q53 87 59 87Q65 87 64 93Z", 0xFF8C5A33),
+            ),
+            listOf(
+            Piece("M50 18C72 18 86 32 86 52C86 74 70 88 50 88C30 88 14 74 14 53C14 32 29 18 50 18Z", 0xFFE9BE8B),
+            Piece("M76 28C83 34 86 42 86 52C86 74 70 88 50 88C46 88 42 87.4 38 86C62 86 78 72 78 50C78 42 77.5 34 76 28Z", 0xFFD3A069),
+            Piece("M25 37A6 5.4 0 1 1 37 37A6 5.4 0 1 1 25 37Z", 0xFFE5554B),
+            Piece("M39 29A6 5.4 0 1 1 51 29A6 5.4 0 1 1 39 29Z", 0xFFF3CB5B),
+            Piece("M54 29.5A6 5.4 0 1 1 66 29.5A6 5.4 0 1 1 54 29.5Z", 0xFF8CC152),
+            Piece("M67.4 40A5.6 5.4 0 1 1 78.6 40A5.6 5.4 0 1 1 67.4 40Z", 0xFF5AA3DB),
+            Piece("M20.6 69A5.4 5 0 1 1 31.4 69A5.4 5 0 1 1 20.6 69Z", 0xFFA98BE0),
+            ),
+            listOf(
+            Piece("M30.5 64A4 2.5 0 1 1 38.5 64A4 2.5 0 1 1 30.5 64Z", 0xFFF2A07B, alpha = 0.75f),
+            Piece("M63.5 64A4 2.5 0 1 1 71.5 64A4 2.5 0 1 1 63.5 64Z", 0xFFF2A07B, alpha = 0.75f),
+            ),
+            limb = 0xFFB98351, leftArm = 17f, rightArm = 83f, armY = 62f, leftEye = 42f, rightEye = 60f, eyeY = 55f, mouthY = 61f,
+        )
+    }
+
+    private val ghanti by lazy {
+        BuddyBody(
+            listOf(
+            Piece("M36 94Q35 88 41 88Q47 88 46 94Z", 0xFF8A6516),
+            Piece("M54 94Q53 88 59 88Q65 88 64 94Z", 0xFF8A6516),
+            ),
+            listOf(
+            Piece("M44 14A6 6 0 1 1 56 14A6 6 0 1 1 44 14Z", 0xFFC49329, 3.4f),
+            Piece("M42 85A8 7 0 1 1 58 85A8 7 0 1 1 42 85Z", 0xFFB07F1F),
+            Piece("M50 18C67 18 73 32 74 50C74.5 62 77 68 82 74Q85 80 78 80H22Q15 80 18 74C23 68 25.5 62 26 50C27 32 33 18 50 18Z", 0xFFF6CF5A),
+            Piece("M62 21C70 27 73.3 37 74 50C74.5 62 77 68 82 74Q85 80 78 80H68C70 70 68 60 67.6 48C67.3 36 66 27 62 21Z", 0xFFDFAE37),
+            Piece("M34 44Q35 32 42 26", 0xFFFDEBAE, 4f),
+            Piece("M19.5 73H80.5", 0xFFB07F1F, 2.6f),
+            ),
+            listOf(
+            Piece("M29.5 59A4 2.5 0 1 1 37.5 59A4 2.5 0 1 1 29.5 59Z", 0xFFF2A07B, alpha = 0.75f),
+            Piece("M62.5 59A4 2.5 0 1 1 70.5 59A4 2.5 0 1 1 62.5 59Z", 0xFFF2A07B, alpha = 0.75f),
+            ),
+            limb = 0xFFC49329, leftArm = 22f, rightArm = 78f, armY = 60f, leftEye = 41f, rightEye = 59f, eyeY = 50f, mouthY = 56f,
+        )
+    }
+
+    private val dhol by lazy {
+        BuddyBody(
+            listOf(
+            Piece("M36 94Q35 88 41 88Q47 88 46 94Z", 0xFF6E2620),
+            Piece("M54 94Q53 88 59 88Q65 88 64 94Z", 0xFF6E2620),
+            ),
+            listOf(
+            Piece("M22 26C14 40 14 70 22 84Q50 95 78 84C86 70 86 40 78 26Z", 0xFFD9564B),
+            Piece("M70 29C76 44 76 70 70 87Q75 86 78 84C86 70 86 40 78 26Z", 0xFFB8443A),
+            Piece("M22 32L33 40L44 34L55 40L66 34L78 32", 0xFFF6E3B4, 2.6f),
+            Piece("M19 76L30 70L42 78L54 71L66 78L81 74", 0xFFF6E3B4, 2.6f),
+            Piece("M21 26A29 9 0 1 1 79 26A29 9 0 1 1 21 26Z", 0xFF8C5A33),
+            Piece("M24 24.5A26 7 0 1 1 76 24.5A26 7 0 1 1 24 24.5Z", 0xFFFBEBCB),
+            Piece("M40 24.5A10 2.8 0 1 1 60 24.5A10 2.8 0 1 1 40 24.5Z", 0xFFE7CE9D),
+            ),
+            listOf(
+            Piece("M28.5 59A4 2.5 0 1 1 36.5 59A4 2.5 0 1 1 28.5 59Z", 0xFFF2A07B, alpha = 0.75f),
+            Piece("M63.5 59A4 2.5 0 1 1 71.5 59A4 2.5 0 1 1 63.5 59Z", 0xFFF2A07B, alpha = 0.75f),
+            ),
+            limb = 0xFFA93D35, leftArm = 16f, rightArm = 84f, armY = 58f, leftEye = 40f, rightEye = 60f, eyeY = 50f, mouthY = 56f,
+        )
+    }
+
+    private val jhadu by lazy {
+        BuddyBody(
+            listOf(
+            Piece("M36 95Q35 89 41 89Q47 89 46 95Z", 0xFF7A6420),
+            Piece("M54 95Q53 89 59 89Q65 89 64 95Z", 0xFF7A6420),
+            ),
+            listOf(
+            Piece("M46 4H54V44H46Z", 0xFF8C5A33),
+            Piece("M51.5 4H54V44H51.5Z", 0xFF6F4526),
+            Piece("M40 36H60L78 84Q79 90 72 89L66 91L58 88L50 91.5L42 88L34 91L28 89Q21 90 22 84Z", 0xFFE8CB6B),
+            Piece("M56 36H60L78 84Q79 90 72 89L66 91Q68 70 56 36Z", 0xFFCFAE48),
+            Piece("M38 40Q50 46 62 40V48Q50 54 38 48Z", 0xFFE5554B),
+            Piece("M36 80V88M50 82V90M63 80V88", 0xFFB0923A, 2f),
+            ),
+            listOf(
+            Piece("M29.5 73A4 2.5 0 1 1 37.5 73A4 2.5 0 1 1 29.5 73Z", 0xFFF2A07B, alpha = 0.75f),
+            Piece("M62.5 73A4 2.5 0 1 1 70.5 73A4 2.5 0 1 1 62.5 73Z", 0xFFF2A07B, alpha = 0.75f),
+            ),
+            limb = 0xFFB0923A, leftArm = 24f, rightArm = 76f, armY = 64f, leftEye = 41f, rightEye = 59f, eyeY = 64f, mouthY = 70f,
+        )
+    }
+
+    private val nal by lazy {
+        BuddyBody(
+            listOf(
+            Piece("M36 94Q35 88 41 88Q47 88 46 94Z", 0xFF4E6472),
+            Piece("M54 94Q53 88 59 88Q65 88 64 94Z", 0xFF4E6472),
+            ),
+            listOf(
+            Piece("M41 14H57V34H41Z", 0xFF8FA5B3),
+            Piece("M28 8Q28 5 31 5H67Q70 5 70 8V13Q70 16 67 16H31Q28 16 28 13Z", 0xFFE5665A),
+            Piece("M25 46Q25 32 39 32H60Q86 32 86 58V66H70V62Q70 58 68 58V80Q68 90 58 90H35Q25 90 25 80Z", 0xFFB5C8D3),
+            Piece("M61 58H68V80Q68 90 58 90H54Q61 88 61 80Z", 0xFF98AEBB),
+            Piece("M68 64H88V71H68Z", 0xFF8FA5B3),
+            Piece("M31 48Q32 39 40 38", 0xFFE3EDF2, 3.6f),
+            Piece("M78 76C81 80 82.5 82.5 82.5 85A4.5 4.5 0 0 1 73.5 85C73.5 82.5 75 80 78 76Z", 0xFF5AB0E6),
+            ),
+            listOf(
+            Piece("M29.5 61A4 2.5 0 1 1 37.5 61A4 2.5 0 1 1 29.5 61Z", 0xFFF2A07B, alpha = 0.75f),
+            Piece("M60.5 61A4 2.5 0 1 1 68.5 61A4 2.5 0 1 1 60.5 61Z", 0xFFF2A07B, alpha = 0.75f),
+            ),
+            limb = 0xFF7D95A4, leftArm = 24f, rightArm = 74f, armY = 62f, leftEye = 41f, rightEye = 57f, eyeY = 52f, mouthY = 58f,
         )
     }
 }

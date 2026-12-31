@@ -1,6 +1,5 @@
 package app.leftover.ui.settings
 
-import android.Manifest
 import android.content.Intent
 import android.provider.Settings
 import androidx.activity.compose.LocalActivity
@@ -37,7 +36,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.leftover.BuildConfig
 import app.leftover.data.Snapshot
 import app.leftover.data.ThemeMode
@@ -58,6 +56,7 @@ import app.leftover.ui.components.SheetPage
 import app.leftover.ui.components.TileGrid
 import app.leftover.ui.components.TitledPage
 import app.leftover.ui.lock.AppLock
+import app.leftover.ui.sync.label
 import app.leftover.ui.lock.PinDots
 import app.leftover.ui.lock.PinPad
 import app.leftover.ui.lock.PinSetupDialog
@@ -103,7 +102,8 @@ data class SettingsActions(
     val onOpenCategories: () -> Unit,
     val onSetPayday: (Int) -> Unit = {},
     val onOpenRhythm: () -> Unit,
-    val onOpenSms: () -> Unit,
+    val onOpenSync: () -> Unit = {},
+    val onOpenOtherApps: () -> Unit,
     val onOpenReminders: () -> Unit,
     val onOpenLock: () -> Unit = {},
     val onOpenBackup: () -> Unit,
@@ -119,15 +119,10 @@ data class SettingsActions(
  * happens to your data. Everything deeper lives on its own page, one tap away.
  */
 @Composable
-fun SettingsScreen(snapshot: Snapshot, actions: SettingsActions) {
+fun SettingsScreen(snapshot: Snapshot, actions: SettingsActions, sync: app.leftover.sync.SyncView = app.leftover.sync.SyncView()) {
     val c = Leftover.colors
     val context = LocalContext.current
     val s = snapshot.settings
-    var smsGranted by remember { mutableStateOf(has(context, Manifest.permission.RECEIVE_SMS)) }
-    LifecycleResumeEffect(Unit) {
-        smsGranted = has(context, Manifest.permission.RECEIVE_SMS)
-        onPauseOrDispose { }
-    }
 
     val reminders = listOf(s.billReminders, s.paydayReminder, s.budgetAlerts, s.dailyLog, s.backupReminder).count { it }
     val backupAgeDays = if (s.lastBackupAt == 0L) null else Duration.between(Instant.ofEpochMilli(s.lastBackupAt), Instant.now()).toDays()
@@ -136,7 +131,7 @@ fun SettingsScreen(snapshot: Snapshot, actions: SettingsActions) {
     var payday by rememberSaveable { mutableStateOf(false) }
     Box(Modifier.fillMaxSize()) {
     SheetPage({
-        PageHead("Settings", actions.onBack, folds = {
+        PageHead("Settings", actions.onBack, scene = app.leftover.domain.Scene.SETTINGS, folds = {
             val c = Leftover.colors
             Row(
                 Modifier.fillMaxWidth().padding(top = 12.dp).clip(Radius.lg).clickable(role = Role.Button, onClickLabel = "Edit your profile", onClick = actions.onOpenProfile).padding(vertical = 4.dp),
@@ -148,7 +143,7 @@ fun SettingsScreen(snapshot: Snapshot, actions: SettingsActions) {
                         Text(s.name.ifBlank { "You" }, style = Type.title, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                         Icon(LeftoverIcons.Pencil, null, tint = c.muted, modifier = Modifier.size(15.dp))
                     }
-                    Text("Everything stays on this phone", style = Type.caption, color = c.muted)
+                    Text(if (sync.state == app.leftover.sync.SyncState.OFF) "Everything stays on this phone" else "Synced with ${sync.email}", maxLines = 1, overflow = TextOverflow.Ellipsis, style = Type.caption, color = c.muted)
                 }
             }
         })
@@ -189,8 +184,12 @@ fun SettingsScreen(snapshot: Snapshot, actions: SettingsActions) {
         PlainGroup(
             "Your data",
             {
-                val paused = s.smsTracking && !smsGranted
-                PlainRow(icons.getValue("Bank SMS"), "Bank SMS", actions.onOpenSms, value = if (paused) "Paused" else if (s.smsTracking || s.captureNotifications) "On" else "Off", warning = paused)
+                val trouble = sync.state == app.leftover.sync.SyncState.SIGNED_OUT || sync.state == app.leftover.sync.SyncState.PROBLEM
+                PlainRow(icons.getValue("Sync"), "Sync", actions.onOpenSync, helper = if (sync.state == app.leftover.sync.SyncState.OFF) "The same entries on your iPhone, computer or another phone. Optional." else null, value = sync.label(), warning = trouble)
+            },
+            {
+                val waiting = snapshot.pendingSms.size
+                PlainRow(icons.getValue("Rules and other apps"), "Rules and other apps", actions.onOpenOtherApps, helper = "Always file a place under a category", value = if (waiting > 0) "$waiting to review" else null, warning = waiting > 0)
             },
             {
                 PlainToggle(
@@ -284,7 +283,7 @@ fun LockScreen(
     if (settingPin) PinSetupDialog(onSet = { pin -> onSetPin(pin) { settingPin = false } }, onCancel = { settingPin = false })
     confirmWithPin?.let { then -> PinConfirmDialog(onCheck = onCheckPin, onConfirmed = { confirmWithPin = null; then() }, onCancel = { confirmWithPin = null }) }
 
-    TitledPage("App lock", onBack, "Keep your numbers to yourself.") {
+    TitledPage("App lock", onBack, "Keep your numbers to yourself.", scene = app.leftover.domain.Scene.APP_LOCK) {
         Column {
             PlainToggle(LeftoverIcons.Lock, "Lock Leftover", if (s.hasPin) "Asks for your Leftover PIN when you open the app." else "Asks for your fingerprint, face or screen lock when you open the app.", s.appLock, ::toggleLock)
             Divider(Modifier.padding(start = 38.dp))

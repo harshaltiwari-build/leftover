@@ -48,7 +48,7 @@ class SpokenEntriesJourneyTest : JourneyBase() {
         compose.onAllNodesWithText("Undo")[1].performClick()
         compose.waitUntil(10_000) { compose.waitForIdle(); amounts() == listOf(rupees(30)) }
         navigate { compose.onNodeWithText("Done").performClick() }
-        waitForText("Recent")
+        waitForText("Recent entries")
     }
 
     private fun amounts() = runBlocking { app.repository.snapshot.first().transactions.filter { it.type == TxType.EXPENSE }.map { it.amount }.sorted() }

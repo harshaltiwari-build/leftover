@@ -130,7 +130,7 @@ fun ActivityScreen(
     val spentLabel = if (cyclesBack == 0) "Spent this cycle" else "Spent ${UiFormat.cycle(cycle)}"
     val spentAll = remember(ledger, cycle) { ledger.totalSpent(cycle) }
     app.leftover.ui.components.InkListPage(
-        end = "That's every entry here",
+        end = "That's every entry here", scene = app.leftover.domain.Scene.MONEY,
         pinned = { c -> Text(spentLabel, style = Type.small, color = c.muted, modifier = Modifier.travels(Travels.LABEL)); Amount(spentAll, hidden, Type.h2, Modifier.travels(Travels.NUMBER), color = c.heroNumber) },
         head = { c ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -171,7 +171,7 @@ fun ActivityScreen(
             if (snapshot.pendingSms.isNotEmpty()) item {
                 Box(side.padding(bottom = 14.dp)) {
                     Banner(
-                        "${UiFormat.count(snapshot.pendingSms.size, "auto-tracked payment")} ${if (snapshot.pendingSms.size == 1) "needs" else "need"} a look",
+                        "${UiFormat.count(snapshot.pendingSms.size, "payment")} ${if (snapshot.pendingSms.size == 1) "needs" else "need"} a look",
                         c.lavender, c.lavenderInk, trailing = "Review →", onClick = onOpenReview,
                     )
                 }
@@ -197,7 +197,7 @@ fun ActivityScreen(
                 item {
                     Column(side.fillMaxWidth().padding(top = 40.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         val quiet = snapshot.transactions.isNotEmpty() && within.isEmpty()
-                        if (app.leftover.ui.components.LocalBuddy.current.keeping != null) app.leftover.ui.components.SceneBuddy(if (quiet) app.leftover.domain.Scene.QUIET_CYCLE else if (snapshot.transactions.isEmpty()) app.leftover.domain.Scene.NO_ENTRIES else app.leftover.domain.Scene.NO_MATCH, 92.dp)
+                        if (app.leftover.ui.components.LocalBuddy.current.keeping != null) app.leftover.ui.components.SceneBuddy(if (quiet) app.leftover.domain.Scene.QUIET_CYCLE else if (snapshot.transactions.isEmpty()) app.leftover.domain.Scene.NO_ENTRIES else app.leftover.domain.Scene.NO_MATCH, 78.dp)
                         else app.leftover.ui.components.IconBadge(if (quiet) LeftoverIcons.Calendar else LeftoverIcons.Receipt, c.track, c.muted, 56.dp)
                         Text(if (snapshot.transactions.isEmpty()) "Nothing here yet" else if (quiet) "No entries ${UiFormat.cycle(cycle)}" else "No matches", style = Type.title, color = c.ink)
                         if (quiet) app.leftover.ui.components.LButton("Back to this cycle", { cyclesBack = 0 }, Modifier.padding(top = 8.dp).width(220.dp), kind = app.leftover.ui.components.ButtonKind.Outline, height = 48.dp, icon = LeftoverIcons.Calendar)
@@ -307,7 +307,7 @@ private val side = Modifier.padding(horizontal = 20.dp)
 
 /** A small round arrow beside the number, to page through cycles. */
 @Composable
-private fun CycleArrow(name: String, back: Boolean, enabled: Boolean, onClick: () -> Unit) {
+internal fun CycleArrow(name: String, back: Boolean, enabled: Boolean, onClick: () -> Unit) {
     val c = Leftover.colors
     Box(Modifier.size(44.dp).clip(Radius.pill).clickable(enabled = enabled, onClickLabel = name, role = Role.Button, onClick = ticking(onClick)).semantics { contentDescription = name }, contentAlignment = Alignment.Center) {
         Icon(LeftoverIcons.Chevron, null, tint = c.ink.copy(alpha = if (enabled) 1f else 0.3f), modifier = Modifier.size(18.dp).graphicsLayer { if (back) rotationZ = 180f })
@@ -417,7 +417,7 @@ private fun FiltersSheet(
 
 /** Jump to an earlier pay cycle, by the month it starts in, with what you spent in each. */
 @Composable
-private fun CycleSheet(open: Boolean, snapshot: Snapshot, back: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit) = WindowSheet(open, onDismiss) {
+internal fun CycleSheet(open: Boolean, snapshot: Snapshot, back: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit) = WindowSheet(open, onDismiss) {
     val c = Leftover.colors
     val now = snapshot.cycle
     val payday = snapshot.settings.paydayDay

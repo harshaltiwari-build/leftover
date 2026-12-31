@@ -1,20 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Only for Sync, and only after you sign in to it. Everything else works without a connection. See sync/SyncServer.kt. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <!-- Voice entry. Asked only when you tap the mic; typing an entry works without it. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
     <!--
-      Automatic tracking from bank texts. All three are opt-in: they are requested at runtime only when you switch
-      tracking on (RECEIVE_SMS and notifications) or tap "Scan now" (READ_SMS). The app works without them.
+      Reminders, asked for when you switch the first one on. SMS and notification access must never come back here: Google Play
+      Protect refuses to install a downloaded app that lists either (PrivacyClaimsTest checks).
     -->
-    <uses-permission android:name="android.permission.RECEIVE_SMS" />
-    <uses-permission android:name="android.permission.READ_SMS" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-
-    <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
     <queries>
         <intent>
@@ -278,17 +276,6 @@
             android:name=".widget.PadTapReceiver"
             android:exported="false" />
 
-        <!-- Only the system can deliver SMS_RECEIVED, hence the BROADCAST_SMS permission on the receiver. -->
-        <receiver
-            android:name=".sms.SmsReceiver"
-            android:exported="true"
-            android:permission="android.permission.BROADCAST_SMS">
-            <intent-filter>
-                <action android:name="android.provider.Telephony.SMS_RECEIVED" />
-            </intent-filter>
-        </receiver>
-
-        <receiver android:name=".sms.SmsActionReceiver" android:exported="false" />
         <receiver android:name=".notify.ReminderAlarmReceiver" android:exported="false" />
         <!-- Alarms don't survive a restart or an update, so put the daily ones back. Both are system broadcasts. -->
         <receiver android:name=".notify.ReminderBootReceiver" android:exported="true">
@@ -297,17 +284,6 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
-
-        <!-- Lets the user hand Leftover the notifications of chosen payment apps. Android asks for this separately in Notification access. -->
-        <service
-            android:name=".sms.UpiNotificationListener"
-            android:exported="true"
-            android:label="@string/app_name"
-            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
-            <intent-filter>
-                <action android:name="android.service.notification.NotificationListenerService" />
-            </intent-filter>
-        </service>
 
         <!-- Quick entry from a widget, as a sheet over the launcher. Its own task, so saving returns to the home screen. -->
         <activity
@@ -352,7 +328,7 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
 
-            <!-- Entries from other apps (Tasker, Automate). They only reach the review queue, and only when switched on in Automatic tracking. -->
+            <!-- Entries from other apps (Tasker, Automate). They only reach the review queue, and only when switched on in Rules and other apps. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

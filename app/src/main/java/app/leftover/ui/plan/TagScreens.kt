@@ -82,13 +82,14 @@ fun TagsScreen(snapshot: Snapshot, onBack: () -> Unit, onOpen: (Long) -> Unit, o
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 BackButton(onBack)
                 Text("Trips", style = Type.h2, color = c.ink, modifier = Modifier.weight(1f).semantics { heading() }.travelsAsTitle())
+                app.leftover.ui.components.TitleBuddy(app.leftover.domain.Scene.ALL_TRIPS)
             }
             Text("A trip, a wedding, a house move: put it on any spend and see what it really cost, across every category.", style = Type.caption, color = c.muted, modifier = Modifier.padding(top = 12.dp))
         },
     ) {
             val shared = snapshot.shared.groups.filter { it.kind == GroupKind.TRIP || it.kind == GroupKind.EVENT }
             if (snapshot.tags.isEmpty() && shared.isEmpty()) {
-                Card(padding = PaddingValues(20.dp)) { app.leftover.ui.components.SceneBuddy(Scene.TRIPS); Text("No trips yet. Add one below, or while you add an expense.", style = Type.caption, color = c.muted) }
+                Card(padding = PaddingValues(20.dp)) { app.leftover.ui.components.SceneHint(Scene.TRIPS, "No trips yet. Add one below, or while you add an expense.") }
             }
             snapshot.tags.forEach { tag ->
                 val spent = TagTotals.spent(tag.id, snapshot.transactions, snapshot.txTags)
@@ -181,6 +182,7 @@ fun TagDetailScreen(snapshot: Snapshot, id: Long, onBack: () -> Unit, onUpdate: 
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             BackButton(onBack)
             Text(tag.name, style = Type.h2, color = c.ink, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f).semantics { heading() }.travelsAsTitle())
+            app.leftover.ui.components.TitleBuddy(app.leftover.domain.Scene.TRIP)
         }
         Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Spent so far", style = Type.caption, color = c.onHeroMuted)
