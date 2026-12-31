@@ -54,7 +54,7 @@ class SyncJourneyTest : SyncJourneyBase() {
         seedExpense("Zomato", 700); launchHome(); withViewModel { it.requestRoute(Routes.SETTINGS) }; waitForText("Sync"); shot("settings")
         tap("Sync"); waitForText("Create account and sync"); shot("new")
         type("Email", "asha@example.test"); type("Password", "short"); shot("short"); type("Password", " but now it is long"); shot("ready"); tap("Create account and sync")
-        waitForText("Save your recovery code"); assertEquals(SyncState.SYNCED, state); shot("code"); tap("Copy the code"); waitForText("Copied"); tap("I've saved it")
+        waitForText("Save your recovery code"); until { state == SyncState.SYNCED }; shot("code"); tap("Copy the code"); waitForText("Copied"); tap("I've saved it")
         waitForText("Your devices"); waitForText("Synced", substring = true); shot("synced")
         tap("Change password"); waitForText("Save new password"); shot("password"); type("Password now", "not my password"); type("New password", "four other plain words"); tap("Save new password")
         waitForText("That's not your password."); shut("Change password")
