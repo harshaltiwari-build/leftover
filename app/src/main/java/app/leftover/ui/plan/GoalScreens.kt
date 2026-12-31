@@ -73,10 +73,13 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.leftover.data.Snapshot
+import app.leftover.data.db.AccountEntity
+import app.leftover.data.db.AccountType
 import app.leftover.data.db.GoalEntity
 import app.leftover.data.db.TxType
 import app.leftover.domain.AccountTotals
 import app.leftover.domain.EntryPictures
+import app.leftover.domain.GoalEdit
 import app.leftover.domain.GoalPace
 import app.leftover.domain.GoalProgress
 import app.leftover.domain.GoalStatus
@@ -84,6 +87,7 @@ import app.leftover.domain.KeypadInput
 import app.leftover.domain.Money
 import app.leftover.domain.YearTarget
 import app.leftover.domain.rupees
+import app.leftover.domain.setAside
 import app.leftover.ui.Routes
 import app.leftover.ui.UiFormat
 import app.leftover.ui.add.DiscardSheet
@@ -94,9 +98,11 @@ import app.leftover.ui.components.Card
 import app.leftover.ui.components.Chip
 import app.leftover.ui.components.Divider
 import app.leftover.ui.components.EmojiText
+import app.leftover.ui.components.FutureDateSheet
 import app.leftover.ui.components.GridTile
 import app.leftover.ui.components.GroupedAmount
 import app.leftover.ui.components.HeroCard
+import app.leftover.ui.components.HoldButton
 import app.leftover.ui.components.IconTile
 import app.leftover.ui.components.Keypad
 import app.leftover.ui.components.LButton
@@ -108,6 +114,8 @@ import app.leftover.ui.components.ProgressBar
 import app.leftover.ui.components.RollingAmount
 import app.leftover.ui.components.SectionLabel
 import app.leftover.ui.components.SheetPage
+import app.leftover.ui.components.SheetTitle
+import app.leftover.ui.components.SheetWhile
 import app.leftover.ui.components.TileGrid
 import app.leftover.ui.components.TitledPage
 import app.leftover.ui.components.ToggleRow
@@ -127,10 +135,12 @@ private val monthYear = DateTimeFormatter.ofPattern("MMM yyyy")
 
 internal fun progressOf(snapshot: Snapshot, goal: GoalEntity): GoalProgress {
     val saved = snapshot.ledger.goalSaved(goal.id)
-    return GoalPace.progress(saved, goal.target, goal.perCycle, goal.targetEpochDay?.let(LocalDate::ofEpochDay), snapshot.cycle.nextPayday)
+    // With its set-aside off there's no pace to measure against a date.
+    val by = goal.targetEpochDay?.takeIf { goal.autoSave }?.let(LocalDate::ofEpochDay)
+    return GoalPace.progress(saved, goal.target, goal.setAside, by, snapshot.cycle.nextPayday)
 }
 
-private fun statusLine(progress: GoalProgress, hidden: Boolean): Pair<String, Boolean> = when (progress.status) {
+private fun statusLine(goal: GoalEntity, progress: GoalProgress, hidden: Boolean): Pair<String, Boolean> = if (!goal.autoSave && progress.status != GoalStatus.DONE) "You add to it yourself" to true else when (progress.status) {
     GoalStatus.DONE -> "Reached!" to true
     GoalStatus.ON_TRACK -> "On track · ${progress.finishDate?.format(monthYear)}" to true
     GoalStatus.STEADY -> (progress.finishDate?.let { "At this pace · ${it.format(monthYear)}" } ?: "Nothing set aside yet") to true
@@ -180,7 +190,7 @@ fun GoalsScreen(
         app.leftover.domain.GoalsBehind.of(ledger).firstOrNull()?.let { behind -> BehindStrip(behind, hidden, behind.canRaise(snapshot.settings.usualIncome), onUpdateGoal) }
         snapshot.goals.forEach { goal ->
             val progress = progressOf(snapshot, goal)
-            val (status, good) = statusLine(progress, hidden)
+            val (status, good) = statusLine(goal, progress, hidden)
             Card(shape = Radius.xl, modifier = Modifier.clickable(role = Role.Button) { onOpenGoal(goal.id) }) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -214,6 +224,7 @@ fun GoalDetailScreen(
     onBack: () -> Unit,
     onUpdate: (GoalEntity) -> Unit,
     onMoveMoney: (GoalEntity, Long, Long, Boolean) -> Unit,
+    onRemove: (GoalEntity, Long?) -> Unit,
 ) {
     val c = Leftover.colors
     val goal = snapshot.goals.firstOrNull { it.id == id }
@@ -227,13 +238,13 @@ fun GoalDetailScreen(
     }
     val ledger = snapshot.ledger
     val progress = progressOf(snapshot, goal)
-    var monthly by remember(goal.id) { mutableFloatStateOf((goal.perCycle / 100).toFloat()) }
+    var monthly by remember(goal.id, goal.perCycle) { mutableFloatStateOf((goal.perCycle / 100).toFloat()) }
     var moving by rememberSaveable { mutableStateOf<Boolean?>(null) }
-    var changingCover by rememberSaveable { mutableStateOf(false) }
+    var editing by rememberSaveable { mutableStateOf(false) }
     var digits by rememberSaveable { mutableStateOf("") }
 
     val whatIf = GoalPace.progress(progress.saved, goal.target, rupees(monthly.toLong()), goal.targetEpochDay?.let(LocalDate::ofEpochDay), snapshot.cycle.nextPayday)
-    val delta = rupees(monthly.toLong()) - goal.perCycle
+    val delta = rupees(monthly.toLong()) - goal.setAside
     val history = snapshot.transactions.filter { it.goalId == goal.id }.take(6)
     val mainAccount = snapshot.accounts.firstOrNull { it.includeInLeft && it.type != app.leftover.data.db.AccountType.CARD }
 
@@ -243,27 +254,16 @@ fun GoalDetailScreen(
             BackButton(onBack)
             app.leftover.ui.components.TitleBuddy(app.leftover.domain.Scene.GOAL, buddy = remember(goal.name) { app.leftover.domain.Casting.forGoal(goal.name) })
             Text(
-                if (changingCover) "Done" else "Change colour", style = Type.captionBold, color = c.ink,
-                modifier = Modifier.heightIn(min = 44.dp).clip(Radius.pill).border(1.dp, c.ink, Radius.pill).clickable(role = Role.Button) { changingCover = !changingCover }.padding(horizontal = 16.dp, vertical = 12.dp),
+                "Edit", style = Type.captionBold, color = c.ink,
+                modifier = Modifier.heightIn(min = 44.dp).clip(Radius.pill).border(1.dp, c.ink, Radius.pill).clickable(role = Role.Button) { editing = true }.padding(horizontal = 20.dp, vertical = 12.dp),
             )
-        }
-        AnimatedVisibility(visible = changingCover) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                listOf("sky", "lime", "lavender", "peach", "mint", "rose").forEach { key ->
-                    Box(
-                        Modifier.size(44.dp).clip(Radius.pill).background(CategoryPalette.of(key))
-                            .border(if (goal.cover == key) 3.dp else 1.dp, if (goal.cover == key) c.ink else c.ink.copy(alpha = 0.3f), Radius.pill)
-                            .clickable(role = Role.RadioButton) { onUpdate(goal.copy(cover = key)) },
-                    )
-                }
-            }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
             ProgressRing(progress.fraction, CategoryPalette.of(goal.cover))
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(goal.name, style = Type.h1, color = c.ink)
                 Text("${Money.display(progress.saved, hidden)} of ${Money.display(progress.target, hidden)}", style = Type.bodyStrong, color = c.ink)
-                Text(statusLine(progress, hidden).first, style = Type.caption, color = c.muted)
+                Text(statusLine(goal, progress, hidden).first, style = Type.caption, color = c.muted)
             }
         }
         val milestone = when {
@@ -339,11 +339,11 @@ fun GoalDetailScreen(
                 }
                 if (delta != 0L) {
                     Spacer(Modifier.height(10.dp))
-                    LButton("Use ${Money.format(rupees(monthly.toLong()))} per payday", { onUpdate(goal.copy(perCycle = rupees(monthly.toLong()))) }, height = 48.dp, kind = ButtonKind.Outline)
+                    LButton("Use ${Money.format(rupees(monthly.toLong()))} per payday", { onUpdate(goal.copy(perCycle = rupees(monthly.toLong()), autoSave = true)) }, height = 48.dp, kind = ButtonKind.Outline)
                 }
             }
             Card(padding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
-                ToggleRow("Auto set-aside on payday", "${Money.display(goal.perCycle, hidden)} reserved every month", goal.autoSave, { onUpdate(goal.copy(autoSave = it)) })
+                ToggleRow("Auto set-aside on payday", if (goal.autoSave) "${Money.display(goal.perCycle, hidden)} reserved every month" else "Off. Nothing is held back for it.", goal.autoSave, { onUpdate(goal.copy(autoSave = it)) })
             }
             GoalMonthsCard(remember(snapshot.transactions, goal.id) { app.leftover.domain.GoalMonths.of(snapshot.transactions, goal.id, snapshot.today) }, goal.target, hidden)
             if (progress.saved >= goal.target) Card { app.leftover.ui.components.SceneHint(app.leftover.domain.Scene.GOAL_REACHED, "Every rupee of it is set aside.", title = "You did it") }
@@ -361,6 +361,80 @@ fun GoalDetailScreen(
                     }
                 }
             }
+    }
+    val backTo = mainAccount ?: snapshot.accounts.firstOrNull { it.type == AccountType.BANK || it.type == AccountType.CASH }
+    EditGoalSheet(editing, goal, progress.saved, snapshot, backTo, onUpdate, { onRemove(goal, backTo?.id) }, { editing = false })
+}
+
+/**
+ * What it's called, its price, its date and its colour, and a way to remove it. Nothing changes until Save. The calendar and
+ * the last question take the sheet's place while they're open.
+ */
+@Composable
+private fun EditGoalSheet(open: Boolean, goal: GoalEntity, saved: Long, snapshot: Snapshot, backTo: AccountEntity?, onSave: (GoalEntity) -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit) {
+    val c = Leftover.colors
+    val hidden = snapshot.settings.hideBalances
+    var name by rememberSaveable(open) { mutableStateOf(goal.name) }
+    var price by rememberSaveable(open) { mutableStateOf((goal.target / 100).toString()) }
+    var day by rememberSaveable(open) { mutableStateOf(goal.targetEpochDay) }
+    var cover by rememberSaveable(open) { mutableStateOf(goal.cover) }
+    var picking by rememberSaveable(open) { mutableStateOf(false) }
+    var removing by rememberSaveable(open) { mutableStateOf(false) }
+    val rupeesTyped = price.toLongOrNull() ?: 0L
+    val date = day?.let(LocalDate::ofEpochDay)
+    // An untouched price keeps any paise it had.
+    val target = if (rupeesTyped == goal.target / 100) goal.target else rupees(rupeesTyped)
+    val changed = GoalEdit.of(goal, name, target, date, cover, saved, snapshot.cycle.nextPayday)
+
+    SheetWhile(open && !picking && !removing, onDismiss, "Edit goal") {
+        Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp).padding(top = 10.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            SheetTitle("Edit goal", onDismiss)
+            LabeledField("Saving for", name, "New phone", { name = it.take(28) }, KeyboardType.Text, capitalize = true)
+            LabeledField("Price", price, "20,000", { price = it.filter(Char::isDigit).trimStart('0').take(8) }, KeyboardType.Number, prefix = "₹")
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SectionLabel("By when?")
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Chip(date?.let(UiFormat::dayMonthYear) ?: "Pick a date", date != null, { picking = true })
+                    Chip("No date", date == null, { day = null })
+                }
+                if (changed.perCycle != goal.perCycle) Text(
+                    "${Money.format(changed.perCycle)} each payday from now on, instead of ${Money.format(goal.perCycle)}." + if (goal.autoSave) "" else " Its set-aside is off, so nothing is held back yet.",
+                    style = Type.caption, color = c.muted,
+                )
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SectionLabel("Colour")
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("sky", "lime", "lavender", "peach", "mint", "rose").forEach { key ->
+                        Box(
+                            Modifier.border(2.dp, if (cover == key) c.ink else Color.Transparent, Radius.md).clip(Radius.md).selectable(cover == key, role = Role.RadioButton) { cover = key }.padding(6.dp)
+                                .semantics { contentDescription = "$key colour" },
+                        ) { Box(Modifier.size(34.dp).clip(Radius.sm).background(CategoryPalette.of(key))) }
+                    }
+                }
+            }
+            LButton("Save", { onSave(changed); onDismiss() }, enabled = name.isNotBlank() && rupeesTyped > 0)
+            // With money in it, where that goes is worth reading first.
+            HoldButton("Hold to remove this goal", onHeld = { if (saved > 0) removing = true else { onDismiss(); onRemove() } }, onAsk = { removing = true })
+        }
+    }
+    FutureDateSheet(open && picking, "By when?", date ?: snapshot.today.plusMonths(6), snapshot.today, onPick = { day = it.toEpochDay(); picking = false }, onDismiss = { picking = false })
+    SheetWhile(open && removing, { removing = false }, "Remove ${goal.name}?") {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp).padding(top = 10.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            SheetTitle("Remove ${goal.name}?") { removing = false }
+            Text(
+                when {
+                    saved <= 0 -> "Nothing is saved in it yet."
+                    backTo == null -> "Add a bank or cash account first, so what you saved has somewhere to go."
+                    else -> "The ${Money.display(saved, hidden)} saved in it goes back to ${backTo.name}. What you added before stays in your entries."
+                },
+                style = Type.body, color = c.muted,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                LButton("Remove", { onDismiss(); onRemove() }, Modifier.weight(1f), ButtonKind.Outline, enabled = saved <= 0 || backTo != null, height = 52.dp)
+                LButton("Keep it", { removing = false }, Modifier.weight(1f), height = 52.dp)
+            }
+        }
     }
 }
 

@@ -426,7 +426,8 @@ fun AppNav(viewModel: AppViewModel) {
                 composable(Routes.CATEGORIES) { CategoriesScreen(data, onBack = { nav.back() }, onUpdate = viewModel::updateCategory, onAdd = viewModel::addCategory, onMerge = viewModel::mergeCategory) }
                 composable(Routes.GOALS) { GoalsScreen(data, onSelectTab = { nav.leaveList(it) }, onOpenGoal = { nav.navigate(Routes.goal(it)) }, onAddGoal = { nav.navigate(Routes.addGoal(it)) }, onUpdateGoal = viewModel::updateGoal, onSetYearTarget = viewModel::setYearTarget) }
                 composable(Routes.GOAL, arguments = listOf(navArgument("id") { type = NavType.LongType })) { backStack ->
-                    GoalDetailScreen(data, backStack.arguments?.getLong("id") ?: 0L, onBack = { nav.back() }, onUpdate = viewModel::updateGoal, onMoveMoney = viewModel::moveGoalMoney)
+                    GoalDetailScreen(data, backStack.arguments?.getLong("id") ?: 0L, onBack = { nav.back() }, onUpdate = viewModel::updateGoal, onMoveMoney = viewModel::moveGoalMoney,
+                        onRemove = { goal, backTo -> nav.back(); viewModel.removeGoal(goal, backTo) })
                 }
                 composable(Routes.ADD_GOAL, arguments = listOf(navArgument("name") { type = NavType.StringType; nullable = true; defaultValue = null })) { backStack ->
                     AddGoalScreen(data, onClose = { nav.back() }, onSave = viewModel::addGoal, startWith = backStack.arguments?.getString("name"))

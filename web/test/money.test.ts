@@ -39,6 +39,17 @@ describe('the ledger', () => {
     expect(l.left.inAccounts).toBe(4_800_000 - 240_000 + 10_000 - 30_000 - 99_000); expect(l.left.bills.map(x => x.amount)).toEqual([900_000]); expect(l.left.cards.map(x => x.amount)).toEqual([50_000]); expect(l.left.goals.map(x => x.amount)).toEqual([300_000])
     expect(l.left.left).toBe(4_441_000 - 1_250_000); expect(l.left.days).toBe(6); expect(l.safeToday.target).toBe(Math.floor((3_191_000 + 30_000) / 6 / 100) * 100)
   })
+  it('keeps nothing back for a goal whose set-aside is off', () => {
+    const off = new Ledger({ ...b, goals: b.goals.map(g => ({ ...g, autoSave: false })) }, now, { ...DEFAULT_SETTINGS, paydayDay: 5 })
+    expect(off.left.goals).toEqual([]); expect(off.left.left).toBe(l.left.left + 300_000)
+  })
+  it('puts money taken out of a goal back in your account', () => {
+    const save = { id: 's', name: 'Goal savings', type: 'SAVINGS' as const, openingBalance: 0, includeInLeft: false, createdAt: 0 }, move = (id: string, type: 'GOAL_SAVE' | 'GOAL_WITHDRAW', amount: number, accountId: string, toAccountId: string) => ({ id, type, amount, accountId, toAccountId, goalId: 'g', merchant: 'Goa', note: '', occurredAt: ms(29), source: 'MANUAL', createdAt: 0 })
+    const at = (...more: ReturnType<typeof move>[]) => new Ledger({ ...b, accounts: [...b.accounts, save], transactions: [...b.transactions, ...more] }, now, { ...DEFAULT_SETTINGS, paydayDay: 5 })
+    const put = move('m1', 'GOAL_SAVE', 100_000, 'a', 's'), out = move('m2', 'GOAL_WITHDRAW', 40_000, 's', 'a')
+    expect([at(put).balance('a'), at(put).balance('s')]).toEqual([at().balance('a') - 100_000, 100_000])
+    expect([at(put, out).balance('a'), at(put, out).balance('s')]).toEqual([at().balance('a') - 60_000, 60_000]); expect(at(put, out).goalSaved('g')).toBe(60_000)
+  })
   it('knows who owes whom', () => { expect(l.balanceWith('p')).toBe(120_000) })
   it('measures the budget', () => { expect(l.budget).toMatchObject({ budget: 1_500_000, spent: 210_000, days: 6 }) })
 })
