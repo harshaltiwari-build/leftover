@@ -37,7 +37,7 @@ class CharactersJourneyTest : JourneyBase() {
         compose.onNodeWithText("Where they show").performScrollTo().performClick()
         waitForText("Around the app")
         assertEquals(Buddy.GHADI, settings().company.at(Scene.BILLS))
-        compose.onNodeWithText("Let the others help").performScrollTo().performClick()
+        compose.onNodeWithText("Pick for me").performScrollTo().performClick()
         until { settings().company.at(Scene.BILLS) == Buddy.KULFI }
         compose.onNodeWithText("Around the app").performScrollTo().performClick()
         until { !settings().company.onEmptyPages }

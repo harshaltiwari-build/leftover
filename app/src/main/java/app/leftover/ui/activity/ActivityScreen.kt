@@ -100,6 +100,7 @@ fun ActivityScreen(
     onDelete: (app.leftover.data.db.TransactionEntity) -> Unit,
     onRecategorize: (app.leftover.data.db.TransactionEntity, Long) -> Unit = { _, _ -> },
     onOpenAccount: (app.leftover.data.db.AccountEntity) -> Unit = { onOpenAccounts() },
+    onAdd: () -> Unit = {},
 ) {
     val c = Leftover.colors
     val ledger = snapshot.ledger
@@ -127,7 +128,7 @@ fun ActivityScreen(
     // Entries that belong to a split bill or a settle-up are only deleted from their detail screen, so the split stays whole.
     val linked = remember(snapshot.shared) { (snapshot.shared.expenses.mapNotNull { it.transactionId } + snapshot.shared.settlements.mapNotNull { it.transactionId }).toSet() }
 
-    val spentLabel = if (cyclesBack == 0) "Spent this cycle" else "Spent ${UiFormat.cycle(cycle)}"
+    val spentLabel = if (cyclesBack == 0) UiFormat.spentSince(cycle) else "Spent ${UiFormat.cycle(cycle)}"
     val spentAll = remember(ledger, cycle) { ledger.totalSpent(cycle) }
     app.leftover.ui.components.InkListPage(
         end = "That's every entry here", scene = app.leftover.domain.Scene.MONEY,
@@ -142,14 +143,14 @@ fun ActivityScreen(
                     Icon(LeftoverIcons.ChevronDown, null, tint = c.muted, modifier = Modifier.size(14.dp))
                 }
                 androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
-                IconTile(LeftoverIcons.Filters, { showMore = !showMore }, "Filter entries")
-                IconTile(if (searching) LeftoverIcons.Close else LeftoverIcons.Search, { if (searching) closeSearch() else { searching = true; typeNow = true } }, if (searching) "Close search" else "Search entries")
+                // With nothing here yet, there's nothing to search or narrow down.
+                if (snapshot.transactions.isNotEmpty()) IconTile(if (searching) LeftoverIcons.Close else LeftoverIcons.Search, { if (searching) closeSearch() else { searching = true; typeNow = true } }, if (searching) "Close search" else "Search entries")
             }
             Column {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     RollingAmount(spentAll, hidden, Type.display48, Modifier.weight(1f), c.heroNumber)
-                    CycleArrow("Earlier cycle", back = true, enabled = true) { cyclesBack++; more = more.copy(period = FilterPeriod.ANY, fromDay = null, toDay = null) }
-                    CycleArrow("Later cycle", back = false, enabled = cyclesBack > 0) { cyclesBack-- }
+                    CycleArrow("Earlier month", back = true, enabled = true) { cyclesBack++; more = more.copy(period = FilterPeriod.ANY, fromDay = null, toDay = null) }
+                    CycleArrow("Later month", back = false, enabled = cyclesBack > 0) { cyclesBack-- }
                 }
                 Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     val income = remember(ledger, cycle) { ledger.income(cycle) }
@@ -183,11 +184,11 @@ fun ActivityScreen(
                     Shortcut("Trips", "What each one cost", LeftoverIcons.Flag, onOpenTags, Modifier.weight(1f))
                 }
             }
-            item {
+            if (snapshot.transactions.isNotEmpty()) item {
                 Column(Modifier.padding(top = 14.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         item {
-                            Chip(if (more.count > 0) "Filters · ${more.count}" else "More filters", more.count > 0, { showMore = !showMore }, icon = LeftoverIcons.Filters, role = Role.Button)
+                            Chip(if (more.count > 0) "Filters · ${more.count}" else "Filters", more.count > 0, { showMore = !showMore }, icon = LeftoverIcons.Filters, role = Role.Button)
                         }
                         items(ActivityGroup.entries) { entry -> Chip(entry.label, group == entry, { group = entry }) }
                     }
@@ -200,12 +201,13 @@ fun ActivityScreen(
                         if (app.leftover.ui.components.LocalBuddy.current.keeping != null) app.leftover.ui.components.SceneBuddy(if (quiet) app.leftover.domain.Scene.QUIET_CYCLE else if (snapshot.transactions.isEmpty()) app.leftover.domain.Scene.NO_ENTRIES else app.leftover.domain.Scene.NO_MATCH, 78.dp)
                         else app.leftover.ui.components.IconBadge(if (quiet) LeftoverIcons.Calendar else LeftoverIcons.Receipt, c.track, c.muted, 56.dp)
                         Text(if (snapshot.transactions.isEmpty()) "Nothing here yet" else if (quiet) "No entries ${UiFormat.cycle(cycle)}" else "No matches", style = Type.title, color = c.ink)
-                        if (quiet) app.leftover.ui.components.LButton("Back to this cycle", { cyclesBack = 0 }, Modifier.padding(top = 8.dp).width(220.dp), kind = app.leftover.ui.components.ButtonKind.Outline, height = 48.dp, icon = LeftoverIcons.Calendar)
+                        if (quiet) app.leftover.ui.components.LButton("Back to this month", { cyclesBack = 0 }, Modifier.padding(top = 8.dp).width(220.dp), kind = app.leftover.ui.components.ButtonKind.Outline, height = 48.dp, icon = LeftoverIcons.Calendar)
                         else
                         Text(
-                            if (snapshot.transactions.isEmpty()) "Add an expense with the + button and it will show up here." else "Try a different search or filter.",
+                            if (snapshot.transactions.isEmpty()) "Every spend you add shows up here, day by day." else "Try a different search or filter.",
                             style = Type.caption, color = c.muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         )
+                        if (snapshot.transactions.isEmpty()) app.leftover.ui.components.LButton("Add your first spend", onAdd, Modifier.padding(top = 12.dp).width(240.dp), height = 48.dp)
                     }
                 }
             }
@@ -437,7 +439,7 @@ internal fun CycleSheet(open: Boolean, snapshot: Snapshot, back: Int, onPick: (I
         year, { java.time.YearMonth.of(year, it) == shown }, { spent[it] != null },
         note = { m -> spent[m]?.takeIf { it > 0 && !snapshot.settings.hideBalances }?.let(Money::compact) },
     ) { m -> CyclePages.backTo(java.time.YearMonth.of(year, m), now)?.let(onPick) }
-    if (back > 0) app.leftover.ui.components.LButton("Back to this cycle", { onPick(0) }, Modifier.padding(top = 12.dp), kind = app.leftover.ui.components.ButtonKind.Outline, height = 52.dp)
+    if (back > 0) app.leftover.ui.components.LButton("Back to this month", { onPick(0) }, Modifier.padding(top = 12.dp), kind = app.leftover.ui.components.ButtonKind.Outline, height = 52.dp)
 }
 
 /** Keeps the filters across rotation and process death. */
@@ -499,11 +501,13 @@ private fun AccountsRow(snapshot: Snapshot, hidden: Boolean, onOpen: (app.leftov
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(account.name, style = Type.smallBold, color = c.muted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                Text(
+                val unsaid = snapshot.ledger.needsBalance && account.includeInLeft && !owes
+                if (unsaid) Text("Add balance", style = Type.bodyExtra, color = c.ink, maxLines = 1)
+                else Text(
                     if (owes) Money.display(-balance, hidden) else Money.display(balance, hidden),
                     style = Type.bodyExtra, color = if (!owes && balance < 0) c.emberText else c.ink, maxLines = 1,
                 )
-                Text(if (!owes) "Balance" else if (account.type == app.leftover.data.db.AccountType.LOAN) "Loan left" else "Card due", style = Type.small, color = c.muted)
+                Text(if (unsaid) "To see what's left" else if (!owes) "Balance" else if (account.type == app.leftover.data.db.AccountType.LOAN) "Loan left" else "Card due", style = Type.small, color = c.muted)
             }
         }
         item {

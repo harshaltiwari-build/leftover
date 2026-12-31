@@ -109,6 +109,7 @@ fun SyncScreen(sync: SyncAccount, view: SyncView, onBack: () -> Unit, onUseSynce
                 }
             }
         }
+        if (view.state == SyncState.OFF || view.on) WebApp(view.on)
         if (view.state != SyncState.CHOOSE) Kept()
     }
 
@@ -242,6 +243,25 @@ private fun Syncing(sync: SyncAccount, view: SyncView, onAsk: (Asking) -> Unit) 
         LButton("I forgot my password", { onAsk(Asking.FORGOT) }, kind = ButtonKind.Outline, height = 48.dp)
         LButton("Stop syncing this phone", { onAsk(Asking.STOP) }, kind = ButtonKind.Outline, height = 48.dp)
         LButton("Delete my synced copy", { onAsk(Asking.DELETE) }, kind = ButtonKind.Quiet, height = 48.dp)
+    }
+}
+
+/** The same Leftover in a browser: open it here, or send its address to the device you want it on. */
+@Composable
+private fun WebApp(on: Boolean) {
+    val c = Leftover.colors
+    val context = LocalContext.current
+    Card(padding = PaddingValues(16.dp)) {
+        Text("Leftover on a computer or iPhone", style = Type.bodyExtra, color = c.ink)
+        Text(
+            if (on) "Open the web app there and sign in with the same email and password." else "Open the web app there. Sign in with the same email and password on both to see the same entries.",
+            style = Type.caption, color = c.muted, modifier = Modifier.padding(top = 4.dp),
+        )
+        Text(app.leftover.ui.settings.WEB_APP, style = Type.captionBold, color = c.ink, modifier = Modifier.padding(top = 8.dp, bottom = 14.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            LButton("Open web app", { app.leftover.ui.settings.openWebApp(context) }, modifier = Modifier.weight(1f), height = 48.dp)
+            LButton("Share link", { app.leftover.ui.settings.shareWebApp(context) }, modifier = Modifier.weight(1f), kind = ButtonKind.Outline, height = 48.dp)
+        }
     }
 }
 

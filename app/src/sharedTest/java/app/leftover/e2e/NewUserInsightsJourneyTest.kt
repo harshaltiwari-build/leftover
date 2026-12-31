@@ -17,7 +17,7 @@ class NewUserInsightsJourneyTest : JourneyBase() {
         launchHome()
         navigate { tab("Money").performClick() }
         navigate { compose.onNodeWithText("See reports →").performClick() }
-        compose.waitUntilAtLeastOneExists(hasText("Your trend appears here after your second cycle."), 10_000)
+        compose.waitUntilAtLeastOneExists(hasText("Your trend appears here after your second month."), 10_000)
         compose.onNodeWithText("recap", substring = true).assertDoesNotExist()
     }
 }

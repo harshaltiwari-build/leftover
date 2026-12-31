@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { calculate, parseRupees, rupees } from '../src/core/money'
-import { cycleFor, day, dayMonth, nextUnpaid, previousCycle } from '../src/core/dates'
+import { cycleFor, day, dayMonth, nextUnpaid, nextUnpaidEvery, parts, previousCycle } from '../src/core/dates'
 import { Ledger } from '../src/core/ledger'
+import { cast } from '../src/core/cast'
 import { emptyBook, ME } from '../src/core/types'
 import { DEFAULT_SETTINGS } from '../src/core/store'
 
@@ -34,4 +35,31 @@ describe('the ledger', () => {
   })
   it('knows who owes whom', () => { expect(l.balanceWith('p')).toBe(120_000) })
   it('measures the budget', () => { expect(l.budget).toMatchObject({ budget: 1_500_000, spent: 210_000, days: 6 }) })
+})
+
+describe('bills that skip months', () => {
+  const now = day(2026, 11, 15), first = day(2026, 8, 31)
+  it('are due only in their own months', () => {
+    expect(nextUnpaidEvery(12, day(2026, 3, 31), 31, undefined, now)).toBe(day(2027, 3, 31)); expect(nextUnpaidEvery(12, day(2026, 3, 31), 31, day(2026, 3, 31), now)).toBe(day(2027, 3, 31))
+    expect(nextUnpaidEvery(3, first, 31, first, now)).toBe(day(2026, 11, 30)); expect(nextUnpaidEvery(3, first, 31, day(2026, 11, 30), now)).toBe(day(2027, 2, 28))
+  })
+})
+describe('who turns up, and a balance nobody gave', () => {
+  const now = day(2026, 11, 15), ms = (n: number) => { const p = parts(n); return new Date(p.y, p.m - 1, p.d, 12).getTime() }
+  const book = (opening: number) => { const b = emptyBook(); b.accounts.push({ id: 'a', name: 'HDFC', type: 'BANK', openingBalance: opening, includeInLeft: true, createdAt: 0 }); b.categories.push({ id: 'f', name: 'Eating out', icon: 'food', color: 'peach', kind: 'EXPENSE', sortOrder: 0 }); return b }
+  const spend = (b: ReturnType<typeof book>, id: string, merchant: string, amount: number, d = now) => b.transactions.push({ id, type: 'EXPENSE', amount, accountId: 'a', categoryId: 'f', merchant, note: '', occurredAt: ms(d), source: 'MANUAL', createdAt: 0 })
+  const led = (b: ReturnType<typeof book>) => new Ledger(b, now, { ...DEFAULT_SETTINGS, paydayDay: 1 })
+  it('asks for a balance until there is one', () => { const b = book(0); expect(led(b).needsBalance).toBe(true); spend(b, '1', 'Chai', 2000); expect(led(b).needsBalance).toBe(true); const c = book(5_000_00); spend(c, '1', 'Chai', 9_000_00); expect(led(c).needsBalance).toBe(false) })
+  it('says hello on a new book, with someone different on each page', () => { const c = cast(led(book(0)), 10); expect(c.today).toMatchObject({ who: 'penny', why: 'Saying hello' }); expect(new Set(Object.values(c).map(x => x.who)).size).toBe(4) })
+  it('follows the latest spend, then a bill that is due, then being over', () => {
+    const b = book(50_000_00); spend(b, '1', 'Chai', 2000); expect(cast(led(b), 10).today.who).toBe('cutting')
+    b.bills.push({ id: 'e', name: 'Electricity', amount: 1_200_00, dueDay: 16, icon: 'bolt' }); expect(cast(led(b), 10).today).toMatchObject({ who: 'bijli', why: 'Electricity is due tomorrow' })
+    spend(b, '2', 'Laptop', 90_000_00, now - 1); expect(cast(led(b), 10).today.who).toBe('mirchi')
+  })
+  it('gives a true reason when the first choice is already on Today', () => { const b = book(50_000_00); b.categories.push({ id: 't', name: 'Transport', icon: 'transport', color: 'sky', kind: 'EXPENSE', sortOrder: 1 }); spend(b, '1', 'Dinner', 100_00, now - 1); spend(b, '2', 'Uber', 300_00); b.transactions[1].categoryId = 't'; const c = cast(led(b), 10); expect(c.today.who).toBe('auto'); expect(c.money).toMatchObject({ who: 'pav', why: 'You spent on Eating out this month' }) })
+  it('adds up a friend’s page', () => {
+    const b = book(1); b.people.push({ id: 'p', name: 'Riya', color: 'sky' }); b.expenses.push({ id: 'x', title: 'Dinner', total: 1000_00, paidBy: ME, occurredAt: ms(now - 9), note: '' }, { id: 'y', title: 'Cab', total: 300_00, paidBy: 'p', occurredAt: ms(now), note: '' })
+    b.shares.push({ id: '1', expenseId: 'x', personId: 'p', amount: 500_00 }, { id: '2', expenseId: 'y', personId: ME, amount: 150_00 }); b.settlements.push({ id: 's', personId: 'p', amount: 200_00, direction: 'THEY_PAID', method: 'UPI', occurredAt: ms(now), note: '' })
+    const l = led(b), f = l.friend('p'); expect(f).toMatchObject({ bills: 2, youCovered: 500_00, theyCovered: 150_00, settled: 200_00, since: now - 9 }); expect(f.youCovered - f.theyCovered - f.settled).toBe(l.balanceWith('p'))
+  })
 })

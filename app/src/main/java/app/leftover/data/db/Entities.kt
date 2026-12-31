@@ -1,5 +1,6 @@
 package app.leftover.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -118,7 +119,15 @@ data class BillEntity(
     /** Epoch day of the last due date that was paid. */
     val paidThroughEpochDay: Long? = null,
     val archived: Boolean = false,
-)
+    /** Months from one payment to the next: 1 is every month, 12 every year. */
+    @ColumnInfo(defaultValue = "1") val everyMonths: Int = 1,
+    /** One day it falls on, as an epoch day, for a bill that skips months. The others are counted from it. */
+    val firstDueEpochDay: Long? = null,
+) {
+    /** What it comes to in a month, for totals that add bills of different lengths. */
+    val perMonth: Long get() = amount / everyMonths.coerceAtLeast(1)
+    val perYear: Long get() = amount * 12 / everyMonths.coerceAtLeast(1)
+}
 
 @Entity(tableName = "wishlist")
 data class WishEntity(

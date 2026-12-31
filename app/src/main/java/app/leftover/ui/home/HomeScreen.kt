@@ -131,7 +131,7 @@ fun HomeScreen(
     val safe = remember(ledger) { SafeToday.of(ledger) }
     var showHow by rememberSaveable { mutableStateOf(false) }
 
-    val noBalance = snapshot.accounts.none { it.includeInLeft && it.type != app.leftover.data.db.AccountType.CARD }
+    val noBalance = ledger.needsBalance
     val hero = remember(ledger, hidden) { app.leftover.domain.HeroState.of(ledger, snapshot.settings.usualIncome, hidden) }
     val scroll = rememberScrollState()
     val arrive = rememberGrow(ARRIVE_MS, easing = Motion.settle)
@@ -147,12 +147,12 @@ fun HomeScreen(
     val picked = dragged?.takeIf { !hidden && it < pace.day }
     val pickedDay = picked?.let { PickedDay(cycle.start.plusDays(it.toLong()), pace.daily[it]) }
     val spentAll = remember(ledger, cycle) { ledger.totalSpent(cycle) }
-    val shown = pickedDay?.let { Looking(pickedName.format(it.date), it.spent, "Whole cycle") }
-        ?: if (past) Looking("Spent ${UiFormat.cycle(cycle)}", spentAll, "This cycle") else Looking("Spent this cycle", spentAll, null)
+    val shown = pickedDay?.let { Looking(pickedName.format(it.date), it.spent, "Whole month") }
+        ?: if (past) Looking("Spent ${UiFormat.cycle(cycle)}", spentAll, "This month") else Looking(UiFormat.spentSince(cycle), spentAll, null)
     androidx.activity.compose.BackHandler(enabled = shown.back != null) { if (dragged != null) dragged = null else cyclesBack = 0 }
 
     app.leftover.ui.components.InkPage(
-        pinned = { PinnedAmount(shown, hidden) }, refresh = cyclesBack, scroll = scroll, peek = true, end = "That's all for today",
+        pinned = { PinnedAmount(shown, hidden) }, refresh = cyclesBack, scroll = scroll, peek = true, end = "That's all for today", scene = app.leftover.domain.Scene.TODAY,
         // The rest comes up a little after the headline.
         sheet = Modifier.graphicsLayer { translationY = (1f - arrive.value) * 56.dp.toPx() },
         head = {
@@ -314,8 +314,8 @@ private fun Headline(
                 Icon(LeftoverIcons.ChevronDown, null, tint = c.muted, modifier = Modifier.size(14.dp))
             }
             Row {
-                app.leftover.ui.activity.CycleArrow("Earlier cycle", back = true, enabled = earlier, onClick = onEarlier)
-                app.leftover.ui.activity.CycleArrow("Later cycle", back = false, enabled = past, onClick = onLater)
+                app.leftover.ui.activity.CycleArrow("Earlier month", back = true, enabled = earlier, onClick = onEarlier)
+                app.leftover.ui.activity.CycleArrow("Later month", back = false, enabled = past, onClick = onLater)
             }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -330,8 +330,8 @@ private fun Headline(
         }
         // It's about the whole cycle, so it waits out of sight while a day is picked.
         if (before > 0 && !hidden) Text(
-            "${if (now <= before) "↓" else "↑"} ${Money.format(kotlin.math.abs(before - now))} ${if (now <= before) "less" else "more"} than ${if (past) "the cycle before" else "last cycle by today"}",
-            style = Type.small, color = c.muted, modifier = if (shown.back == "Whole cycle") Modifier.graphicsLayer { alpha = 0f }.clearAndSetSemantics {} else Modifier,
+            "${if (now <= before) "↓" else "↑"} ${Money.format(kotlin.math.abs(before - now))} ${if (now <= before) "less" else "more"} than ${if (past) "the month before" else "last month by today"}",
+            style = Type.small, color = c.muted, modifier = if (shown.back == "Whole month") Modifier.graphicsLayer { alpha = 0f }.clearAndSetSemantics {} else Modifier,
         )
     }
 }
@@ -715,7 +715,7 @@ private fun BiggestSpends(snapshot: Snapshot, cycle: app.leftover.domain.PayCycl
     }
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text("Biggest spends", style = Type.title, color = Leftover.colors.ink, modifier = Modifier.padding(bottom = 6.dp))
-        if (top.isEmpty()) app.leftover.ui.components.SceneHint(app.leftover.domain.Scene.QUIET_CYCLE, "Nothing was spent in this cycle.")
+        if (top.isEmpty()) app.leftover.ui.components.SceneHint(app.leftover.domain.Scene.QUIET_CYCLE, "Nothing was spent in this one.")
         top.forEachIndexed { index, tx ->
             if (index > 0) Divider(Modifier.padding(start = 52.dp))
             Box(Modifier.bleed()) { TransactionRow(tx, snapshot.ledger, hidden, inset = 20.dp) { onOpen(tx.id) } }

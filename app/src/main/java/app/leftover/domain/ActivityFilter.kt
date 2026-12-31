@@ -33,7 +33,7 @@ enum class ActivityGroup(val label: String) {
     }
 }
 
-enum class FilterPeriod(val label: String) { THIS_CYCLE("This cycle"), LAST_CYCLE("Last cycle"), THREE_CYCLES("Last 3 cycles"), THIS_YEAR("This year"), ANY("Any time") }
+enum class FilterPeriod(val label: String) { THIS_CYCLE("Since payday"), LAST_CYCLE("Last pay month"), THREE_CYCLES("Last 3 pay months"), THIS_YEAR("This year"), ANY("Any time") }
 
 /** Activity's "More filters". Empty means no narrowing. Amounts are whole rupees and inclusive. */
 data class MoreFilters(

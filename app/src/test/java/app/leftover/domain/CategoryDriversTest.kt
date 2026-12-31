@@ -25,7 +25,7 @@ class CategoryDriversTest {
 
     @Test fun `only one category up is named`() {
         val l = ledger(listOf(tx(LocalDate.of(2026, 10, 5), 1180, 1), tx(LocalDate.of(2026, 9, 5), 1000, 1), tx(LocalDate.of(2026, 9, 6), 2000, 2), tx(LocalDate.of(2026, 10, 6), 2000, 2)))
-        assertEquals("Food delivery is the only category up: 18% more than at this point last cycle.", CategoryDrivers.headline(CategoryDrivers.changes(l)))
+        assertEquals("Food delivery is the only category up: 18% more than at this point last month.", CategoryDrivers.headline(CategoryDrivers.changes(l)))
     }
     @Test fun `small changes are ignored`() {
         val l = ledger(listOf(tx(LocalDate.of(2026, 10, 5), 1050, 1), tx(LocalDate.of(2026, 9, 5), 1000, 1)))
@@ -43,6 +43,6 @@ class CategoryDriversTest {
     @Test fun `explain hides amounts when asked`() {
         val change = CategoryChange(food, rupees(1500), rupees(1000))
         assertTrue(CategoryDrivers.explain(change, false).contains("₹500 more"))
-        assertEquals("Up on this point last cycle.", CategoryDrivers.explain(change, true))
+        assertEquals("Up on this point last month.", CategoryDrivers.explain(change, true))
     }
 }

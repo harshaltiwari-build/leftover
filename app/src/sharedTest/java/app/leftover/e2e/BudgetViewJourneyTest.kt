@@ -31,7 +31,7 @@ class BudgetViewJourneyTest : JourneyBase() {
 
         // Back to payday, and the other two step out of the way.
         compose.onNodeWithText("Payday").performScrollTo().performClick()
-        compose.waitUntilAtLeastOneExists(hasText("This cycle", substring = true), 10_000)
+        compose.waitUntilAtLeastOneExists(hasText("Since payday · ", substring = true), 10_000)
         compose.onNodeWithText("Weekly").assertDoesNotExist()
     }
 }

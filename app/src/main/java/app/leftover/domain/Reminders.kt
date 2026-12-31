@@ -61,7 +61,7 @@ object ReminderPlanner {
                 if (spent >= limit * BUDGET_WARN_AT && key !in alreadySent) {
                     val over = spent > limit
                     val title = if (over) "${category.name} is over its limit" else "${category.name} is nearly at its limit"
-                    val body = if (hideAmounts) "Open Leftover to see where it stands" else "${Money.format(spent)} of ${Money.format(limit)} used this cycle"
+                    val body = if (hideAmounts) "Open Leftover to see where it stands" else "${Money.format(spent)} of ${Money.format(limit)} used this month"
                     out += Reminder(key, ReminderKind.BUDGET, title, body, "plan")
                 }
             }

@@ -1,7 +1,8 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Store } from '../core/store'
 import type { Account as Sync, View } from '../app/account'
 import type { Ledger } from '../core/ledger'
+import { cast, type Page } from '../core/cast'
 import { brandOf, emojiFor, logo, pictureOf, brandByKey, type Brand } from '../core/guess'
 import { ME, type Id, type Tx } from '../core/types'
 import { rupees } from '../core/money'
@@ -46,13 +47,16 @@ export const Field = ({ label, children, help }: { label: string; children: Reac
 export const Rupee = ({ value, onChange, ...o }: { value: string; onChange: (s: string) => void } & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'>) => <input inputMode="decimal" autoComplete="off" placeholder="₹0" value={value} onChange={e => onChange(e.target.value.replace(/[^\d.,₹]/g, ''))} {...o} />
 export const Chips = <T extends string>({ of, value, onPick, wrap, label }: { of: [T, ReactNode][]; value?: T; onPick: (v: T) => void; wrap?: boolean; label: string }) => <div className={`chips ${wrap ? 'wrap' : ''}`} role="group" aria-label={label}>{of.map(([k, t]) => <button type="button" key={k} className={`chip ${k === value ? 'on' : ''}`} aria-pressed={k === value} onClick={() => onPick(k)}>{t}</button>)}</div>
 export const Switch = ({ on, set, label }: { on: boolean; set: (v: boolean) => void; label: string }) => <button type="button" role="switch" aria-checked={on} aria-label={label} className="switch" onClick={() => set(!on)} />
-export const Empty = ({ who, children }: { who: string; children: ReactNode }) => <div className="card empty"><Buddy n={who} size={84} /><p className="quiet">{children}</p></div>
+/** Leave [who] out on a page that has a character at the top already: one is enough. */
+export const Empty = ({ who, children }: { who?: string; children: ReactNode }) => <div className="card empty">{who && <Buddy n={who} size={84} />}<p className="quiet">{children}</p></div>
 /** A save button that waits for the save, can't be pressed twice, and says so if it fails. */
 export const Save = ({ children, disabled, act, kind = '' }: { children: ReactNode; disabled?: boolean; act: () => Promise<unknown> | unknown; kind?: string }) => {
   const [busy, setBusy] = useState(false), [bad, setBad] = useState(''), live = useRef(true); useEffect(() => { live.current = true; return () => { live.current = false } }, [])
   return <>{bad && <p className="warn" role="alert">{bad}</p>}<button className={`btn wide ${kind}`} disabled={disabled || busy} onClick={async () => { setBusy(true); setBad(''); try { await act() } catch (e) { if (live.current) setBad(e instanceof TypeError ? 'You’re offline. Try again when you’re connected.' : e instanceof Error && e.message ? e.message : 'That didn’t save. Try again.') } finally { if (live.current) setBusy(false) } }}>{busy ? 'One moment…' : children}</button></>
 }
-export const Top = ({ title, back, buddy, children, right }: { title: string; back?: string; buddy?: string; children?: ReactNode; right?: ReactNode }) => { const { go } = useApp(); return <header className="top"><div className="row1">{back && <button className="round" aria-label="Back" onClick={() => go(back)}><Icon n="left" /></button>}<h1>{title}</h1>{buddy && <Buddy n={buddy} size={56} />}{right}</div>{children}</header> }
+/** Whoever suits a main page right now, worked out from what's going on. */
+export const CueBuddy = ({ page, size = 60 }: { page: Page; size?: number }) => { const { l } = useApp(), hour = new Date().getHours(), c = useMemo(() => cast(l, hour), [l, hour])[page]; return <span title={c.why} style={{ flex: 'none' }}><Buddy key={c.who} n={c.who} size={size} yay={c.yay} /></span> }
+export const Top = ({ title, back, buddy, cue, children, right }: { title: string; back?: string; buddy?: string; cue?: Page; children?: ReactNode; right?: ReactNode }) => { const { go } = useApp(); return <header className="top"><div className="row1">{back && <button className="round" aria-label="Back" onClick={() => go(back)}><Icon n="left" /></button>}<h1>{title}</h1>{cue ? <CueBuddy page={cue} /> : buddy && <Buddy n={buddy} size={56} />}{right}</div>{children}</header> }
 export const nameOf = (l: Ledger, id: Id) => id === ME ? 'You' : l.book.people.find(p => p.id === id)?.name ?? 'Someone'
 /** An entry's name, picture, and the sign its amount shows. */
 export const describe = (l: Ledger, t: Tx) => {

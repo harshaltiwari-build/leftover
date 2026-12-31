@@ -34,9 +34,9 @@ class ChartMonthJourneyTest : JourneyBase() {
         }
         launchHome()
         waitForText("Corner cafe")
-        compose.onNodeWithContentDescription("Later cycle").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Later month").assertIsNotEnabled()
 
-        compose.onNodeWithContentDescription("Earlier cycle").performClick()
+        compose.onNodeWithContentDescription("Earlier month").performClick()
         compose.mainClock.advanceTimeBy(1_500)
         waitForText("Biggest spends")
         assertTrue("its name", shows("Spent ${UiFormat.cycle(before)}"))
@@ -44,7 +44,7 @@ class ChartMonthJourneyTest : JourneyBase() {
         assertTrue("only its entries", shows("Old bakery") && !shows("Corner cafe"))
         assertTrue("its bars", compose.onAllNodes(hasContentDescription("Daily spending. ₹812 in all")).fetchSemanticsNodes().isNotEmpty())
         // Nothing was saved before it, so there's nowhere further back to go.
-        compose.onNodeWithContentDescription("Earlier cycle").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Earlier month").assertIsNotEnabled()
 
         // The phone's own Back returns to now, and doesn't leave the app.
         pressBack()
@@ -53,7 +53,7 @@ class ChartMonthJourneyTest : JourneyBase() {
         assertTrue("back to now", shows("How?") && shows("Corner cafe"))
 
         // The name opens the list of months.
-        navigate { compose.onNodeWithText("Spent this cycle").performClick() }
+        navigate { compose.onNodeWithText("Spent this month").performClick() }
         waitForText("Choose a month")
     }
 }

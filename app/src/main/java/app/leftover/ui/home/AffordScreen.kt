@@ -65,7 +65,13 @@ import app.leftover.ui.theme.Type
 /** Shows what a purchase would do to Left to spend and the category budget before the user commits. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun AffordScreen(snapshot: Snapshot, onBack: () -> Unit, onBought: () -> Unit) {
+fun AffordScreen(snapshot: Snapshot, onBack: () -> Unit, onBought: () -> Unit, onAddBalance: () -> Unit = {}) {
+    if (snapshot.ledger.needsBalance) {
+        app.leftover.ui.components.TitledPage("Can I afford this?", onBack) {
+            Card { app.leftover.ui.components.SceneHint(app.leftover.domain.Scene.AFFORD_TIGHT, "Leftover needs to know roughly what you have before it can say.", title = "Add your balance first", action = "Add balance", onAction = onAddBalance) }
+        }
+        return
+    }
     val c = Leftover.colors
     val ledger = snapshot.ledger
     val left = ledger.leftToSpend

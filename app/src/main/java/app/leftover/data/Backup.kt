@@ -133,6 +133,7 @@ object BackupCodec {
             JSONObject().put("id", b.id).put("name", b.name).put("amount", b.amount).put("dueDay", b.dueDay).put("icon", b.icon)
                 .putOpt("categoryId", b.categoryId).putOpt("accountId", b.accountId).put("remindDaysBefore", b.remindDaysBefore)
                 .put("isSubscription", b.isSubscription).put("shared", b.shared).putOpt("paidThroughEpochDay", b.paidThroughEpochDay).put("archived", b.archived)
+                .put("everyMonths", b.everyMonths).putOpt("firstDueEpochDay", b.firstDueEpochDay)
         })
         put("wishes", array(data.wishes) { w ->
             JSONObject().put("id", w.id).put("name", w.name).put("price", w.price).putOpt("categoryId", w.categoryId).put("addedAt", w.addedAt)
@@ -247,7 +248,7 @@ object BackupCodec {
                 bills = list(root, "bills") { o ->
                     BillEntity(o.getLong("id"), o.getString("name"), o.getLong("amount"), o.getInt("dueDay"), o.getString("icon"), o.longOrNull("categoryId"),
                         o.longOrNull("accountId"), o.optInt("remindDaysBefore", 1), o.optBoolean("isSubscription"), o.optBoolean("shared"),
-                        o.longOrNull("paidThroughEpochDay"), o.optBoolean("archived"))
+                        o.longOrNull("paidThroughEpochDay"), o.optBoolean("archived"), o.optInt("everyMonths", 1).coerceIn(1, 12), o.longOrNull("firstDueEpochDay"))
                 },
                 wishes = list(root, "wishes") { o ->
                     WishEntity(o.getLong("id"), o.getString("name"), o.getLong("price"), o.longOrNull("categoryId"), o.optLong("addedAt"), o.getLong("decideAt"),

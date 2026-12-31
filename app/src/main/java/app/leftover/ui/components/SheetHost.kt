@@ -153,7 +153,9 @@ fun RisingSheet(open: Boolean, onDismiss: () -> Unit, onGone: () -> Unit = {}, d
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             SheetHandle(Modifier.padding(top = 10.dp, bottom = 6.dp))
-            content()
+            // A sheet is a page of its own.
+            val seat = remember { Seat() }
+            androidx.compose.runtime.CompositionLocalProvider(LocalSeat provides seat, LocalPeek provides null, content = content)
         }
     }
 }

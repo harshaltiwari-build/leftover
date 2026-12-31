@@ -313,7 +313,7 @@ fun QuickAddScreen(
         }
         Spacer(Modifier.height(10.dp))
         val hidden = snapshot.settings.hideBalances
-        val over = editing == null && kind == "Expense" && if (daysAgo == 0) app.leftover.domain.SafeTodayCopy.goesOver(safe, amount) else after < 0
+        val over = !ledger.needsBalance && editing == null && kind == "Expense" && if (daysAgo == 0) app.leftover.domain.SafeTodayCopy.goesOver(safe, amount) else after < 0
         // What it does to today comes up once there's an amount. Its line is kept free so nothing jumps.
         val says = animateFloatAsState(if (amount > 0) 1f else 0f, tween(220), label = "says")
         Text(
@@ -321,6 +321,7 @@ fun QuickAddScreen(
                 amount <= 0 -> ""
                 editing != null -> if (hidden || amount == editing.amount) "" else "It was ${Money.format(editing.amount, showPaise = true)}"
                 kind == "Transfer" -> "Transfers don't change what you can spend"
+                ledger.needsBalance -> ""
                 kind == "Expense" && daysAgo == 0 -> app.leftover.domain.SafeTodayCopy.impact(safe, amount, hidden)
                 hidden -> "Left to spend updates when you save"
                 else -> "Left to spend: ${Money.format(before)} → ${Money.format(after)}"
@@ -424,7 +425,7 @@ fun QuickAddScreen(
                     TxType.INCOME -> "Saved income ${Money.format(amount, showPaise = true)}"
                     else -> "Saved transfer ${Money.format(amount, showPaise = true)}"
                 }
-                val sub = if (type == TxType.TRANSFER) "Left to spend unchanged" else "${Money.format(after)} left to spend"
+                val sub = if (type == TxType.TRANSFER) "Left to spend unchanged" else if (ledger.needsBalance) "Add your balance to see what's left" else "${Money.format(after)} left to spend"
                 onSave(tx, Toast(title, sub), tagIds)
             },
         )
@@ -589,10 +590,7 @@ private fun ScreenshotRow(
                         when {
                             d == null -> "Kept with this entry as its receipt."
                             !d.read -> "Type the amount and pick a category." + if (d.fromText) "" else " The screenshot stays as the receipt."
-                            else -> listOfNotNull(
-                                d.amount?.let { "amount" }, d.merchant.takeIf { it.isNotBlank() }?.let { if (d.fromText) it else if (d.income) "who paid you" else "who you paid" },
-                                d.date?.let { "date" }, d.note.takeIf { it.isNotBlank() }?.let { "UPI ref" },
-                            ).joinToString(", ").replaceFirstChar(Char::titlecase) + " filled in. Check them before saving."
+                            else -> app.leftover.domain.FilledIn.says(d.amount, d.merchant, d.income)
                         },
                         style = Type.small, color = c.muted,
                     )

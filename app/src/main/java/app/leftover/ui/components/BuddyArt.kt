@@ -135,7 +135,6 @@ internal object BuddyArt {
             Piece("M52 94Q51 88 57 88Q63 88 62 94Z", 0xFF7A4A2B),
             ),
             listOf(
-            Piece("M42 14Q38 9 42 4M56 14Q52 8 57 3", 0xFFB9BDB0, 3f),
             Piece("M25 22H75L69 84Q68.5 91 62 91H38Q31.5 91 31 84Z", 0xFFE9F2EE),
             Piece("M27.3 33H72.7L68 82Q67.5 88 62 88H38Q32.5 88 32 82Z", 0xFFD9985A),
             Piece("M63.5 33H72.7L68 82Q67.5 88 62 88H55Q60.5 88 61 82Z", 0xFFC27F42),
@@ -1046,7 +1045,6 @@ internal object BuddyArt {
             Piece("M61 58H68V80Q68 90 58 90H54Q61 88 61 80Z", 0xFF98AEBB),
             Piece("M68 64H88V71H68Z", 0xFF8FA5B3),
             Piece("M31 48Q32 39 40 38", 0xFFE3EDF2, 3.6f),
-            Piece("M78 76C81 80 82.5 82.5 82.5 85A4.5 4.5 0 0 1 73.5 85C73.5 82.5 75 80 78 76Z", 0xFF5AB0E6),
             ),
             listOf(
             Piece("M29.5 61A4 2.5 0 1 1 37.5 61A4 2.5 0 1 1 29.5 61Z", 0xFFF2A07B, alpha = 0.75f),

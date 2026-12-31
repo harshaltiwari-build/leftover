@@ -225,8 +225,10 @@ private fun SummaryGrid(r: RangeReport, hidden: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth()) {
             Stat("Daily average", Money.display(r.perDay, hidden), Modifier.weight(1f), Alignment.Start)
-            Stat("Money in", Money.display(r.income, hidden), Modifier.weight(1f), Alignment.CenterHorizontally)
-            Stat(if (r.net < 0) "Over" else "Kept", Money.display(kotlin.math.abs(r.net), hidden), Modifier.weight(1f), Alignment.End, if (r.net < 0) c.emberText else c.ink)
+            // With no income logged, spending isn't "over" anything yet.
+            val nothingIn = r.income <= 0L
+            Stat("Money in", if (nothingIn) "Not logged" else Money.display(r.income, hidden), Modifier.weight(1f), Alignment.CenterHorizontally)
+            Stat(if (r.net < 0 && !nothingIn) "Over" else "Kept", if (nothingIn) "—" else Money.display(kotlin.math.abs(r.net), hidden), Modifier.weight(1f), Alignment.End, if (r.net < 0 && !nothingIn) c.emberText else c.ink)
         }
         val spent = r.spendRate; val kept = r.savingsRate
         if (spent != null && kept != null) Text(if (kept >= 0) "You spent $spent% of what came in and kept $kept%." else "You spent $spent% of what came in.", style = Type.caption, color = c.muted)

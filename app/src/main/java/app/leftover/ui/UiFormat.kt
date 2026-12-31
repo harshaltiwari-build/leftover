@@ -47,7 +47,16 @@ object UiFormat {
     fun cycle(cycle: app.leftover.domain.PayCycle): String =
         if (cycle.start.dayOfMonth == 1) "in " + cycle.start.format(java.time.format.DateTimeFormatter.ofPattern("MMMM", java.util.Locale.ENGLISH)) else "${dayMonth(cycle.start)} – ${dayMonth(cycle.end)}"
 
+    /** The headline over what's gone since payday. Paid on the 1st, that's simply this month. */
+    fun spentSince(cycle: app.leftover.domain.PayCycle): String = if (cycle.start.dayOfMonth == 1) "Spent this month" else "Spent since payday"
+
     fun dayMonth(date: LocalDate): String = date.format(dayMonth)
+
+    /** The heading over a month of entries: "This month", "October", or "October 2025" once the year is another one. */
+    fun month(date: LocalDate, today: LocalDate): String = when {
+        date.year == today.year && date.month == today.month -> "This month"
+        else -> date.month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH) + if (date.year == today.year) "" else " ${date.year}"
+    }
 
     /** With the year, for dates far enough off to need it. */
     fun dayMonthYear(date: LocalDate): String = date.format(dayMonthYear)

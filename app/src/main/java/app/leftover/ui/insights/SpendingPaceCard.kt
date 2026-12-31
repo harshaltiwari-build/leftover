@@ -51,9 +51,9 @@ fun SpendingPaceChart(snapshot: Snapshot, hidden: Boolean, modifier: Modifier = 
     val drawn = rememberGrow(easing = Motion.settle)
     val gap = pace.spent - pace.spentBefore
     val line = when {
-        !pace.hasHistory -> "Next cycle you'll see this one drawn behind it."
-        gap == 0L -> "The same as last cycle by day ${pace.day}"
-        else -> "${if (hidden) "" else Money.format(abs(gap)) + " "}${if (gap < 0) "less" else "more"} than last cycle by day ${pace.day}"
+        !pace.hasHistory -> "Next month you'll see this one drawn behind it."
+        gap == 0L -> "The same as last month by day ${pace.day}"
+        else -> "${if (hidden) "" else Money.format(abs(gap)) + " "}${if (gap < 0) "less" else "more"} than last month by day ${pace.day}"
     }
     Column(modifier.fillMaxWidth()) {
         Text(line, style = Type.caption, color = if (!pace.hasHistory || gap == 0L) c.muted else if (gap < 0) c.positive else c.emberText)
@@ -83,7 +83,7 @@ fun SpendingPaceChart(snapshot: Snapshot, hidden: Boolean, modifier: Modifier = 
         }
         Row(Modifier.fillMaxWidth().clearAndSetSemantics {}, horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(UiFormat.dayMonth(snapshot.cycle.start), style = Type.small, color = c.muted)
-            Text(if (pace.hasHistory) "━ this cycle   ┄ last cycle" else "━ this cycle", style = Type.small, color = c.muted)
+            Text(if (pace.hasHistory) "━ this month   ┄ last month" else "━ this month", style = Type.small, color = c.muted)
             Text(UiFormat.dayMonth(snapshot.cycle.end), style = Type.small, color = c.muted)
         }
     }

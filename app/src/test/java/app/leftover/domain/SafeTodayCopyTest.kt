@@ -48,7 +48,7 @@ class SafeTodayCopyTest {
 
     @Test fun `last day before payday`() {
         val c = SafeTodayCopy.of(safe(500, 0, 1, 500), hidden = false)
-        assertEquals("Payday tomorrow: a fresh cycle starts", c.line)
+        assertEquals("Payday tomorrow: a fresh month starts", c.line)
     }
 
     @Test fun `hidden keeps every amount out`() {

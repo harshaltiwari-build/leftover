@@ -45,3 +45,11 @@ export const nextUnpaid = (dueDay: number, paidThrough: Day | undefined, now: Da
   const p = parts(paidThrough)
   for (let k = 0; ; k++) { const d = occurrence(p.y, p.m + k, dueDay); if (d > paidThrough) return d }
 }
+/** The same for a bill that skips months: its months are counted from [first], one day it falls on. */
+export const nextUnpaidEvery = (every: number, first: Day, dueDay: number, paidThrough: Day | undefined, now: Day): Day => {
+  const p = parts(first)
+  for (let k = 0; ; k += every) { const d = occurrence(p.y, p.m + k, dueDay); if (paidThrough == null ? d >= now : d > paidThrough) return d }
+}
+export const EVERY: [number, string][] = [[1, 'Every month'], [2, 'Every 2 months'], [3, 'Every 3 months'], [6, 'Every 6 months'], [12, 'Every year']]
+/** "Spent this month" when the month is a real one, else since payday. */
+export const spentSince = (c: Cycle) => parts(c.start).d === 1 ? 'Spent this month' : 'Spent since payday'

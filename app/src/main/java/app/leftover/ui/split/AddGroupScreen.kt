@@ -65,7 +65,6 @@ fun AddGroupScreen(snapshot: Snapshot, onClose: () -> Unit, onAddPerson: () -> U
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         BackButton(onClose, "Close", close = true)
         Text("New group", style = Type.h2, color = c.ink, modifier = Modifier.weight(1f))
-        app.leftover.ui.components.TitleBuddy(app.leftover.domain.Scene.NEW_GROUP)
     }
         Column(Modifier.weight(1f).padding(top = 12.dp).verticalScroll(rememberScrollState()).padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

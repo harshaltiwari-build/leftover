@@ -47,7 +47,7 @@ class GoalDateJourneyTest : JourneyBase() {
         repeat(6) { if (!shown()) { compose.onNodeWithContentDescription("Later month").performClick(); compose.waitForIdle() } }
         compose.onAllNodesWithContentDescription(label).onFirst().performClick()
         // What the page says about Left to spend is what happens to it: this cycle's share goes straight away.
-        waitForText("lower each cycle, starting with this one", substring = true)
+        waitForText("lower each month, starting with this one", substring = true)
         fun left() = runBlocking { app.repository.snapshot.first() }.ledger.leftToSpend.left
         val before = left()
         navigate { compose.onNodeWithText("Start goal").performClick() }

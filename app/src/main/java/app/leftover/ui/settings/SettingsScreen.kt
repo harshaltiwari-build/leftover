@@ -188,6 +188,12 @@ fun SettingsScreen(snapshot: Snapshot, actions: SettingsActions, sync: app.lefto
                 PlainRow(icons.getValue("Sync"), "Sync", actions.onOpenSync, helper = if (sync.state == app.leftover.sync.SyncState.OFF) "The same entries on your iPhone, computer or another phone. Optional." else null, value = sync.label(), warning = trouble)
             },
             {
+                PlainRow(
+                    icons.getValue("Web app"), "Web app", { openWebApp(context) }, trailing = LeftoverIcons.Out,
+                    helper = if (sync.on) "Your entries on a computer or iPhone. Opens in your browser" else "Leftover on a computer or iPhone. Turn on Sync to share entries",
+                )
+            },
+            {
                 val waiting = snapshot.pendingSms.size
                 PlainRow(icons.getValue("Rules and other apps"), "Rules and other apps", actions.onOpenOtherApps, helper = "Always file a place under a category", value = if (waiting > 0) "$waiting to review" else null, warning = waiting > 0)
             },
@@ -300,6 +306,17 @@ fun LockScreen(
 /** Opens the website in your browser, never inside Leftover. */
 internal fun openWebsite(context: android.content.Context) {
     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://$WEBSITE/")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+}
+
+/** Opens the web app in your browser. It's the same Leftover, for a computer or an iPhone. */
+internal fun openWebApp(context: android.content.Context) {
+    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://$WEB_APP/")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+}
+
+/** Hands the web app's address to whichever app you pick, to open on another device. */
+internal fun shareWebApp(context: android.content.Context) {
+    val link = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "https://$WEB_APP/")
+    runCatching { context.startActivity(Intent.createChooser(link, "Leftover web app").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
 
 internal fun ThemeMode.label() = when (this) { ThemeMode.LIGHT -> "Light"; ThemeMode.DARK -> "Dark"; ThemeMode.SYSTEM -> "Auto" }

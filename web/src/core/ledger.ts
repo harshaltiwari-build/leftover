@@ -1,5 +1,5 @@
 import { ME, type Account, type Bill, type Book, type Category, type Emi, type Goal, type Id, type Settings, type Tx } from './types'
-import { cycleDays, cycleFor, dayMonth, dayOf, dayOfCycle, daysToPayday, inCycle, nextUnpaid, occurrence, parts, previousCycle, type Cycle, type Day } from './dates'
+import { cycleDays, cycleFor, dayMonth, dayOf, dayOfCycle, daysToPayday, inCycle, nextUnpaid, nextUnpaidEvery, occurrence, parts, previousCycle, type Cycle, type Day } from './dates'
 import { floorRupee } from './money'
 
 /** One line of "How?": what is kept back, and why. */
@@ -65,7 +65,7 @@ export class Ledger {
 
   goalSaved(id: Id) { return sum(this.book.transactions.filter(t => t.goalId === id), t => t.type === 'GOAL_SAVE' ? t.amount : t.type === 'GOAL_WITHDRAW' ? -t.amount : 0) }
   goalSavedThisCycle(id: Id) { return sum(this.book.transactions.filter(t => t.goalId === id && t.type === 'GOAL_SAVE' && inCycle(this.cycle, this.date(t))), t => t.amount) }
-  billDue(b: Bill) { return nextUnpaid(b.dueDay, b.paidThroughEpochDay, this.today) }
+  billDue(b: Bill) { return (b.everyMonths ?? 1) > 1 && b.firstDueEpochDay != null ? nextUnpaidEvery(b.everyMonths!, b.firstDueEpochDay, b.dueDay, b.paidThroughEpochDay, this.today) : nextUnpaid(b.dueDay, b.paidThroughEpochDay, this.today) }
   emiDue(e: Emi) { return e.archived || e.totalMonths <= e.paidMonths ? null : nextUnpaid(e.dueDay, e.paidThroughEpochDay, this.today) }
   owed(card: Account) { return Math.max(0, -this.balance(card.id)) }
   /** What's on a card's last statement and when it's due, when both its days are known. */
@@ -76,6 +76,13 @@ export class Ledger {
     const since = sum(this.book.transactions.filter(t => t.accountId === card.id && this.date(t) > last), t => t.type === 'EXPENSE' ? t.amount : t.type === 'REFUND' ? -t.amount : 0)
     const owed = this.owed(card)
     return { billed: owed - Math.min(Math.max(since, 0), owed), due }
+  }
+
+  /** Nobody has said yet how much money there is: every counted account began at zero, and it's below zero or no money ever came in. */
+  get needsBalance() {
+    const counted = this.accounts.filter(a => a.includeInLeft && a.type !== 'CARD'), ids = new Set<Id | undefined>(counted.map(a => a.id))
+    const moneyIn = (t: Tx) => t.type === 'TRANSFER' ? ids.has(t.toAccountId) : ['INCOME', 'REFUND', 'REPAYMENT', 'GOAL_WITHDRAW'].includes(t.type) && ids.has(t.accountId)
+    return counted.every(a => !a.openingBalance) && (sum(counted, a => this.balance(a.id)) < 0 || !this.book.transactions.some(moneyIn))
   }
 
   private _left?: Left
@@ -94,7 +101,7 @@ export class Ledger {
       else { const due = a.dueDay ? nextUnpaid(a.dueDay, undefined, this.today) : null; if (owed > 0 && (due == null || due <= by)) cards.push({ label: a.name, amount: owed, detail: due == null ? 'Owed now' : `Due ${dayMonth(due)}` }) }
     }
     const goals: Line[] = []
-    for (const g of this.book.goals) if (!g.archived) { const n = this.goalStillToSetAside(g); if (n > 0) goals.push({ label: g.name, amount: n, detail: 'This cycle' }) }
+    for (const g of this.book.goals) if (!g.archived) { const n = this.goalStillToSetAside(g); if (n > 0) goals.push({ label: g.name, amount: n, detail: 'This month' }) }
     const left = inAccounts - sum([...bills, ...cards, ...goals], l => l.amount)
     return this._left = { inAccounts, bills, cards, goals, left, days: daysToPayday(this.cycle, this.today) }
   }
@@ -119,6 +126,11 @@ export class Ledger {
     for (const e of this.book.expenses) if (e.paidBy === ME) n += this.shareOf(e.id, person); else if (e.paidBy === person) n -= this.shareOf(e.id, ME)
     for (const s of this.book.settlements) if (s.personId === person) n += s.direction === 'THEY_PAID' ? -s.amount : s.amount
     return n
+  }
+  /** The numbers on a friend's page: what you covered, less what they covered, less what's been paid back, is the balance. */
+  friend(id: Id) {
+    const bills = this.book.expenses.filter(e => (e.paidBy === ME && this.shareOf(e.id, id) > 0) || (e.paidBy === id && this.shareOf(e.id, ME) > 0)), paid = this.book.settlements.filter(s => s.personId === id), days = [...bills, ...paid].map(x => dayOf(x.occurredAt)), inside = new Set(this.book.members.filter(m => m.personId === id).map(m => m.groupId))
+    return { bills: bills.length, youCovered: sum(bills.filter(e => e.paidBy === ME), e => this.shareOf(e.id, id)), theyCovered: sum(bills.filter(e => e.paidBy === id), e => this.shareOf(e.id, ME)), settled: sum(paid, s => s.direction === 'THEY_PAID' ? s.amount : -s.amount), since: days.length ? Math.min(...days) : undefined, groups: this.book.groups.filter(g => inside.has(g.id) && !g.archived) }
   }
   /** Each member's standing in a group, and the fewest payments that square it. */
   groupPlan(group: Id) {

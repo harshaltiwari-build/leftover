@@ -1,5 +1,6 @@
 package app.leftover.domain
 
+import app.leftover.data.db.BillEntity
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
@@ -57,4 +58,28 @@ object DueDates {
         }
         return candidate
     }
+
+    /** The months a bill falls in, from the first on. A bill that skips months counts from [first], the day you picked. */
+    private fun months(first: LocalDate, every: Int) = generateSequence(YearMonth.from(first)) { it.plusMonths(every.toLong()) }
+
+    fun nextUnpaid(bill: BillEntity, today: LocalDate): LocalDate {
+        val paid = bill.paidThroughEpochDay?.let(LocalDate::ofEpochDay)
+        val first = bill.firstDueEpochDay?.let(LocalDate::ofEpochDay)
+        if (bill.everyMonths <= 1 || first == null) return nextUnpaid(bill.dueDay, paid, today)
+        return months(first, bill.everyMonths).map { occurrence(bill.dueDay, it) }.first { if (paid == null) !it.isBefore(today) else it.isAfter(paid) }
+    }
+
+    /** Whether [bill] falls in [month] at all. */
+    fun fallsIn(bill: BillEntity, month: YearMonth): Boolean {
+        val first = bill.firstDueEpochDay?.let(LocalDate::ofEpochDay)
+        if (bill.everyMonths <= 1 || first == null) return true
+        val gap = ChronoUnit.MONTHS.between(YearMonth.from(first), month)
+        return gap >= 0 && gap % bill.everyMonths == 0L
+    }
+}
+
+/** How often a bill comes: the choices, and how each reads in "Every month on the 5th". */
+object BillEvery {
+    val choices = listOf(1, 2, 3, 6, 12)
+    fun words(months: Int): String = when (months) { 1 -> "Every month"; 12 -> "Every year"; else -> "Every $months months" }
 }

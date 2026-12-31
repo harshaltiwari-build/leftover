@@ -115,7 +115,7 @@ class Ledger(
         .sumOf { it.amount }
 
     fun billNextDue(bill: BillEntity): LocalDate =
-        DueDates.nextUnpaid(bill.dueDay, bill.paidThroughEpochDay?.let(LocalDate::ofEpochDay), today)
+        DueDates.nextUnpaid(bill, today)
 
     fun cardOwed(card: AccountEntity): Long = (-balance(card.id)).coerceAtLeast(0)
 
@@ -137,6 +137,22 @@ class Ledger(
     /** Whether the money lasts until payday at the pace of the last few days. */
     val runway: Runway by lazy {
         RunwayCalc.project(leftToSpend.left, transactions, bills.map { it.name }.toSet(), today, cycle.nextPayday)
+    }
+
+    /**
+     * Whether nobody has said yet how much money there is. A skipped balance is saved as zero, so spending from it says
+     * nothing about being over: every counted account started at zero, and it's below zero or no money ever came in.
+     */
+    val needsBalance: Boolean by lazy {
+        val counted = accounts.filter { it.includeInLeft && it.type != AccountType.CARD }
+        val ids = counted.map { it.id }.toSet()
+        counted.all { it.openingBalance == 0L } && (counted.sumOf { balance(it.id) } < 0 || transactions.none { moneyIn(it, ids) })
+    }
+
+    private fun moneyIn(tx: TransactionEntity, ids: Set<Long>): Boolean = when (tx.type) {
+        TxType.INCOME, TxType.REFUND, TxType.REPAYMENT, TxType.GOAL_WITHDRAW -> tx.accountId in ids
+        TxType.TRANSFER -> tx.toAccountId in ids
+        else -> false
     }
 
     val leftToSpend: LeftToSpend by lazy {
@@ -164,7 +180,7 @@ class Ledger(
         val goalLines = goals.filter { !it.archived }.mapNotNull { goal ->
             val remainingTarget = (goal.target - goalSaved(goal.id)).coerceAtLeast(0)
             val stillToReserve = (goal.perCycle - goalSavedThisCycle(goal.id)).coerceAtLeast(0).coerceAtMost(remainingTarget)
-            if (stillToReserve > 0) Deduction(goal.name, stillToReserve, "This cycle") else null
+            if (stillToReserve > 0) Deduction(goal.name, stillToReserve, "This month") else null
         }
         LeftToSpend(
             inAccounts = inAccounts,

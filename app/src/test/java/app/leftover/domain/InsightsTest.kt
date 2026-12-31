@@ -64,8 +64,8 @@ class InsightsTest {
 
     @Test fun hiddenModeNeverPrintsAmounts() {
         val c = SameDayComparison(27, rupees(100), rupees(500))
-        assertEquals("You're spending less than at this point last cycle.", InsightText.comparison(c, hidden = true))
-        assertEquals("By day 27 you've spent ₹400 less than at this point last cycle.", InsightText.comparison(c, hidden = false))
+        assertEquals("You're spending less than at this point last month.", InsightText.comparison(c, hidden = true))
+        assertEquals("By day 27 you've spent ₹400 less than at this point last month.", InsightText.comparison(c, hidden = false))
     }
 
     @Test fun csvQuotesCommasAndQuotes() {

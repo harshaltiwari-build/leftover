@@ -38,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
@@ -56,7 +57,11 @@ import app.leftover.ui.UiFormat
 import app.leftover.ui.components.ButtonKind
 import app.leftover.ui.components.Divider
 import app.leftover.ui.components.LabeledField
+import app.leftover.ui.components.RollingAmount
 import app.leftover.ui.components.SettingsRow
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import app.leftover.domain.Money
 import app.leftover.domain.rupees
 import app.leftover.ui.components.AmountDisplay
@@ -70,6 +75,8 @@ import app.leftover.ui.theme.Leftover
 import app.leftover.ui.theme.LeftoverIcons
 import app.leftover.ui.theme.Radius
 import app.leftover.ui.theme.Type
+import app.leftover.ui.theme.land
+import app.leftover.ui.theme.rise
 import java.time.LocalDate
 
 /** What the user has told us so far; kept across the onboarding screens and committed at the end. */
@@ -106,7 +113,9 @@ private fun ProgressDots(step: Int, total: Int = 4) {
     val c = Leftover.colors
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         repeat(total) { index ->
-            Box(Modifier.size(width = 24.dp, height = 6.dp).clip(Radius.pill).background(if (index < step) c.ink else c.border))
+            // The step you've just reached fills as the page comes in.
+            val fill = if (index == step - 1) app.leftover.ui.theme.rememberGrow(520, 160, app.leftover.ui.theme.Motion.settle) else null
+            Box(Modifier.size(width = 24.dp, height = 6.dp).clip(Radius.pill).background(c.border).drawBehind { if (index < step) drawRect(c.ink, size = size.copy(width = size.width * (fill?.value ?: 1f))) })
         }
     }
 }
@@ -137,14 +146,16 @@ fun FirstExpenseScreen(draft: OnboardingDraft, onBack: () -> Unit, onNext: () ->
     val ready = draft.firstDigits.isNotEmpty() && draft.firstDigits != "0" && draft.firstCategory != null
     // A short phone, or large text: smaller keys, so the amount above them is never cut.
     val short = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp / androidx.compose.ui.platform.LocalDensity.current.fontScale < 780
+    // Tall enough to show the entry you've just made, under the amount.
+    val roomy = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp / androidx.compose.ui.platform.LocalDensity.current.fontScale >= 860
     OnboardingFrame(step = 2, onBack = onBack, onSkip = onNext) {
-        Column(Modifier.fillMaxWidth().padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("What did you last spend on?", style = Type.h1, color = c.ink)
-            Text("Try it — this is how fast every entry is.", style = Type.body, color = c.muted)
+        Column(Modifier.weight(1f)) {
+        Column(Modifier.fillMaxWidth().padding(top = if (short) 8.dp else 20.dp)) {
+            SetupQuestion("What did you last spend on?", "Try it. This is how fast every entry is.", SetupCast.FIRST, if (short) 60.dp else 72.dp)
         }
         Spacer(Modifier.height(16.dp))
         Column(
-            Modifier.weight(1f).fillMaxWidth().clip(Radius.xl).background(c.surface).border(1.dp, c.hairline, Radius.xl).padding(horizontal = 16.dp, vertical = if (short) 6.dp else 16.dp),
+            Modifier.weight(1f).fillMaxWidth().clip(Radius.xl).background(c.surface).border(1.dp, c.hairline, Radius.xl).springsCoins(draft.firstDigits.ifEmpty { null }).padding(horizontal = 16.dp, vertical = if (short) 6.dp else 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
         ) {
             AmountDisplay(draft.firstDigits)
@@ -157,9 +168,13 @@ fun FirstExpenseScreen(draft: OnboardingDraft, onBack: () -> Unit, onNext: () ->
                 },
                 style = Type.caption, color = c.muted, textAlign = TextAlign.Center,
             )
+            if (roomy) androidx.compose.animation.AnimatedVisibility(
+                ready, enter = androidx.compose.animation.expandVertically(androidx.compose.animation.core.spring(0.7f, 420f)) + androidx.compose.animation.scaleIn(androidx.compose.animation.core.spring(0.5f, 380f), 0.7f) + androidx.compose.animation.fadeIn(),
+            ) { FirstEntry(draft.firstCategory ?: categories.first(), draft.firstDigits) }
+        }
         }
         Spacer(Modifier.height(16.dp))
-        CategoryGrid(categories, draft.firstCategory) { draft.firstCategory = it }
+        CategoryGrid(categories, draft.firstCategory, waiting = draft.firstCategory == null && draft.firstDigits.isNotEmpty() && draft.firstDigits != "0") { draft.firstCategory = it }
         Spacer(Modifier.height(16.dp))
         Keypad({ draft.firstDigits = KeypadInput.press(draft.firstDigits, it) }, keyHeight = if (short) 46.dp else 60.dp)
         Spacer(Modifier.height(16.dp))
@@ -169,18 +184,37 @@ fun FirstExpenseScreen(draft: OnboardingDraft, onBack: () -> Unit, onNext: () ->
                 draft.firstCategory == null -> "Pick a category"
                 else -> "Save ₹${KeypadInput.display(draft.firstDigits)} · ${draft.firstCategory}"
             },
-            onClick = onNext, enabled = ready,
+            onClick = onNext, enabled = ready, modifier = Modifier.readies(ready),
         )
+    }
+}
+
+/** The entry as it will look, the moment it has an amount and a category. The button under it says the same, so a screen reader gets that. */
+@Composable
+private fun FirstEntry(category: String, digits: String) {
+    val c = Leftover.colors
+    Row(
+        Modifier.padding(top = 14.dp).clip(Radius.lg).background(c.track).padding(start = 8.dp, end = 16.dp, top = 8.dp, bottom = 8.dp).clearAndSetSemantics {},
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        androidx.compose.animation.AnimatedContent(category, label = "entry", transitionSpec = { (androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(androidx.compose.animation.core.spring(0.45f, 420f), 0.4f)) togetherWith androidx.compose.animation.fadeOut() }) { name ->
+            app.leftover.ui.plan.BillPicture(name, if (name == "Eating out") "food" else name.lowercase(), 34.dp)
+        }
+        Column {
+            Text(category, style = Type.captionBold, color = c.ink)
+            Text("Just now", style = Type.small, color = c.muted)
+        }
+        Text("₹${KeypadInput.display(digits)}", style = Type.bodyExtra, color = c.ink)
     }
 }
 
 /** Three equal chips per row, labels centred, so the grid lines up with the keypad below it. */
 @Composable
-private fun CategoryGrid(items: List<String>, selected: String?, onSelect: (String) -> Unit) {
+private fun CategoryGrid(items: List<String>, selected: String?, waiting: Boolean, onSelect: (String) -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         items.chunked(3).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { name -> Chip(name, selected == name, { onSelect(name) }, modifier = Modifier.weight(1f), center = true) }
+                row.forEach { name -> Chip(name, selected == name, { onSelect(name) }, modifier = Modifier.weight(1f).waits(waiting, items.indexOf(name)).readies(selected == name), center = true) }
                 repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
@@ -195,31 +229,32 @@ fun RhythmScreen(draft: OnboardingDraft, onBack: () -> Unit, onNext: () -> Unit)
     val days = listOf("1st", "5th", "7th", "10th", "15th", "20th", "25th", "28th", "Last working day", "It varies")
     OnboardingFrame(step = 3, onBack = onBack, onSkip = onNext) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("What's your money rhythm?", style = Type.h1, color = c.ink)
-                Text("We use this to work out what you can spend before your next payday. You can change it any time.", style = Type.body, color = c.muted)
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            SetupQuestion("What's your money rhythm?", "We use this to work out what you can spend before your next payday. You can change it any time.", SetupCast.RHYTHM)
+            Column(Modifier.rise(1), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SectionLabel("Money comes from")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp), maxItemsInEachRow = 2) {
                     types.forEach { (name, sub) ->
                         val on = draft.incomeType == name
-                        Column(
-                            Modifier.weight(1f).height(72.dp).clip(Radius.md)
+                        val turn = rememberPlay(on.takeIf { it }, 620)
+                        Row(
+                            Modifier.weight(1f).readies(on).height(72.dp).clip(Radius.md)
                                 .background(if (on) c.chipSelected else c.surface)
                                 .border(1.dp, if (on) Color.Transparent else c.border, Radius.md)
                                 .clickable(role = Role.Button) { draft.incomeType = name }
                                 .padding(horizontal = 16.dp),
-                            verticalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Text(name, style = Type.bodyStrong, color = if (on) c.onChipSelected else c.ink)
-                            Text(sub, style = Type.small, color = if (on) c.onChipSelected else c.muted)
+                            Column(Modifier.weight(1f)) {
+                                Text(name, style = Type.bodyStrong, color = if (on) c.onChipSelected else c.ink)
+                                Text(sub, style = Type.small, color = if (on) c.onChipSelected else c.muted)
+                            }
+                            Icon(incomeIcon(name), null, tint = if (on) c.onChipSelected else c.muted, modifier = Modifier.size(20.dp).graphicsLayer { rotationY = turn() * 360f })
                         }
                     }
                 }
             }
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SectionLabel("Usual amount each cycle")
+            Column(Modifier.rise(3), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SectionLabel("Usual amount each month")
                 Row(
                     Modifier.fillMaxWidth().height(64.dp).clip(Radius.md).background(c.surface).border(1.dp, c.border, Radius.md).padding(horizontal = 18.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -230,14 +265,14 @@ fun RhythmScreen(draft: OnboardingDraft, onBack: () -> Unit, onNext: () -> Unit)
                 }
                 Text("Freelance income can be added separately when it arrives.", style = Type.caption, color = c.muted)
             }
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.rise(5), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SectionLabel("Payday")
                 val dates = days.filter { it.first().isDigit() }
                 val others = days - dates.toSet()
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     dates.chunked(4).forEach { row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            row.forEach { day -> Chip(day, draft.paydayLabel == day, { draft.paydayLabel = day }, modifier = Modifier.weight(1f), center = true) }
+                            row.forEach { day -> Chip(day, draft.paydayLabel == day, { draft.paydayLabel = day }, modifier = Modifier.weight(1f).waits(draft.paydayLabel.isEmpty(), dates.indexOf(day)).readies(draft.paydayLabel == day), center = true) }
                             repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
@@ -249,20 +284,30 @@ fun RhythmScreen(draft: OnboardingDraft, onBack: () -> Unit, onNext: () -> Unit)
         }
         Spacer(Modifier.height(12.dp))
         Card(color = c.lavender, bordered = false, padding = PaddingValues(14.dp)) {
+            val today = LocalDate.now()
+            val varies = draft.paydayLabel == "It varies"
+            val next = PayCycle.forPayday(draft.paydayDay, today).nextPayday
+            PaydayPath(
+                if (draft.paydayLabel.isEmpty()) null else if (varies) 30 else java.time.temporal.ChronoUnit.DAYS.between(today, next).toInt(),
+                if (draft.paydayLabel.isEmpty()) "Payday" else if (varies) "30 days" else UiFormat.dayMonth(next),
+            )
+            Spacer(Modifier.height(8.dp))
             Text(paydaySummary(draft), style = Type.caption, color = c.lavenderInk)
         }
         Spacer(Modifier.height(12.dp))
-        LButton("Continue", onNext, enabled = draft.paydayLabel.isNotEmpty())
+        LButton("Continue", onNext, enabled = draft.paydayLabel.isNotEmpty(), modifier = Modifier.readies(draft.paydayLabel.isNotEmpty()))
     }
 }
 
+private fun incomeIcon(type: String) = when (type) { "Salary" -> LeftoverIcons.Building; "Pocket money" -> LeftoverIcons.Wallet; "Freelance" -> LeftoverIcons.Pencil; else -> LeftoverIcons.Pie }
+
 private fun paydaySummary(draft: OnboardingDraft): String = when (draft.paydayLabel) {
-    "" -> "Pick your payday and we'll work out your cycle."
-    "It varies" -> "We'll use a rolling 30-day cycle and the average of your last 3 incomes."
+    "" -> "Pick your payday and we'll work out your month."
+    "It varies" -> "We'll count in 30-day stretches and use the average of your last 3 incomes."
     else -> {
         val next = app.leftover.domain.PayCycle.forPayday(draft.paydayDay, LocalDate.now()).nextPayday
         val days = java.time.temporal.ChronoUnit.DAYS.between(LocalDate.now(), next)
-        "Your cycle runs ${draft.paydayDay}${ordinal(draft.paydayDay)} to the day before. Next payday is ${next.dayOfMonth} ${next.month.name.lowercase().replaceFirstChar { it.uppercase() }.take(3)} — in $days days."
+        "Your month runs ${draft.paydayDay}${ordinal(draft.paydayDay)} to the day before. Next payday is ${next.dayOfMonth} ${next.month.name.lowercase().replaceFirstChar { it.uppercase() }.take(3)} — in $days days."
     }
 }
 
@@ -297,11 +342,8 @@ fun BalanceScreen(draft: OnboardingDraft, onBack: () -> Unit, onNext: () -> Unit
     val cycle = PayCycle.forPayday(draft.paydayDay, today)
     OnboardingFrame(step = 4, onBack = onBack, onSkip = onNext, skipLabel = "Later") {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Two quick numbers", style = Type.h1, color = c.ink)
-                Text("Without these we can't tell you what's safe to spend. Rough is fine.", style = Type.body, color = c.muted)
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SetupQuestion("Two quick numbers", "Without these we can't tell you what's safe to spend. Rough is fine.", SetupCast.BALANCE)
+            Column(Modifier.rise(1), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SectionLabel("Money you have right now")
                 Row(
                     Modifier.fillMaxWidth().height(60.dp).clip(Radius.md).background(c.surface).border(1.dp, c.border, Radius.md).padding(horizontal = 18.dp),
@@ -313,7 +355,7 @@ fun BalanceScreen(draft: OnboardingDraft, onBack: () -> Unit, onNext: () -> Unit
                 }
                 Text("Bank + cash together. You can split it into accounts later.", style = Type.caption, color = c.muted)
             }
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.rise(3), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SectionLabel("Bills before ${UiFormat.dayMonth(cycle.nextPayday)}")
                 Text("Tap to add one. Tap Edit to change its name, amount or day, or to remove it.", style = Type.caption, color = c.muted)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -325,6 +367,7 @@ fun BalanceScreen(draft: OnboardingDraft, onBack: () -> Unit, onNext: () -> Unit
                             icon = if (bill.on) LeftoverIcons.Check else LeftoverIcons.Plus,
                             onLongClick = { editing = bill.id },
                             role = Role.Checkbox,
+                            modifier = Modifier.waits(draft.balanceRupees > 0 && draft.bills.selected.isEmpty(), draft.bills.items.indexOf(bill)).readies(bill.on),
                         )
                     }
                     Chip(text = "Other", selected = false, onClick = { editing = if (editing == NEW) null else NEW }, icon = LeftoverIcons.Plus, dashed = true, role = Role.Button)
@@ -336,7 +379,7 @@ fun BalanceScreen(draft: OnboardingDraft, onBack: () -> Unit, onNext: () -> Unit
                         chosen.forEachIndexed { i, bill ->
                             if (i > 0) Divider()
                             Row(
-                                Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                                Modifier.rise(0).fillMaxWidth().heightIn(min = 56.dp),
                                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 IconBadge(LeftoverIcons.forKey(app.leftover.data.LeftoverRepository.billIcon(bill.name)), c.track, c.ink, size = 34.dp)
@@ -368,7 +411,8 @@ fun BalanceScreen(draft: OnboardingDraft, onBack: () -> Unit, onNext: () -> Unit
         Spacer(Modifier.height(12.dp))
         Column(Modifier.fillMaxWidth().clip(Radius.lg).background(c.surface).border(1.dp, c.hairline, Radius.lg).padding(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Your left to spend would be", style = Type.caption, color = c.muted)
-            Text(Money.format(rupees(left)), style = Type.display36, color = c.ink)
+            RollingAmount(rupees(left), false, Type.display36, color = c.ink)
+            LeftBar(draft.balanceRupees, draft.billsTotalRupees)
             Text("${Money.format(rupees(draft.balanceRupees))} − ${Money.format(rupees(draft.billsTotalRupees))} in bills", style = Type.caption, color = c.muted)
             if (left > 0) Text("About ${Money.format(rupees(left / cycle.daysUntilPayday(today)))} a day until ${UiFormat.dayMonth(cycle.nextPayday)}", style = Type.captionBold, color = c.ink)
         }
@@ -425,11 +469,11 @@ fun SetupDoneScreen(draft: OnboardingDraft, onFinish: (next: String?) -> Unit) {
     val today = LocalDate.now()
     val payday = PayCycle.forPayday(draft.paydayDay, today).nextPayday
     val firstAmount = KeypadInput.toPaise(draft.firstDigits).takeIf { it > 0 }
-    Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 16.dp)) {
+    Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding().celebrates(100.dp).navigationBarsPadding().padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 16.dp)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
         Spacer(Modifier.height(28.dp))
         val buddy = app.leftover.ui.components.LocalBuddy.current.buddy
-        if (buddy != null) app.leftover.ui.components.BuddyView(buddy, 106.dp, mood = app.leftover.domain.Mood.CHEERING)
+        if (buddy != null) app.leftover.ui.components.BuddyView(buddy, 112.dp, Modifier.land(0.5f), mood = app.leftover.domain.Mood.CHEERING, calm = true)
         else Box(Modifier.size(72.dp).clip(Radius.xl).background(c.lime), contentAlignment = Alignment.Center) {
             Icon(LeftoverIcons.Check, null, tint = c.onLime, modifier = Modifier.size(34.dp))
         }
@@ -438,20 +482,26 @@ fun SetupDoneScreen(draft: OnboardingDraft, onFinish: (next: String?) -> Unit) {
         Spacer(Modifier.height(8.dp))
         Text(
             if (firstAmount != null) "${Money.format(firstAmount)}${draft.firstCategory?.let { " · $it" }.orEmpty()}, saved. That's how fast every entry should feel."
-            else "Here's what's safe to spend until payday, built only from what you told us.",
+            else if (draft.balanceRupees > 0) "Here's what's safe to spend until payday, built only from what you told us." else "Add a spend whenever you like. Leftover keeps count from here.",
             style = Type.body, color = c.muted, textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(22.dp))
-        Column(Modifier.fillMaxWidth().clip(Radius.xl).background(c.hero).padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // A skipped balance isn't a balance of zero, so there's no number to show yet.
+        if (draft.balanceRupees > 0) Column(Modifier.rise(4).fillMaxWidth().clip(Radius.xl).background(c.hero).fillsWithCoins().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Your left to spend until ${UiFormat.dayMonth(payday)}", style = Type.caption, color = c.onHeroMuted)
-            Text(Money.format(rupees(left)), style = Type.display48, color = c.heroNumber)
+            RollingAmount(rupees(left), false, Type.display48, color = c.heroNumber)
             Text(
                 "${Money.format(rupees(draft.balanceRupees))} you have − ${Money.format(rupees(draft.billsTotalRupees))} in bills you added. Start a goal and we'll set money aside for it.",
                 style = Type.caption, color = c.onHeroMuted,
             )
+            val days = java.time.temporal.ChronoUnit.DAYS.between(today, payday).toInt()
+            if (days >= 3 && left > 0) {
+                DaysAhead(days)
+                Text("About ${Money.format(rupees(left / days))} a day for $days days", style = Type.captionBold, color = c.heroNumber)
+            }
         }
         Spacer(Modifier.height(20.dp))
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.rise(7).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SectionLabel("Optional next steps")
             Card(padding = PaddingValues(horizontal = 16.dp, vertical = 2.dp)) {
                 SettingsRow("Start a savings goal", "A phone, a trip, an emergency fund", { onFinish(Routes.addGoal()) })

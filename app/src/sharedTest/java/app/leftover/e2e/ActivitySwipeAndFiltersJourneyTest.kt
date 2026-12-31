@@ -46,7 +46,7 @@ class ActivitySwipeAndFiltersJourneyTest : JourneyBase() {
             runBlocking { app.repository.snapshot.first() }.let { s -> s.categories.single { c -> c.id == s.transactions.single { it.merchant == "Swiggy" }.categoryId }.name == "Eating out" }
         }
 
-        compose.onNodeWithText("More filters").performScrollTo().performClick()
+        compose.onNodeWithText("Filters").performScrollTo().performClick()
         waitForText("Any category")
         compose.onNodeWithText("Any category").performScrollTo().performClick()
         waitForText("Pick as many as you like.")
@@ -77,13 +77,13 @@ class MoneyByMonthJourneyTest : JourneyBase() {
         launchHome()
         navigate { tab("Money").performClick() }
         waitForText("Swiggy")
-        compose.onNodeWithContentDescription("Earlier cycle").performClick()
-        waitForText("Back to this cycle")
+        compose.onNodeWithContentDescription("Earlier month").performClick()
+        waitForText("Back to this month")
         compose.onNodeWithText("Swiggy").assertDoesNotExist()
         // From an empty month, a filter that names its own days counts what the list will really show.
-        compose.onNodeWithText("More filters").performScrollTo().performClick()
+        compose.onNodeWithText("Filters").performScrollTo().performClick()
         waitForText("No entries match")
-        compose.onNodeWithText("This cycle").performClick()
+        compose.onNodeWithText("Since payday").performClick()
         waitForText("Show 1 entry")
         compose.onNodeWithText("Show 1 entry").performClick()
         waitForText("Swiggy")
@@ -92,11 +92,11 @@ class MoneyByMonthJourneyTest : JourneyBase() {
         waitForText("Clear")
         compose.onNodeWithText("Clear").performClick()
         waitForText("1 entry")
-        compose.onNodeWithContentDescription("Earlier cycle").performClick()
-        waitForText("Back to this cycle")
-        compose.onNodeWithText("Back to this cycle").performClick()
+        compose.onNodeWithContentDescription("Earlier month").performClick()
+        waitForText("Back to this month")
+        compose.onNodeWithText("Back to this month").performClick()
         waitForText("Swiggy")
-        compose.onNodeWithText("Spent this cycle").performClick()
+        compose.onNodeWithText("Spent this month").performClick()
         waitForText("Choose a month")
         compose.onNodeWithContentDescription("Earlier year").performClick()
         compose.onNodeWithText("Mar").performClick()

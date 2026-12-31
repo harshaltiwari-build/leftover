@@ -23,6 +23,17 @@ object CategoryGuess {
         return Guess(start, false)
     }
 
+    /**
+     * The category for something you pay again and again. A bill nobody knows still isn't "Other": it's a bill. The answer can be one
+     * of [ideas], with id 0, which is added when the bill is saved.
+     */
+    fun ofBill(name: String, categories: List<CategoryEntity>, ideas: List<CategoryEntity>, history: List<TransactionEntity>): CategoryEntity? {
+        val guess = of(name, income = false, categories, history)
+        if (guess?.sure == true) return guess.category
+        val mine = categories.filter { it.kind == CategoryKind.EXPENSE && !it.hidden }
+        return topic(name)?.let { closest(it, ideas) } ?: closest("bills", mine) ?: closest("bills", ideas) ?: guess?.category
+    }
+
     private fun lastTime(title: String, income: Boolean, mine: List<CategoryEntity>, history: List<TransactionEntity>): CategoryEntity? {
         val name = key(title)
         if (name.isEmpty()) return null

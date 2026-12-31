@@ -11,7 +11,7 @@ import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** Activity's "More filters": category, account, cycle and amount, on top of search and the type chips. */
+/** Activity's "Filters": category, account, cycle and amount, on top of search and the type chips. */
 class ActivityMoreFiltersTest {
     private val zone = ZoneId.systemDefault()
     private val today = LocalDate.of(2026, 11, 15)

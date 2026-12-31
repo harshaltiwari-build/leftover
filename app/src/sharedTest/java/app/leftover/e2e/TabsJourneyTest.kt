@@ -37,6 +37,8 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class TabsJourneyTest : JourneyBase() {
     @Test fun everyTabOpens() {
+        // Search only turns up once there's something to find.
+        seedExpense("Swiggy", 450)
         launchHome()
         navigate { tab("Money").performClick() }
         compose.waitUntilAtLeastOneExists(hasText("See reports →"), 10_000)

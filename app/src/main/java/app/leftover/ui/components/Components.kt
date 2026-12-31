@@ -536,7 +536,7 @@ fun Avatar(name: String, photo: String?, size: Dp, initialStyle: TextStyle, modi
         val shown = image
         when {
             shown != null -> Image(shown, "Your photo", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            buddy != null -> BuddyView(buddy, size * 0.86f, still = size < 60.dp, shadow = false)
+            buddy != null -> { LocalSeat.current?.picture(buddy); BuddyView(buddy, size * 0.86f, still = size < 60.dp, shadow = false) }
             // No name yet (setup lets you skip it): a person, not a made-up letter.
             name.isBlank() -> FeatureIcon(app.leftover.ui.theme.LeftoverIcons.Person, c.lavenderInk, size * 0.5f)
             else -> Text(name.take(1).uppercase(), style = initialStyle, color = c.lavenderInk)

@@ -60,13 +60,20 @@ data class WidgetModel(
     /** Your spending on each day of this cycle, and which of them is today. Empty when balances are hidden. */
     val days: List<Paise> = emptyList(),
     val today: Int = 0,
+    /** Nobody has said how much money there is yet, so the widget leads with what was spent. */
+    val needsBalance: Boolean = false,
+    val spent: Paise = 0,
 ) {
+    val headline: String get() = if (needsBalance) "Spent since payday" else "Left to spend"
+    val number: Paise get() = if (needsBalance) spent else left
+
     companion object {
         val Empty = WidgetModel(false, false, 0, 0, 0, emptyList(), emptyList(), null)
 
         /** The widget's second line: today's safe amount, the same number as Home's ring. */
         fun safeLine(ledger: Ledger, hidden: Boolean): String {
             if (hidden) return "Hidden"
+            if (ledger.needsBalance) return "Add a balance to see what's left"
             val copy = app.leftover.domain.SafeTodayCopy.of(app.leftover.domain.SafeToday.of(ledger), false)
             return when {
                 copy.of.startsWith("of ") -> "${copy.amount} ${copy.of} safe today"
@@ -104,6 +111,8 @@ data class WidgetModel(
                 safe = safeLine(ledger, snapshot.settings.hideBalances),
                 days = if (snapshot.settings.hideBalances) emptyList() else daily(snapshot.transactions, ledger.cycle),
                 today = ledger.cycle.dayOfCycle(ledger.today) - 1,
+                needsBalance = ledger.needsBalance,
+                spent = ledger.totalSpent(ledger.cycle),
             )
         }
     }

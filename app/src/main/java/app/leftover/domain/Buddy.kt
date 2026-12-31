@@ -66,15 +66,21 @@ data class BuddyChoice(
     val onEmptyPages: Boolean = true,
     /** Stands in for your picture until you add a photo. */
     val asPicture: Boolean = false,
-    /** Lets the others help out: each page brings the one that suits it. Off, the one you chose does it all. */
+    /** Leftover picks who turns up from the page and what's going on with your money. Off, the one you chose does it all. */
     val others: Boolean = true,
 ) {
     val peeking: Buddy? get() = buddy.takeIf { peeks }
     /** Who looks over the edge on a page: whoever suits [scene], or yours where nobody else does. */
-    fun peekingAt(scene: Scene?): Buddy? = peeking?.let { if (others && scene != null) scene.buddy else it }
+    fun peekingAt(scene: Scene?, casting: Casting = Casting.Usual): Buddy? = peeking?.let { suited(it, scene, casting) }
     val keeping: Buddy? get() = buddy.takeIf { onEmptyPages }
     val picture: Buddy? get() = buddy.takeIf { asPicture }
 
     /** Who turns up for [scene], if anyone may. */
-    fun at(scene: Scene): Buddy? = keeping?.let { if (others) scene.buddy else it }
+    fun at(scene: Scene, casting: Casting = Casting.Usual): Buddy? = keeping?.let { suited(it, scene, casting) }
+
+    private fun suited(mine: Buddy, scene: Scene?, casting: Casting): Buddy {
+        if (!others || scene == null) return mine
+        val cue = casting.at(scene)
+        return if (cue != null) cue.buddy ?: mine else if (scene == Scene.TODAY) mine else scene.buddy
+    }
 }

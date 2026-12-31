@@ -57,7 +57,7 @@ fun SavingScene(modifier: Modifier = Modifier) {
     val buddy = LocalBuddy.current.keeping?.takeIf { it != Buddy.GULLAK } ?: LocalBuddy.current.at(Scene.GOALS)
     val cheering by remember(turn) { derivedStateOf { (turn?.value ?: 0f) in LAND..0.94f } }
     Box(modifier.size(200.dp, 196.dp).clearAndSetSemantics {}, contentAlignment = Alignment.TopCenter) {
-        if (buddy != null) BuddyView(buddy, 106.dp, mood = if (cheering) Mood.CHEERING else Mood.HAPPY, shadow = false)
+        if (buddy != null && seated(buddy)) BuddyView(buddy, 106.dp, mood = if (cheering) Mood.CHEERING else Mood.HAPPY, shadow = false)
         Canvas(Modifier.size(200.dp, 196.dp)) {
             val t = turn?.value ?: 0.2f
             scale(size.width / 200f, Offset.Zero) {

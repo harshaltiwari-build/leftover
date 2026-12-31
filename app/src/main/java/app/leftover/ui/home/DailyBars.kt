@@ -53,7 +53,7 @@ fun DailyBars(pace: SpendingPace, cycle: PayCycle, hidden: Boolean, onOpen: () -
     val haptics = rememberHaptics()
     val at by rememberUpdatedState(picked)
     val pick by rememberUpdatedState(onPick)
-    val said = if (hidden) "Daily spending, hidden" else "Daily spending. ${Money.format(pace.spent)} ${if (over) "in all" else "so far this cycle"}"
+    val said = if (hidden) "Daily spending, hidden" else "Daily spending. ${Money.format(pace.spent)} ${if (over) "in all" else "so far this month"}"
     Spacer(
         modifier.fillMaxWidth().height(92.dp)
             .then(if (hidden) Modifier else Modifier.pointerInput(pace.totalDays, pace.day) {

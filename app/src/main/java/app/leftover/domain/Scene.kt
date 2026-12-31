@@ -2,6 +2,9 @@ package app.leftover.domain
 
 /** The places around the app where a character turns up, who suits each one, and how they feel about it. */
 enum class Scene(val buddy: Buddy, val mood: Mood, /** Lives at the top of a page of its own, so no other page has the same one. */ val page: Boolean = false) {
+    /** Home has nobody of its own: with nothing going on, it's the one you chose. */
+    TODAY(Buddy.PENNY, Mood.HAPPY),
+
     // Beside a page's title
     MONEY(Buddy.KHATA, Mood.ASLEEP, true),
     PLAN(Buddy.NAKSHA, Mood.HAPPY, true),
@@ -79,5 +82,11 @@ enum class Scene(val buddy: Buddy, val mood: Mood, /** Lives at the top of a pag
     PERMISSIONS(Buddy.NARIYAL, Mood.CALM, true),
     DELETING(Buddy.JHADU, Mood.WORRIED, true),
     RECAP(Buddy.AAM, Mood.CHEERING, true),
-    GONE(Buddy.AUTO, Mood.WORRIED),
+    GONE(Buddy.AUTO, Mood.WORRIED);
+
+    /** On a page still waiting for its first entry they wave you in; anywhere else they do what they feel. */
+    val act: BuddyAct get() = when (this) {
+        NO_ENTRIES, FRIENDS, NOTHING_SHARED, GROUP_BILLS, BILLS, SUBSCRIPTIONS, EMIS, GOALS, GOAL_JUST_SET, TRIPS -> BuddyAct.HELLO
+        else -> BuddyAct.of(mood)
+    }
 }

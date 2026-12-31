@@ -18,7 +18,7 @@ data class SafeTodayCopy(val title: String, val amount: String, val of: String, 
                 safe.over -> SafeTodayCopy(
                     "Over today's target", m(-safe.leftToday), if (hidden) "" else "over ${Money.format(safe.target)}",
                     when {
-                        tomorrow == null -> "Payday tomorrow: a fresh cycle starts"
+                        tomorrow == null -> "Payday tomorrow: a fresh month starts"
                         hidden -> "Tomorrow's amount is a little lower"
                         else -> "Spread over the ${safe.days - 1} days left, tomorrow is ${Money.format(tomorrow)}"
                     },
@@ -27,7 +27,7 @@ data class SafeTodayCopy(val title: String, val amount: String, val of: String, 
                 else -> SafeTodayCopy(
                     "Safe to spend today", m(safe.leftToday), if (hidden) "" else "of ${Money.format(safe.target)}",
                     when {
-                        tomorrow == null -> "Payday tomorrow: a fresh cycle starts"
+                        tomorrow == null -> "Payday tomorrow: a fresh month starts"
                         hidden -> "Spend less today and tomorrow grows"
                         else -> "Spend nothing more and tomorrow is ${Money.format(tomorrow)}"
                     },

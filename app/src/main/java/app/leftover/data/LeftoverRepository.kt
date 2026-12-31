@@ -192,9 +192,11 @@ class LeftoverRepository(private val db: LeftoverDatabase, private val settingsR
     suspend fun completeOnboarding(answers: OnboardingAnswers) {
         ensureCategories()
         val expense = answers.firstExpenseAmount ?: 0
-        // The balance is what the user has now, after their first expense, so the opening balance adds it back.
+        // The balance is what the user has now, after their first expense, so the opening balance adds it back. A skipped one
+        // stays at zero, which is how the app knows to ask for it.
+        val opening = if (answers.balanceNow == 0L) 0L else answers.balanceNow + expense
         val accountId = db.accounts().insert(
-            AccountEntity(name = "Main account", type = AccountType.BANK, openingBalance = answers.balanceNow + expense, includeInLeft = true),
+            AccountEntity(name = "Main account", type = AccountType.BANK, openingBalance = opening, includeInLeft = true),
         )
         if (expense > 0) {
             val categoryId = db.categories().idByName(answers.firstExpenseCategory ?: "Other")

@@ -143,6 +143,11 @@ Opening animation, onboarding, Home, Quick add, Activity, Accounts, Budgets, Goa
 - [x] **Characters, a tour and first-time tips**: 32 characters of Leftover's own that blink, wave, cheer and sleep, a page to choose one or none and where it shows, a five-page tour before setup, and each main page explaining itself once. "How Leftover works" in Settings plays it all again.
 - [x] **Characters around the app**: all 32 have a place, on empty pages, beside page titles in Settings, and when something is saved, settled, imported or can't be found. Pages full of numbers stay clear, and one switch leaves it all to the one you picked.
 - [x] **Everyday, weekly and monthly categories**: milk and dairy, auto and cab, quick delivery, vegetables and fruit, recharge and Wi-Fi, electricity and gas, house help, EMI and SIP, each with its own apps and things, and used by voice and bank texts once you have them.
+- [x] **Clearer first days**: a spend before any balance asks for the balance instead of showing red, empty pages have a button, Money has one Filters button, and "month" and "since payday" replace "cycle".
+- [x] **Bills that skip months**: every 2, 3 or 6 months, or every year, counted from a day you pick, on Android and the web.
+- [x] **All 44 characters redrawn**, each with four animations (own move, hello, cheer, sleepy). Leftover picks who shows from your own figures, on the phone, and Settings says why.
+- [x] **A page for each friend**: what's owed, what each of you covered, and the groups you share.
+- [x] **A way to the web app from the Android app**: a row in Settings, and Open and Share link buttons on the Sync page.
 
 ## Not built, on purpose or not yet
 

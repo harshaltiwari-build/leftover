@@ -115,13 +115,13 @@ fun ProfileScreen(snapshot: Snapshot, actions: ProfileActions) {
     val stats = remember(snapshot.ledger, snapshot.goals) { statsOf(snapshot) }
     val name = s.name.ifBlank { "You" }
     val backedUp = if (s.lastBackupAt == 0L) null else Duration.between(Instant.ofEpochMilli(s.lastBackupAt), Instant.now()).toDays()
-    val bills = snapshot.bills.filter { !it.archived }.sumOf { it.amount } + EmiSchedule.monthly(snapshot.emis)
+    val bills = snapshot.bills.filter { !it.archived }.sumOf { it.perMonth } + EmiSchedule.monthly(snapshot.emis)
     val budget = s.spendingBudget.takeIf { it > 0 } ?: snapshot.categories.sumOf { it.budgetLimit ?: 0L }
     val saving = snapshot.goals.filter { !it.archived }.sumOf { it.perCycle }
 
     var draft by remember(s.name) { mutableStateOf(s.name) }
 
-    TitledPage("You", actions.onBack, "Your photo, name and numbers, worked out on this phone.", spacing = 24.dp, scene = app.leftover.domain.Scene.PROFILE) {
+    TitledPage("You", actions.onBack, "Your photo, name and numbers, worked out on this phone.", spacing = 24.dp, scene = app.leftover.domain.Scene.PROFILE.takeIf { app.leftover.ui.components.LocalBuddy.current.picture == null }) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 PhotoEditor(name, s.profilePhoto, actions)
                 LabeledField("Your name", draft, "Shown on Today", { draft = it.take(24) }, KeyboardType.Text, capitalize = true)
@@ -138,7 +138,7 @@ fun ProfileScreen(snapshot: Snapshot, actions: ProfileActions) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Stat("Entries logged", stats.entries.toString(), if (stats.entries == 0) "Start with +" else if (stats.perDay < 1) "A few a week" else "About ${stats.perDay} a day", c.surface, c.ink, c.muted, Modifier.weight(1f))
-                    Stat("Cycles tracked", stats.cycles.toString(), stats.since?.let { "Since $it" } ?: "None yet", c.surface, c.ink, c.muted, Modifier.weight(1f))
+                    Stat("Months tracked", stats.cycles.toString(), stats.since?.let { "Since $it" } ?: "None yet", c.surface, c.ink, c.muted, Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Stat("Moved to goals", Money.display(stats.movedToGoals, hidden), UiFormat.count(snapshot.goals.count { !it.archived }, "goal"), c.surface, c.ink, c.muted, Modifier.weight(1f))
@@ -166,7 +166,7 @@ fun ProfileScreen(snapshot: Snapshot, actions: ProfileActions) {
                     Card(shape = Radius.lg, padding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
                         var first = true
                         stats.calmest?.let { (cycle, spent) ->
-                            YearRow("Calmest cycle", "The cycle you spent least", "${cycle.start.month.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)} · ${Money.display(spent, hidden)}", c.limeDeep)
+                            YearRow("Calmest month", "The month you spent least", "${cycle.start.month.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)} · ${Money.display(spent, hidden)}", c.limeDeep)
                             first = false
                         }
                         stats.biggest?.let { (cat, share) ->

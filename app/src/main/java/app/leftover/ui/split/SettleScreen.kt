@@ -155,7 +155,6 @@ fun SettleScreen(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         BackButton(onClose, "Close", close = true)
         Text("Settle up", style = Type.h2, color = c.ink, modifier = Modifier.weight(1f))
-        app.leftover.ui.components.TitleBuddy(app.leftover.domain.Scene.SETTLING)
     }
         Column(Modifier.weight(1f).padding(top = 12.dp).verticalScroll(rememberScrollState()).padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             HeroCard(spacing = 0.dp) { c ->
