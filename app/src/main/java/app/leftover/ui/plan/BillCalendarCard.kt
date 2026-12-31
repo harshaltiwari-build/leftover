@@ -106,7 +106,7 @@ private fun DayCell(date: LocalDate, bills: List<BillOnDay>, isToday: Boolean, p
     val description = "${UiFormat.dayMonth(date)}${if (isToday) ", today" else ""}: " + if (bills.isEmpty()) "no bills" else bills.joinToString { "${it.name}, ${stateText(it.state).lowercase()}" }
     Column(
         modifier.heightIn(min = 50.dp).clip(Radius.xs)
-            .background(if (late) c.emberBg else if (bills.isNotEmpty()) c.surfaceAlt else Color.Transparent)
+            .background(if (late) c.emberBg else if (bills.isNotEmpty()) (if (c.isDark) c.border else c.track) else Color.Transparent)
             .let { if (picked || isToday) it.border(if (picked) 2.dp else 1.dp, c.ink, Radius.xs) else it }
             .let { if (bills.isNotEmpty()) it.clickable(role = Role.Button, onClick = onClick) else it }
             .semantics(mergeDescendants = true) { contentDescription = description }.padding(vertical = 5.dp),
