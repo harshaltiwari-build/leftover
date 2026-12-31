@@ -75,8 +75,8 @@ fun AccountsScreen(snapshot: Snapshot, onBack: () -> Unit, onAdd: () -> Unit, on
     val hidden = snapshot.settings.hideBalances
     val totals = remember(ledger, snapshot.accounts) { app.leftover.domain.AccountTotals.of(snapshot.accounts, ledger::balance, ledger.leftToSpend.inAccounts) }
     val netWorth = snapshot.accounts.sumOf { ledger.balance(it.id) }
-    // Spending from a balance nobody has given yet isn't being below zero, so those totals wait until one is added.
-    val unsaid = ledger.needsBalance && totals.have < 0
+    // Nobody having given a balance yet isn't having nothing, and spending from it isn't being below zero, so those totals wait until one is added.
+    val unsaid = ledger.needsBalance && totals.have <= 0
     val views: List<Pair<String, Long?>> = listOf(
         "Money you have" to totals.have.takeIf { !unsaid }, "Money to spend" to totals.toSpend.takeIf { !unsaid }, "What you owe" to totals.owe, "Net worth" to netWorth.takeIf { !unsaid },
     )
@@ -172,7 +172,7 @@ private fun AccountGroup(title: String, accounts: List<AccountEntity>, snapshot:
             accounts.forEachIndexed { i, account ->
                 if (i > 0) Divider(Modifier.padding(start = 52.dp))
                 val balance = ledger.balance(account.id)
-                val unsaid = ledger.needsBalance && account.includeInLeft && !account.type.owes && balance < 0
+                val unsaid = ledger.needsBalance && account.includeInLeft && !account.type.owes && balance <= 0
                 ListRow(
                     inset = 0.dp,
                     onClick = { onEdit(account.id) },

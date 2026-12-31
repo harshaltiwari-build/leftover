@@ -151,7 +151,6 @@ internal fun BillDetails(snapshot: Snapshot, idea: BillIdea, onBack: () -> Unit,
     val ideas = remember(snapshot.categories) { CategoryShelf.ideas(snapshot.categories) }
     val guess = remember(clean, snapshot.categories) { CategoryGuess.ofBill(clean, snapshot.categories, ideas, snapshot.transactions) }
     val category = categories.firstOrNull { it.id == chosen } ?: guess
-    var nudged by rememberSaveable { mutableStateOf(false) }
 
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     var newCategory by rememberSaveable { mutableStateOf<String?>(null) }
@@ -211,8 +210,8 @@ internal fun BillDetails(snapshot: Snapshot, idea: BillIdea, onBack: () -> Unit,
                             // A usual amount is only an offer, so an empty page stays empty until you say.
                             if (idea.usual > 0 && typed.isEmpty()) Chip("Use ₹${KeypadInput.display(idea.usual.toString())}, a usual amount", false, { typed = idea.usual.toString() }, Modifier.padding(top = 10.dp), role = Role.Button)
                             else Text(
-                                if (amount <= 0) (if (nudged) "Enter an amount first" else "How much is it?") else if (hidden || every == 12) "" else "${Money.format(amount * 12 / every)} a year",
-                                style = if (nudged && amount <= 0) Type.captionBold else Type.caption, color = if (nudged && amount <= 0) c.ink else c.muted, modifier = Modifier.padding(top = 10.dp),
+                                if (amount <= 0) "How much is it?" else if (hidden || every == 12) "" else "${Money.format(amount * 12 / every)} a year",
+                                style = Type.caption, color = c.muted, modifier = Modifier.padding(top = 10.dp),
                             )
                         }
                     }
@@ -265,12 +264,11 @@ internal fun BillDetails(snapshot: Snapshot, idea: BillIdea, onBack: () -> Unit,
                     LButton(
                         if (bill == null) "Add ${clean.ifEmpty { "bill" }}" else "Save changes",
                         {
-                            if (amount <= 0) nudged = true
-                            else if (category != null && category.id == 0L) { if (saving == null) { saving = category.name; onAddCategory(category) } }
+                            if (category != null && category.id == 0L) { if (saving == null) { saving = category.name; onAddCategory(category) } }
                             else save(category?.id)
                         },
                         modifier = Modifier.weight(1f).semantics { if (amount <= 0) stateDescription = "Enter an amount first" else if (clean.isEmpty()) stateDescription = "Name this bill first" },
-                        enabled = clean.isNotEmpty(), style = Type.addSave,
+                        enabled = clean.isNotEmpty() && amount > 0, style = Type.addSave,
                     )
                 }
             }

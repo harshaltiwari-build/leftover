@@ -45,7 +45,7 @@ data class Insights(
 /** Plain-language one-liners shown above each chart. */
 object InsightText {
     fun comparison(c: SameDayComparison, hidden: Boolean): String = when {
-        !c.hasHistory -> "This is your first full month — comparisons get sharper next month."
+        !c.hasHistory -> "Nothing to compare with yet."
         hidden -> if (c.difference <= 0) "You're spending less than at this point last month." else "You're spending more than at this point last month."
         c.difference <= 0 -> "By day ${c.dayOfCycle} you've spent ${Money.format(-c.difference)} less than at this point last month."
         else -> "By day ${c.dayOfCycle} you've spent ${Money.format(c.difference)} more than at this point last month."

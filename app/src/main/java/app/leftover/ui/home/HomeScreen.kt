@@ -56,6 +56,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.offset
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -348,6 +350,13 @@ private fun PinnedAmount(shown: Looking, hidden: Boolean) {
     Amount(shown.spent, hidden, Type.h2, Modifier.travels(Travels.NUMBER), color = if (shown.back != null) c.ink else c.heroNumber)
 }
 
+/** Lets a tap area reach [by] past its place on every side, so its rounded corners don't cut the words that line up with the page's edge. */
+private fun Modifier.reaching(by: androidx.compose.ui.unit.Dp): Modifier = layout { measurable, limits ->
+    val out = by.roundToPx()
+    val placed = measurable.measure(limits.offset(out * 2, out * 2))
+    layout((placed.width - out * 2).coerceAtLeast(0), (placed.height - out * 2).coerceAtLeast(0)) { placed.place(-out, -out) }
+}
+
 /** What came in, and what's left until payday. "How?" opens the sum behind it. */
 @Composable
 private fun CycleStats(snapshot: Snapshot, left: LeftToSpend, hidden: Boolean, noBalance: Boolean, showHow: Boolean, onHow: () -> Unit) {
@@ -357,7 +366,7 @@ private fun CycleStats(snapshot: Snapshot, left: LeftToSpend, hidden: Boolean, n
         val over = left.left < 0
         val turn = animateFloatAsState(if (showHow) 180f else 0f, tween(Motion.ENTER_MS, easing = Motion.settle), label = "how")
         Column(
-            Modifier.tipSpot("left").clip(Radius.sm).clickable(enabled = !noBalance, role = Role.Button, onClick = onHow).heightIn(min = 48.dp),
+            Modifier.tipSpot("left").reaching(10.dp).clip(Radius.sm).clickable(enabled = !noBalance, role = Role.Button, onClick = onHow).padding(10.dp).heightIn(min = 48.dp),
             horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
             Text(if (over && !noBalance) "Over until payday" else "Left until payday", style = Type.caption, color = c.muted)
