@@ -136,7 +136,8 @@ fun ReportsScreen(snapshot: Snapshot, onBack: () -> Unit, onOpenRecap: () -> Uni
 
             if (now) CycleProgress(snapshot, hidden)
 
-            app.leftover.ui.components.Section {
+            // A chart of zeros says nothing the page hasn't already.
+            if (report.buckets.any { it.income != 0L || it.spent != 0L }) app.leftover.ui.components.Section {
                 Text("Money in and out", style = Type.title, color = c.ink)
                 Spacer(Modifier.height(12.dp))
                 Segmented(listOf("Charts", "Tables"), if (asTable) "Tables" else "Charts", { asTable = it == "Tables" })

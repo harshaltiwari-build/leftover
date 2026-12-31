@@ -112,7 +112,8 @@ fun PageHead(
         Column(
             Modifier.fillMaxWidth().drawWithContent {
                 // With nothing under it but the sheet, it runs on beneath the sheet instead of ending in mid-air.
-                clipRect(bottom = size.height + if (more == null) 44.dp.toPx() else 0f) { this@drawWithContent.drawContent() }
+                // Out to the sides there is the page's margin, which a character's coin or steam may drift into.
+                clipRect(left = -20.dp.toPx(), right = size.width + 20.dp.toPx(), bottom = size.height + if (more == null) 44.dp.toPx() else 0f) { this@drawWithContent.drawContent() }
             }.layout { measurable, limits ->
                 val placed = measurable.measure(limits)
                 fold.whole = placed.height.toFloat()
