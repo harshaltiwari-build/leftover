@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -253,8 +254,10 @@ private fun InOutChart(r: RangeReport, hidden: Boolean) {
             r.buckets.forEachIndexed { i, b ->
                 val grows = Modifier.graphicsLayer { scaleY = Motion.barProgress(sight.progress.value, i, r.buckets.size); transformOrigin = TransformOrigin(0.5f, 1f) }
                 Row(Modifier.weight(1f).fillMaxHeight(), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.Bottom) {
-                    Box(Modifier.weight(1f).fillMaxHeight((b.income / max).coerceAtLeast(0.01f)).then(grows).clip(Radius.xs).background(c.second))
-                    Box(Modifier.weight(1f).fillMaxHeight((b.spent / max).coerceAtLeast(0.01f)).then(grows).clip(Radius.xs).background(c.ink))
+                    // A bar stays a bar: a month with one or two days in it would otherwise be drawn as solid blocks.
+                    val bar = Modifier.weight(1f, fill = false).widthIn(max = 32.dp).fillMaxWidth()
+                    Box(bar.fillMaxHeight((b.income / max).coerceAtLeast(0.01f)).then(grows).clip(Radius.xs).background(c.second))
+                    Box(bar.fillMaxHeight((b.spent / max).coerceAtLeast(0.01f)).then(grows).clip(Radius.xs).background(c.ink))
                 }
             }
         }

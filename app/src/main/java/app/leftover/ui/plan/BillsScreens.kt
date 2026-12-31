@@ -173,7 +173,7 @@ fun BillsScreen(
             }
             nudgeMessage?.let { Text(it, style = Type.caption, color = c.muted) }
             if (subscriptions.isEmpty()) EmptyCard(Scene.SUBSCRIPTIONS, "No subscriptions tracked", "Mark a bill as a subscription when you add it and it'll show up here.", "Add one") { onAddBill(null) }
-            Card(padding = PaddingValues(horizontal = 14.dp, vertical = 2.dp)) {
+            else Card(padding = PaddingValues(horizontal = 14.dp, vertical = 2.dp)) {
                 subscriptions.forEachIndexed { index, bill ->
                     if (index > 0) Divider()
                     val due = ledger.billNextDue(bill)
