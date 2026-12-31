@@ -25,7 +25,7 @@ Leftover is a free, open-source money app for Android, iPhone and computer, made
 
 > **Status: early (v0.12.0).** The core app works end to end. See the [roadmap](ROADMAP.md) for what's next.
 
-## What's in v0.11
+## What's in v0.12
 
 | Area | Features |
 |---|---|
