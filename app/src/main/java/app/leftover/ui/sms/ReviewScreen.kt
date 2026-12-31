@@ -31,6 +31,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import app.leftover.data.Snapshot
@@ -77,10 +78,13 @@ fun ReviewScreen(
     val c = Leftover.colors
     val ready = snapshot.pendingSms.count { app.leftover.domain.SmsPolicy.isClear(it) }
     val autoSaved = snapshot.transactions.count { (it.source == app.leftover.data.db.TxSource.SMS || it.source == app.leftover.data.db.TxSource.NOTIFICATION) }
-    Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding()) {
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding().clipToBounds()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         BackButton(onBack)
         Text("To review", style = Type.h2, color = c.ink, modifier = Modifier.weight(1f))
+        // With nothing to review, the one saying so is company enough.
+        if (snapshot.pendingSms.isNotEmpty()) app.leftover.ui.components.TitleBuddy(app.leftover.domain.Scene.TO_REVIEW, scrolled = { if (list.firstVisibleItemIndex > 0) Int.MAX_VALUE else list.firstVisibleItemScrollOffset })
     }
     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Stat("Saved from other apps", autoSaved.toString(), Modifier.weight(1f))
@@ -97,7 +101,7 @@ fun ReviewScreen(
         }
     }
         LazyColumn(
-            Modifier.weight(1f).padding(top = 8.dp),
+            Modifier.weight(1f).padding(top = 8.dp), list,
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {

@@ -1,0 +1,12 @@
+# Compiled ahead of time instead of while you're using it, so a page is smooth the first time it opens.
+# Libraries bring their own; this is the app's part. R8 renames these along with the code.
+HSPLapp/leftover/ui/**->**(**)**
+HSPLapp/leftover/domain/**->**(**)**
+HSPLapp/leftover/data/**->**(**)**
+HSPLapp/leftover/MainActivity**->**(**)**
+HSPLapp/leftover/LeftoverApp**->**(**)**
+Lapp/leftover/ui/**
+Lapp/leftover/domain/**
+Lapp/leftover/data/**
+Lapp/leftover/MainActivity**
+Lapp/leftover/LeftoverApp**

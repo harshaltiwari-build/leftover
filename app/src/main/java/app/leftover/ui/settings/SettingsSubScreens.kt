@@ -130,8 +130,9 @@ private fun PaydayPicker(day: Int, today: java.time.LocalDate, side: androidx.co
                 ) { Text("${i + 1}", style = Type.title, color = if (on) c.onChipSelected else c.muted) }
             }
         }
-        Row(Modifier.padding(horizontal = side).padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(1 to "1st", 25 to "25th", 31 to "Last day").forEach { (d, label) -> Chip(label, if (d == 31) day >= 29 else day == d, { onPick(d) }) }
+        val lastWorking = app.leftover.domain.Payday.LAST_WORKING
+        androidx.compose.foundation.layout.FlowRow(Modifier.padding(horizontal = side).padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(1, 25, 31, lastWorking).forEach { d -> Chip(app.leftover.domain.Payday.name(d), if (d == 31) day in 29..31 else day == d, { onPick(d) }) }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = side).padding(top = 20.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("${UiFormat.dayMonth(cycle.start)} to ${UiFormat.dayMonth(cycle.end)}", style = Type.bodyStrong, color = c.ink)
@@ -144,7 +145,7 @@ private fun PaydayPicker(day: Int, today: java.time.LocalDate, side: androidx.co
             }
         }
         Text(
-            "The next month starts ${UiFormat.dayMonth(cycle.nextPayday)}, in ${UiFormat.count(cycle.daysUntilPayday(today), "day")}. Short months use their last day.",
+            "The next month starts ${UiFormat.weekdayDate(cycle.nextPayday)}, in ${UiFormat.count(cycle.daysUntilPayday(today), "day")}. " + if (day == lastWorking) "It's the last Monday to Friday of each month. Bank holidays aren't counted." else "Short months use their last day.",
             style = Type.small, color = c.muted, modifier = Modifier.padding(horizontal = side).padding(top = 10.dp),
         )
     }

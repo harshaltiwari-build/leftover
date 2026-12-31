@@ -27,6 +27,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.leftover.data.Snapshot
@@ -61,12 +62,14 @@ fun AddGroupScreen(snapshot: Snapshot, onClose: () -> Unit, onAddPerson: () -> U
     var pickingDates by rememberSaveable { mutableStateOf(false) }
     val hasBudget = kind == GroupKind.TRIP || kind == GroupKind.EVENT
 
-    Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding().imePadding().navigationBarsPadding().padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 16.dp)) {
+    val scroll = rememberScrollState()
+    Column(Modifier.fillMaxSize().background(c.ground).statusBarsPadding().clipToBounds().imePadding().navigationBarsPadding().padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 16.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         BackButton(onClose, "Close", close = true)
         Text("New group", style = Type.h2, color = c.ink, modifier = Modifier.weight(1f))
+        /* With no friends yet, the one further down is asking for some. */ if (snapshot.shared.people.isNotEmpty()) app.leftover.ui.components.TitleBuddy(app.leftover.domain.Scene.NEW_GROUP, scrolled = { scroll.value })
     }
-        Column(Modifier.weight(1f).padding(top = 12.dp).verticalScroll(rememberScrollState()).padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        Column(Modifier.weight(1f).padding(top = 12.dp).verticalScroll(scroll).padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SectionLabel("Kind")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

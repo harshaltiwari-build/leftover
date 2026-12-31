@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { calculate, parseRupees, rupees } from '../src/core/money'
-import { cycleFor, day, dayMonth, nextUnpaid, nextUnpaidEvery, parts, previousCycle } from '../src/core/dates'
+import { cycleFor, day, dayMonth, LAST_WORKING, paydayIn, nextUnpaid, nextUnpaidEvery, parts, previousCycle } from '../src/core/dates'
 import { Ledger } from '../src/core/ledger'
 import { cast } from '../src/core/cast'
 import { emptyBook, ME } from '../src/core/types'
@@ -15,6 +15,12 @@ describe('cycles', () => {
   it('run payday to payday, and shrink for short months', () => {
     const c = cycleFor(5, day(2026, 12, 30)); expect([dayMonth(c.start), dayMonth(c.end), c.nextPayday]).toEqual(['5 Dec', '4 Jan', day(2027, 1, 5)])
     const f = cycleFor(31, day(2027, 3, 1)); expect([dayMonth(f.start), dayMonth(f.nextPayday)]).toEqual(['28 Feb', '31 Mar']); expect(dayMonth(previousCycle(31, f).start)).toBe('31 Jan')
+  })
+  it('know the last working day of each month', () => {
+    const last = (y: number, m: number) => dayMonth(paydayIn(y, m, LAST_WORKING))
+    expect([last(2027, 1), last(2027, 2), last(2028, 2), last(2026, 9), last(2026, 10), last(2026, 12), last(2027, 13)]).toEqual(['29 Jan', '26 Feb', '29 Feb', '30 Sep', '30 Oct', '31 Dec', '31 Jan'])
+    const c = cycleFor(LAST_WORKING, day(2026, 12, 31)); expect([c.start, c.nextPayday]).toEqual([day(2026, 12, 31), day(2027, 1, 29)])
+    expect(previousCycle(LAST_WORKING, c)).toMatchObject({ start: day(2026, 11, 30), end: day(2026, 12, 30) }); expect(cycleFor(LAST_WORKING, day(2027, 1, 31)).start).toBe(day(2027, 1, 29))
   })
   it('find the next bill', () => { const now = day(2026, 12, 30); expect(dayMonth(nextUnpaid(3, undefined, now))).toBe('3 Jan'); expect(dayMonth(nextUnpaid(31, undefined, now))).toBe('31 Dec'); expect(dayMonth(nextUnpaid(31, day(2027, 1, 31), now))).toBe('28 Feb'); expect(dayMonth(nextUnpaid(3, day(2026, 11, 3), now))).toBe('3 Dec') })
 })

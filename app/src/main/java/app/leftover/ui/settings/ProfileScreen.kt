@@ -148,7 +148,7 @@ fun ProfileScreen(snapshot: Snapshot, actions: ProfileActions) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Your money rhythm", style = Type.title, color = c.ink)
                 Card(shape = Radius.lg, padding = PaddingValues(horizontal = 16.dp, vertical = 2.dp)) {
-                    RhythmRow("Payday", ordinal(s.paydayDay), actions.onOpenRhythm)
+                    RhythmRow("Payday", app.leftover.domain.Payday.name(s.paydayDay), actions.onOpenRhythm)
                     Divider()
                     RhythmRow("Comes in", if (s.usualIncome > 0) Money.display(s.usualIncome, hidden) + " / mo" else "Add", actions.onOpenRhythm)
                     Divider()

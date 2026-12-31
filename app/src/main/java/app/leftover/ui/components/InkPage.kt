@@ -199,7 +199,8 @@ fun InkListPage(
             item(key = "ink-end") {
                 Layout({ if (end != null) PageEnd(end, scene, done) }, Modifier.fillMaxWidth()) { parts, limits ->
                     val note = parts.firstOrNull()?.measure(limits.copy(minHeight = 0))?.takeIf { it.height <= spare }
-                    layout(limits.maxWidth, spare) { note?.place(0, (spare - note.height) / 2) }
+                    // Words on their own sit nearer the bar, like the foot of a page.
+                    layout(limits.maxWidth, spare) { note?.place(0, (spare - note.height) * 3 / 5) }
                 }
             }
         }

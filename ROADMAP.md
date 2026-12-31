@@ -148,6 +148,8 @@ Opening animation, onboarding, Home, Quick add, Activity, Accounts, Budgets, Goa
 - [x] **All 44 characters redrawn**, each with four animations (own move, hello, cheer, sleepy). Leftover picks who shows from your own figures, on the phone, and Settings says why.
 - [x] **A page for each friend**: what's owed, what each of you covered, and the groups you share.
 - [x] **A way to the web app from the Android app**: a row in Settings, and Open and Share link buttons on the Sync page.
+- [x] **One character on every main page**, going up with the page as you scroll, and drawn from a saved picture so it stays smooth.
+- [x] **A real last working day**: payday can be the last weekday of each month, worked out month by month, on Android and the web. Bank holidays aren't counted.
 
 ## Not built, on purpose or not yet
 

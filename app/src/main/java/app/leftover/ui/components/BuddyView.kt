@@ -1,5 +1,15 @@
 package app.leftover.ui.components
 
+import android.util.LruCache
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.ceil
 import app.leftover.domain.Scene
 import app.leftover.ui.theme.Leftover
 import app.leftover.ui.theme.Type
@@ -76,7 +86,17 @@ private fun List<Piece>.drawn() = map { Drawn(PathParser().parsePathString(it.pa
 
 internal class DrawnPart(val part: Part) { val pieces = part.pieces.drawn() }
 
-internal class BuddyShapes(buddy: Buddy) {
+internal class BuddyShapes private constructor(private val buddy: Buddy) {
+    companion object {
+        private val known = ConcurrentHashMap<Buddy, BuddyShapes>()
+
+        /** Reading a character's outlines takes longer than a frame, so each is read once and kept. */
+        fun of(buddy: Buddy): BuddyShapes = known.getOrPut(buddy) { BuddyShapes(buddy) }
+
+        /** Reads all of them away from the screen, so none holds up the first page it's on. */
+        suspend fun warm() = withContext(Dispatchers.Default) { Buddy.entries.forEach { ensureActive(); of(it) } }
+    }
+
     val body: BuddyBody = BuddyArt.of(buddy)
     val look: Look = BuddyLooks.of(buddy)
     private val front = body.body.drawn()
@@ -95,7 +115,16 @@ internal class BuddyShapes(buddy: Buddy) {
     /** The highest point of its body. */
     val top = front.minOf { it.path.getBounds().top - (it.line?.width ?: 0f) / 2 }
 
-    fun DrawScope.body() { draw(front); draw(cheeks) }
+    /**
+     * The body never changes shape, only where it is, so it's drawn once at the size it's shown and that picture is moved about.
+     * It's many outlines on top of each other, and drawing them all again was most of the work in a frame.
+     */
+    fun DrawScope.body(scale: Float) {
+        val side = ceil((100f + ROOM * 2) * scale).toInt()
+        if (side < 1) return
+        val picture = pictures.get(Triple(buddy, side, "body")) { picture(side, scale) { draw(front); draw(cheeks) } }
+        scale(1f / scale, Offset.Zero) { translate(-ROOM * scale, -ROOM * scale) { drawImage(picture, filterQuality = FilterQuality.Medium) } }
+    }
     fun DrawScope.held() { held?.let { draw(it) } }
     val holding get() = held != null
     /** What it holds is to its right, so it stands a little to the left to keep the two in the middle. */
@@ -117,11 +146,38 @@ val LocalBuddyAct = staticCompositionLocalOf<BuddyAct?> { null }
 fun BuddyView(
     buddy: Buddy, size: Dp, modifier: Modifier = Modifier, mood: Mood = Mood.HAPPY, still: Boolean = false, shadow: Boolean = true, headphones: Boolean = false, act: BuddyAct? = LocalBuddyAct.current, calm: Boolean = false,
 ) {
-    val shapes = remember(buddy) { BuddyShapes(buddy) }
+    val shapes = remember(buddy) { BuddyShapes.of(buddy) }
     val turn = if (still || rememberReduceMotion()) null
     else rememberInfiniteTransition("buddy").animateFloat(0f, 1f, infiniteRepeatable(tween(TURN_MS, easing = LinearEasing), RepeatMode.Restart), "turn")
-    Canvas(modifier.size(size).clearAndSetSemantics {}) { drawBuddy(shapes, mood, act ?: BuddyAct.of(mood), turn?.value, shadow, headphones, calm) }
+    val does = act ?: BuddyAct.of(mood)
+    Canvas(modifier.size(size).clearAndSetSemantics {}) {
+        if (turn != null) return@Canvas drawBuddy(shapes, mood, does, turn.value, shadow, headphones, calm)
+        // Standing still it's one picture, however many of them there are on the page.
+        val scale = this.size.width / 100f
+        val side = ceil((100f + ROOM * 2) * scale).toInt()
+        val picture = pictures.get(Triple(buddy, side, "$mood $does $shadow $headphones $calm")) { picture(side, scale) { drawBuddy(shapes, mood, does, null, shadow, headphones, calm, by = 1f, pixels = scale) } }
+        drawImage(picture, Offset(-ROOM * scale, -ROOM * scale))
+    }
 }
+
+/** Room round a character's square for what sticks out of it, in hundredths of its size. */
+private const val ROOM = 24f
+
+/** Pictures of characters, the ones used longest ago let go first. Only the main thread draws, so nothing else touches it. */
+private val pictures = object : LruCache<Triple<Buddy, Int, String>, ImageBitmap>(12 * 1024 * 1024) {
+    override fun sizeOf(key: Triple<Buddy, Int, String>, value: ImageBitmap) = value.width * value.height * 4
+}
+
+private inline fun LruCache<Triple<Buddy, Int, String>, ImageBitmap>.get(key: Triple<Buddy, Int, String>, make: () -> ImageBitmap): ImageBitmap = get(key) ?: make().also { put(key, it) }
+
+/** What [draws], in a character's own hundred by hundred, on a picture [side] pixels each way. */
+private fun DrawScope.picture(side: Int, scale: Float, draws: DrawScope.() -> Unit): ImageBitmap = ImageBitmap(side, side).also { image ->
+    CanvasDrawScope().draw(this, layoutDirection, Canvas(image), Size(side.toFloat(), side.toFloat())) { translate(ROOM * scale, ROOM * scale) { scale(scale, Offset.Zero) { draws() } } }
+}
+
+/** One outline used for everything drawn afresh each frame: it's drawn before the next one is made. */
+private val pen = Path()
+private inline fun outline(make: Path.() -> Unit): Path { pen.rewind(); pen.make(); return pen }
 
 private fun DrawScope.draw(pieces: List<Drawn>, fade: Float = 1f) = pieces.forEach { p -> if (p.line == null) drawPath(p.path, p.color, p.alpha * fade) else drawPath(p.path, p.color, p.alpha * fade, p.line) }
 
@@ -166,9 +222,9 @@ private fun own(move: Move, t: Float): Pose {
     val half = t * 2f % 1f
     return when (move) {
         Move.SWAY -> Pose(turned = wave(t, 2) * 3.6f, tall = 1f + wave(t, 4) * 0.012f, wide = 1f - wave(t, 4) * 0.01f)
-        Move.SQUASH -> { val d = ((half - COIN_LANDS) / 0.4f).coerceIn(0f, 1f); val s = if (half < COIN_LANDS) 0f else cos(d * 3f * PI.toFloat()) * (1f - d) * 0.11f; Pose(tall = 1f - s, wide = 1f + s * 0.8f) }
+        Move.SQUASH -> { val d = ((half - COIN_LANDS) / 0.4f).coerceIn(0f, 1f); val s = if (half < COIN_LANDS) 0f else sin(d * 3f * PI.toFloat()) * (1f - d) * 0.13f; Pose(tall = 1f - s, wide = 1f + s * 0.8f) }
         Move.FLOAT -> Pose(lift = 3.4f + wave(t, 2) * 3.4f, turned = wave(t + 0.08f, 2) * 4f, aside = wave(t, 1) * 2f)
-        Move.RATTLE -> { val loud = arch(half / 0.46f).takeIf { half < 0.46f } ?: 0f; Pose(turned = wave(t, 26) * 3.4f * loud, lift = loud * 1.6f, tall = 1f + wave(t, 2) * 0.01f) }
+        Move.RATTLE -> { val loud = arch(half / 0.46f).takeIf { half < 0.46f } ?: 0f; Pose(turned = wave(t, 14) * 3f * loud, lift = loud * 1.6f, tall = 1f + wave(t, 2) * 0.01f) }
         Move.HOP -> { val hops = half / 0.3f; val up = if (hops < 2f) arch(hops % 1f) else 0f; val land = if (hops < 2f) 0f else (1f - (hops - 2f)).coerceIn(0f, 1f) * 0.07f; Pose(lift = up * 7f, tall = 1f + up * 0.04f - land, wide = 1f - up * 0.03f + land) }
         Move.LEAN -> Pose(turned = wave(t, 1) * 6f, aside = wave(t, 1) * 2f, tall = 1f + wave(t, 4) * 0.012f)
         Move.ROLL -> Pose(turned = wave(t, 1) * 13f, aside = wave(t, 1) * 4f, lift = abs(wave(t, 1)) * 1f)
@@ -188,8 +244,10 @@ private fun cheering(kind: Int, t: Float): Pose {
     }
 }
 
-internal fun DrawScope.drawBuddy(shapes: BuddyShapes, mood: Mood, act: BuddyAct, turn: Float?, shadow: Boolean, headphones: Boolean, calm: Boolean = false) = scale(size.width / 100f, Offset.Zero) {
+internal fun DrawScope.drawBuddy(shapes: BuddyShapes, mood: Mood, act: BuddyAct, turn: Float?, shadow: Boolean, headphones: Boolean, calm: Boolean = false, by: Float = size.width / 100f, pixels: Float = by) = scale(by, Offset.Zero) {
     val b = shapes.body
+    // In pixels, so the picture of its body is as sharp as the rest, also when all of this goes into a picture.
+    val bodyScale = pixels * BODY
     val moving = turn != null && !calm
     // Standing still, it's caught at a good moment.
     val t = if (calm) STILL_AT else turn ?: STILL_AT
@@ -200,7 +258,7 @@ internal fun DrawScope.drawBuddy(shapes: BuddyShapes, mood: Mood, act: BuddyAct,
         act == BuddyAct.CHEER -> cheering(shapes.cheer, t)
         act == BuddyAct.HELLO -> Pose(turned = wave(t, 2) * 3f, lift = if (t < 0.2f) arch(t / 0.2f) * 5f else 0f)
         act == BuddyAct.DOZE -> Pose(turned = 3f + wave(t, 1) * 2.4f, tall = 1f + wave(t, 1) * 0.03f, wide = 1f - wave(t, 1) * 0.014f)
-        worried -> Pose(turned = wave(t, 18) * 1.1f, tall = 0.98f + wave(t, 2) * 0.01f)
+        worried -> Pose(turned = wave(t, 6) * 1.4f, tall = 0.98f + wave(t, 2) * 0.01f)
         else -> own(shapes.look.move, t)
     }
     if (shadow) { val w = 26f * (1f - pose.lift * 0.03f); drawOval(INK.copy(alpha = 0.13f), Offset(50f + shapes.shift - w, 93f), Size(w * 2, 5.6f)) }
@@ -212,7 +270,7 @@ internal fun DrawScope.drawBuddy(shapes: BuddyShapes, mood: Mood, act: BuddyAct,
         if (plays) with(shapes) { parts(true, t) }
         arm(shapes, left = true, act, seen, t, moving)
         if (!shapes.holding || !plays) arm(shapes, left = false, act, seen, t, moving)
-        with(shapes) { body() }
+        with(shapes) { body(bodyScale) }
         face(shapes, act, mood, turn ?: t, turn != null)
         if (headphones) headphones(b, shapes.top)
         if (plays) with(shapes) { parts(false, t) }
@@ -234,7 +292,7 @@ private fun DrawScope.legs(shapes: BuddyShapes, pose: Pose) {
         val x = 50f + side * 8.2f + pose.aside * 0.5f + shapes.shift
         val foot = 93f - tuck
         drawLine(shapes.leg, Offset(x, 78f - tuck), Offset(x, foot - 3f), 4.6f, StrokeCap.Round)
-        val shoe = Path().apply { moveTo(x - side * 3.6f, foot); quadraticTo(x - side * 3.8f, foot - 5.4f, x + side * 1f, foot - 5.4f); quadraticTo(x + side * 8.4f, foot - 5f, x + side * 8.4f, foot); close() }
+        val shoe = outline { moveTo(x - side * 3.6f, foot); quadraticTo(x - side * 3.8f, foot - 5.4f, x + side * 1f, foot - 5.4f); quadraticTo(x + side * 8.4f, foot - 5f, x + side * 8.4f, foot); close() }
         drawPath(shoe, SHOE)
         drawLine(LACE, Offset(x - side * 3.4f, foot + 0.4f), Offset(x + side * 8.2f, foot + 0.4f), 1.7f, StrokeCap.Round)
     }
@@ -258,7 +316,7 @@ private fun DrawScope.arm(shapes: BuddyShapes, left: Boolean, act: BuddyAct, moo
     rotate(swing, Offset(from, b.armY)) {
         val hand = if (up) Offset(out, b.armY - 16f) else Offset(out - side, b.armY + 11f)
         if (holds) translate(hand.x, hand.y) { with(shapes) { held() } }
-        drawPath(Path().apply {
+        drawPath(outline {
             moveTo(from - side * 2f, b.armY)
             if (up) quadraticTo(out + side, b.armY - 3f, hand.x, hand.y) else quadraticTo(out, b.armY + 1f, hand.x, hand.y)
         }, shapes.limb, style = Stroke(5f, cap = StrokeCap.Round, join = StrokeJoin.Round))
@@ -280,7 +338,7 @@ private fun glance(t: Float): Float = when {
 private fun DrawScope.face(shapes: BuddyShapes, act: BuddyAct, mood: Mood, t: Float, moving: Boolean) {
     val b = shapes.body
     scale(shapes.look.face, Offset(50f, (b.eyeY + b.mouthY) / 2)) {
-        fun line(width: Float = 2.2f, color: Color = INK, make: Path.() -> Unit) = drawPath(Path().apply(make), color, style = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        fun line(width: Float = 2.2f, color: Color = INK, make: Path.() -> Unit) = drawPath(outline(make), color, style = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round))
         val y = b.eyeY - 0.6f; val m = b.mouthY + 3f
         val asleep = act == BuddyAct.DOZE
         val glad = act == BuddyAct.CHEER
@@ -324,9 +382,9 @@ private fun DrawScope.face(shapes: BuddyShapes, act: BuddyAct, mood: Mood, t: Fl
                 // Opens a little wider as it goes, as if it's talking to you.
                 val open = if (glad) 1.25f else if (moving) 1f + wave(t, 3) * 0.12f else 1f
                 scale(1f, open, Offset(50f, m)) {
-                    drawPath(Path().apply { moveTo(43.4f, m); quadraticTo(50f, m + 1.8f, 56.6f, m - 0.4f); quadraticTo(56.2f, m + 8f, 50f, m + 8f); quadraticTo(44f, m + 8f, 43.4f, m); close() }, MOUTH)
-                    drawPath(Path().apply { moveTo(44.3f, m + 0.4f); quadraticTo(50f, m + 2f, 55.8f, m + 0.1f); lineTo(55.4f, m + 2.3f); quadraticTo(50f, m + 4f, 44.8f, m + 2.5f); close() }, Color.White)
-                    drawPath(Path().apply { moveTo(46.4f, m + 6f); quadraticTo(50f, m + 3.4f, 53.6f, m + 6f); quadraticTo(50f, m + 8.8f, 46.4f, m + 6f); close() }, TONGUE)
+                    drawPath(outline { moveTo(43.4f, m); quadraticTo(50f, m + 1.8f, 56.6f, m - 0.4f); quadraticTo(56.2f, m + 8f, 50f, m + 8f); quadraticTo(44f, m + 8f, 43.4f, m); close() }, MOUTH)
+                    drawPath(outline { moveTo(44.3f, m + 0.4f); quadraticTo(50f, m + 2f, 55.8f, m + 0.1f); lineTo(55.4f, m + 2.3f); quadraticTo(50f, m + 4f, 44.8f, m + 2.5f); close() }, Color.White)
+                    drawPath(outline { moveTo(46.4f, m + 6f); quadraticTo(50f, m + 3.4f, 53.6f, m + 6f); quadraticTo(50f, m + 8.8f, 46.4f, m + 6f); close() }, TONGUE)
                 }
             }
         }
@@ -340,7 +398,7 @@ private const val EYE_TALL = 6.8f
 private fun DrawScope.sweat(b: BuddyBody, t: Float) {
     val u = t * 2f % 1f
     val x = b.rightEye + 12.6f; val y = b.eyeY - 10f + u * u * 14f
-    drawPath(Path().apply { moveTo(x, y - 4f); cubicTo(x + 2f, y - 1f, x + 2.8f, y, x + 2.8f, y + 1.4f); cubicTo(x + 2.8f, y + 5f, x - 2.8f, y + 5f, x - 2.8f, y + 1.4f); cubicTo(x - 2.8f, y, x - 2f, y - 1f, x, y - 4f); close() }, Color(0xFF7CC6F2), arch(u))
+    drawPath(outline { moveTo(x, y - 4f); cubicTo(x + 2f, y - 1f, x + 2.8f, y, x + 2.8f, y + 1.4f); cubicTo(x + 2.8f, y + 5f, x - 2.8f, y + 5f, x - 2.8f, y + 1.4f); cubicTo(x - 2.8f, y, x - 2f, y - 1f, x, y - 4f); close() }, Color(0xFF7CC6F2), arch(u))
 }
 
 private val PARTY = listOf(Color(0xFFB9DD45), Color(0xFFF3C23F), Color(0xFFEF6F7E), Color(0xFF7C6BD6), Color(0xFF5AB0E6))
@@ -364,7 +422,7 @@ private fun DrawScope.headphones(b: BuddyBody, top: Float) {
     // A tall character wears the band across its forehead.
     val over = maxOf(top - 2f, b.eyeY - 30f)
     val left = b.leftArm + 1f; val right = b.rightArm - 1f
-    val band = Path().apply { moveTo(left, y); cubicTo(left, over - (y - over) * 0.33f, right, over - (y - over) * 0.33f, right, y) }
+    val band = outline { moveTo(left, y); cubicTo(left, over - (y - over) * 0.33f, right, over - (y - over) * 0.33f, right, y) }
     drawPath(band, BAND, style = Stroke(6f, cap = StrokeCap.Round))
     drawPath(band, SHINE, style = Stroke(2f, cap = StrokeCap.Round))
     for ((x, side) in listOf(left to -1f, right to 1f)) {
@@ -379,7 +437,7 @@ private fun DrawScope.snore(t: Float, moving: Boolean) {
         val at = if (moving) (t * 1f + i / 3f) % 1f else 0.25f + i * 0.25f
         val s = 3f + at * 4.6f; val x = 76f + at * 15f; val y = 34f - at * 32f
         val alpha = if (moving) sin(at * PI.toFloat()) else 0.9f
-        drawPath(Path().apply { moveTo(x, y); lineTo(x + s, y); lineTo(x, y + s); lineTo(x + s, y + s) }, Color(0xFF8B9382), alpha, Stroke(2f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawPath(outline { moveTo(x, y); lineTo(x + s, y); lineTo(x, y + s); lineTo(x + s, y + s) }, Color(0xFF8B9382), alpha, Stroke(2f, cap = StrokeCap.Round, join = StrokeJoin.Round))
     }
 }
 
@@ -400,17 +458,19 @@ fun SceneBuddy(scene: Scene, size: Dp = 82.dp, modifier: Modifier = Modifier, sh
     BuddyView(who, size, modifier, cue?.mood ?: scene.mood, shadow = shadow, act = cue?.act ?: scene.act)
 }
 
-/** Whoever suits the page, at the end of its title row. Taller than the row, so it hangs over a little instead of pushing the page down. */
+/** Whoever suits the page, at the end of its title row. Taller than the row, so it hangs over a little instead of pushing the page down.
+ * It goes up with the page as you scroll. Where the title stays put, [scrolled] says how far the rest has gone. */
 @Composable
-fun TitleBuddy(scene: Scene, size: Dp = 62.dp) {
+fun TitleBuddy(scene: Scene, size: Dp = 62.dp, buddy: Buddy? = null, scrolled: (() -> Int)? = null) {
     val casting = LocalCasting.current
     val cue = casting.at(scene)
-    val buddy = LocalBuddy.current.at(scene, casting) ?: return
+    val choice = LocalBuddy.current
+    val who = choice.at(scene, casting)?.let { if (choice.others) buddy ?: it else it } ?: return
     LocalSeat.current?.title()
     val peek = LocalPeek.current
     BuddyView(
         // As it comes up to look over the sheet's edge it leaves its place here, so there's only ever one of it.
-        buddy, size, Modifier.graphicsLayer { if (peek != null) alpha = 1f - (peek.share * 5f).coerceIn(0f, 1f) }.layout { measurable, _ ->
+        who, size, (if (scrolled != null) Modifier.scrollsAway(scrolled) else Modifier.rides()).graphicsLayer { if (peek != null) alpha = 1f - (peek.share * 5f).coerceIn(0f, 1f) }.layout { measurable, _ ->
             val high = size.roundToPx()
             val row = 44.dp.roundToPx()
             val placed = measurable.measure(Constraints.fixed(high, high))

@@ -143,6 +143,7 @@ fun ActivityScreen(
                     Icon(LeftoverIcons.ChevronDown, null, tint = c.muted, modifier = Modifier.size(14.dp))
                 }
                 androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                app.leftover.ui.components.TitleBuddy(app.leftover.domain.Scene.MONEY)
                 // With nothing here yet, there's nothing to search or narrow down.
                 if (snapshot.transactions.isNotEmpty()) IconTile(if (searching) LeftoverIcons.Close else LeftoverIcons.Search, { if (searching) closeSearch() else { searching = true; typeNow = true } }, if (searching) "Close search" else "Search entries")
             }
@@ -429,7 +430,7 @@ internal fun CycleSheet(open: Boolean, snapshot: Snapshot, back: Int, onPick: (I
         (1..12).associateWith { m -> CyclePages.backTo(java.time.YearMonth.of(year, m), now)?.let { snapshot.ledger.totalSpent(CyclePages.of(now, payday, it)) } }
     }
     SheetTitle("Choose a month", onDismiss)
-    if (payday > 1) Text("Each one runs from payday to payday, starting on the ${UiFormat.ordinal(payday)}.", style = Type.caption, color = c.muted, modifier = Modifier.padding(top = 2.dp))
+    if (payday > 1) Text("Each one runs from payday to payday, starting on the ${if (payday >= 29) app.leftover.domain.Payday.name(payday).lowercase() + " of the month" else UiFormat.ordinal(payday)}.", style = Type.caption, color = c.muted, modifier = Modifier.padding(top = 2.dp))
     Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         app.leftover.ui.components.MonthArrow("Earlier year", back = true, enabled = true) { year-- }
         Text("$year", style = Type.bodyStrong, color = c.ink, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.weight(1f))

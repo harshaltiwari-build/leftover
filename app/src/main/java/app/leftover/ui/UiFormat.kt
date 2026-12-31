@@ -13,6 +13,7 @@ object UiFormat {
     fun ordinal(day: Int): String = "$day" + if (day in 11..13) "th" else when (day % 10) { 1 -> "st"; 2 -> "nd"; 3 -> "rd"; else -> "th" }
 
     private val weekdayDayMonth = DateTimeFormatter.ofPattern("EEE d MMM")
+    private val weekdayDate = DateTimeFormatter.ofPattern("EEE d MMM", java.util.Locale.ENGLISH)
     private val dayMonth = DateTimeFormatter.ofPattern("d MMM")
     private val dayMonthYear = DateTimeFormatter.ofPattern("d MMM yyyy")
     private val time = DateTimeFormatter.ofPattern("h:mm a")
@@ -51,6 +52,9 @@ object UiFormat {
     fun spentSince(cycle: app.leftover.domain.PayCycle): String = if (cycle.start.dayOfMonth == 1) "Spent this month" else "Spent since payday"
 
     fun dayMonth(date: LocalDate): String = date.format(dayMonth)
+
+    /** "Fri 29 Jan", where which day of the week it is matters. */
+    fun weekdayDate(date: LocalDate): String = date.format(weekdayDate)
 
     /** The heading over a month of entries: "This month", "October", or "October 2025" once the year is another one. */
     fun month(date: LocalDate, today: LocalDate): String = when {
