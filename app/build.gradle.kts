@@ -23,8 +23,8 @@ android {
         applicationId = "io.github.harshaltiwari.leftover"
         minSdk = 26
         targetSdk = 37
-        versionCode = 24
-        versionName = "0.13.4"
+        versionCode = 25
+        versionName = "0.14.0"
         // Text recognition is native code. Phones are ARM; leaving out x86 keeps about 16 MB out of the APK.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

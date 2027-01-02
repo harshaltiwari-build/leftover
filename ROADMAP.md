@@ -150,6 +150,8 @@ Opening animation, onboarding, Home, Quick add, Activity, Accounts, Budgets, Goa
 - [x] **A way to the web app from the Android app**: a row in Settings, and Open and Share link buttons on the Sync page.
 - [x] **One character on every main page**, going up with the page as you scroll, and drawn from a saved picture so it stays smooth.
 - [x] **A real last working day**: payday can be the last weekday of each month, worked out month by month, on Android and the web. Bank holidays aren't counted.
+- [x] **Your own names and the right time**: rename cards, accounts, cash, EMIs, trips, groups and templates, and put a time on every entry and split, on Android and the web.
+- [x] **Updates inside the app**: Today says when a new version is out. It's downloaded on a tap, checked for size, checksum and signing key, and Android asks before installing.
 
 ## Not built, on purpose or not yet
 
