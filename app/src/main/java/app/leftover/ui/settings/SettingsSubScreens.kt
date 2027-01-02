@@ -233,7 +233,9 @@ fun UpdatesScreen(
 ) {
     val c = Leftover.colors
     val context = LocalContext.current
-    LaunchedEffect(Unit) { if (update is app.leftover.update.UpdateState.Idle || update is app.leftover.update.UpdateState.UpToDate) onCheck() }
+    LaunchedEffect(Unit) { if (update is app.leftover.update.UpdateState.UpToDate) onCheck() }
+    // Also when the quiet daily check was already running as this opened: it ends without a word, so ask again for an answer.
+    LaunchedEffect(update is app.leftover.update.UpdateState.Idle) { if (update is app.leftover.update.UpdateState.Idle) onCheck() }
     fun mb(bytes: Long) = "%.1f".format(java.util.Locale.ENGLISH, bytes / 1_000_000.0)
     SubPage("Updates", onBack, "You have Leftover ${BuildConfig.VERSION_NAME}.", Scene.UPDATES) {
         Card(padding = PaddingValues(16.dp)) {

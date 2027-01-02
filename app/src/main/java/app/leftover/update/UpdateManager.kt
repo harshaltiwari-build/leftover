@@ -5,6 +5,7 @@ import kotlinx.coroutines.CancellationException
 import java.security.MessageDigest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -59,9 +60,10 @@ class UpdateManager(
         val t = now()
         // A clock set back in time shouldn't mean checking all the time.
         if (lastCheckAt > t || t - lastCheckAt < DAY_MS) return
-        if (!move({ it is UpdateState.Idle }, UpdateState.Checking)) return
+        if (!move({ it is UpdateState.Idle || it is UpdateState.UpToDate || (it is UpdateState.Failed && it.info == null) }, UpdateState.Checking)) return
+        // In the app's own scope: closing the screen halfway must not leave it "checking" for good.
+        scope.launch { runCheck(silent = true) }
         recordCheck(t)
-        runCheck(silent = true)
     }
 
     private suspend fun runCheck(silent: Boolean) {
@@ -87,17 +89,24 @@ class UpdateManager(
             _state.value = UpdateState.Downloading(info, 0, info.sizeBytes)
             info
         }
+        val before = job
         job = scope.launch {
             try {
+                // A cancelled download may still be tidying up after itself.
+                before?.join()
                 // Only ever one downloaded file around: clear anything from before.
                 dir.listFiles()?.forEach { it.delete() }
                 val file = source().download(offered, dir) { done, total -> move({ it is UpdateState.Downloading }, UpdateState.Downloading(offered, done, total)) }
+                ensureActive()
                 val problem = verify(file, offered)
+                ensureActive()
                 if (problem != null) {
                     file.delete()
                     _state.value = UpdateState.Failed(problem)
                 } else _state.value = UpdateState.Ready(offered, file)
             } catch (e: CancellationException) { throw e } catch (e: Exception) {
+                // A connection that only gives up after "Cancel" has nothing left to say.
+                ensureActive()
                 _state.value = UpdateState.Failed((e as? UpdateException)?.message ?: "The download failed.", offered)
             }
         }

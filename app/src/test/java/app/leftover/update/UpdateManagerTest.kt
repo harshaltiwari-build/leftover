@@ -7,6 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -206,5 +207,41 @@ class UpdateManagerTest {
         listOf("leftover-0.8.2.apk", "leftover-0.7.0.apk", "leftover-0.9.0.apk", "leftover-0.9.0.apk.part", "odd.txt").forEach { File(dir, it).writeText("x") }
         manager(fake()).sweep()
         assertEquals(listOf("leftover-0.9.0.apk"), dir.list()!!.toList())
+    }
+
+    @Test fun `closing the screen during the daily check doesn't leave it checking`() = runBlocking {
+        val m = manager(fake({ info("0.8.2") }))
+        val screen = CoroutineScope(Dispatchers.Default)
+        screen.launch { m.autoCheckIfDue(true, 0) { screen.cancel(); delay(1) } }
+        m.await { it is UpdateState.Idle && checks.get() == 1 }
+        m.check(); m.await { it is UpdateState.UpToDate }
+    }
+
+    @Test fun `the daily check still runs after one by hand`() = runBlocking {
+        var newest = info("0.8.2")
+        val m = manager(fake({ newest }))
+        m.check(); m.await { it is UpdateState.UpToDate }
+        newest = info("0.9.0")
+        m.autoCheckIfDue(true, 0) { }
+        m.await { it is UpdateState.Available }
+    }
+
+    @Test fun `a connection that gives up after cancelling doesn't disturb the next download`() {
+        val tries = AtomicInteger()
+        val m = manager(object : UpdateSource {
+            override suspend fun latest() = info("0.9.0")
+            override suspend fun download(info: ReleaseInfo, dir: File, onProgress: (Long, Long) -> Unit): File {
+                // The first ignores the cancel for a while, as a stalled read does, then tidies up and fails.
+                if (tries.incrementAndGet() == 1) { Thread.sleep(500); File(dir, info.apkName).delete(); throw UpdateException("The connection timed out.") }
+                dir.mkdirs(); return File(dir, info.apkName).apply { writeText("apk") }
+            }
+        })
+        m.check(); m.await { it is UpdateState.Available }
+        m.download(); while (tries.get() == 0) Thread.sleep(5)
+        m.cancel(); m.download()
+        m.await { it is UpdateState.Ready || it is UpdateState.Failed }
+        assertTrue("${m.state.value}", m.readyFile()?.exists() == true)
+        Thread.sleep(700)
+        assertTrue("${m.state.value}", m.state.value is UpdateState.Ready)
     }
 }
