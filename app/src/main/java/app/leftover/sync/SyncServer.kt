@@ -18,7 +18,7 @@ class Outgoing(val name: String, val base: Long, val blob: String)
 class Reply(val done: Map<String, Long>, val clash: List<Remote>, val epoch: String)
 data class SyncDevice(val id: String, val label: String, val seen: Long, val here: Boolean)
 
-/** The only thing in Leftover that goes online, and only once you've signed in to sync. */
+/** Sync's own connection, used only once you've signed in to it. The only other one is update/UpdateSource.kt. */
 class SyncServer(private val address: () -> String, private val agent: String) {
     private val base get() = address()
     @Volatile var token: String? = null

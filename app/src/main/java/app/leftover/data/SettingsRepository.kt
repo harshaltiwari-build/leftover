@@ -55,6 +55,11 @@ data class Settings(
     val backupFolder: String? = null,
     val backupEveryDays: Int = 7,
     val lastBackupAt: Long = 0,
+    /** Asking GitHub once a day whether there's a newer Leftover. */
+    val autoCheckUpdates: Boolean = true,
+    val lastUpdateCheckAt: Long = 0,
+    /** The newer version the last check found, if any. */
+    val updateWaiting: String? = null,
     val lastBackupError: String? = null,
     /** True black behind dark mode, for OLED screens. */
     val pureBlack: Boolean = false,
@@ -83,6 +88,8 @@ data class Settings(
     /** Pages that still have to explain themselves, by [app.leftover.domain.TipPage] name. Filled when setup ends, or when you ask for the tips again. */
     val tipsLeft: Set<String> = emptySet(),
 ) {
+    /** The newer version waiting to be installed. Nothing once it's the one you have. */
+    val newVersion: String? get() = updateWaiting?.takeIf { app.leftover.update.AppUpdate.isNewer(app.leftover.BuildConfig.VERSION_NAME, it) }
     val hasPin: Boolean get() = pinHash != null && pinSalt != null
     val backupProtected: Boolean get() = backupSalt != null && backupWrappedKey != null
 }
@@ -120,6 +127,9 @@ class SettingsRepository(context: Context, private val store: DataStore<Preferen
         val backupFolder = stringPreferencesKey("backup_folder")
         val backupEveryDays = intPreferencesKey("backup_every_days")
         val lastBackupAt = longPreferencesKey("last_backup_at")
+        val autoCheckUpdates = booleanPreferencesKey("auto_check_updates_2")
+        val lastUpdateCheckAt = longPreferencesKey("last_update_check_at")
+        val updateWaiting = stringPreferencesKey("update_waiting")
         val lastBackupError = stringPreferencesKey("last_backup_error")
         val pureBlack = booleanPreferencesKey("pure_black")
         val buddy = stringPreferencesKey("buddy")
@@ -169,6 +179,9 @@ class SettingsRepository(context: Context, private val store: DataStore<Preferen
         backupFolder = this[Keys.backupFolder],
         backupEveryDays = this[Keys.backupEveryDays] ?: 7,
         lastBackupAt = this[Keys.lastBackupAt] ?: 0L,
+        autoCheckUpdates = this[Keys.autoCheckUpdates] ?: true,
+        lastUpdateCheckAt = this[Keys.lastUpdateCheckAt] ?: 0L,
+        updateWaiting = this[Keys.updateWaiting],
         lastBackupError = this[Keys.lastBackupError],
         pureBlack = this[Keys.pureBlack] ?: false,
         company = app.leftover.domain.BuddyChoice(
@@ -297,6 +310,9 @@ class SettingsRepository(context: Context, private val store: DataStore<Preferen
     suspend fun finishTips(page: String) = store.edit { it[Keys.tipsLeft] = it[Keys.tipsLeft].orEmpty() - page }
     suspend fun setPureBlack(value: Boolean) = store.edit { it[Keys.pureBlack] = value }
     suspend fun setDailyLog(value: Boolean) = store.edit { it[Keys.dailyLog] = value }
+    suspend fun setAutoCheckUpdates(value: Boolean) = store.edit { it[Keys.autoCheckUpdates] = value }
+    suspend fun setLastUpdateCheckAt(at: Long) = store.edit { it[Keys.lastUpdateCheckAt] = at }
+    suspend fun setUpdateWaiting(version: String?) = store.edit { if (version == null) it.remove(Keys.updateWaiting) else it[Keys.updateWaiting] = version }
     suspend fun setBackupReminder(value: Boolean) = store.edit { it[Keys.backupReminder] = value }
     suspend fun setPin(hash: String?, salt: String?) = store.edit {
         if (hash == null || salt == null) { it.remove(Keys.pinHash); it.remove(Keys.pinSalt) } else { it[Keys.pinHash] = hash; it[Keys.pinSalt] = salt }

@@ -69,6 +69,7 @@ class MainActivity : FragmentActivity() {
     override fun onStart() {
         super.onStart()
         viewModel.onBackInApp()
+        viewModel.onShown(this)
         // An exported CSV only needs to exist while the share sheet is open.
         java.io.File(cacheDir, "leftover-export.csv").delete()
         java.io.File(cacheDir, "leftover-export.xlsx").delete()

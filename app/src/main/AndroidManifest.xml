@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Only for Sync, and only after you sign in to it. Everything else works without a connection. See sync/SyncServer.kt. -->
+    <!-- For Sync, only after you sign in to it, and for new versions of Leftover. Everything else works without a connection. See sync/SyncServer.kt and update/UpdateSource.kt. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Hands a new version of Leftover, downloaded and checked, to Android's own installer. Android asks you first, every time. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Voice entry. Asked only when you tap the mic; typing an entry works without it. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 

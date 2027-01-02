@@ -208,7 +208,7 @@ object FeatureIcons {
             "App lock" to LeftoverIcons.Lock, "Hide balance" to LeftoverIcons.EyeOff, "Permissions" to LeftoverIcons.Shield,
             "Sync" to LeftoverIcons.Transfer, "Web app" to LeftoverIcons.Laptop, "Rules and other apps" to LeftoverIcons.List, "Payment screenshots" to LeftoverIcons.Image, "Storage and backup" to LeftoverIcons.File,
             "Bring in your history" to LeftoverIcons.Import, "Delete all data" to LeftoverIcons.Trash,
-            "How Leftover works" to LeftoverIcons.Cap, "Website and updates" to LeftoverIcons.Globe, "About Leftover" to LeftoverIcons.Info,
+            "How Leftover works" to LeftoverIcons.Cap, "Updates" to LeftoverIcons.Download, "Website" to LeftoverIcons.Globe, "About Leftover" to LeftoverIcons.Info,
         )
     }
 }

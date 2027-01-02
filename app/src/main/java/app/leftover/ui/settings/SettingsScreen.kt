@@ -97,6 +97,7 @@ data class SettingsActions(
     val onOpenAccounts: () -> Unit,
     val onOpenCharacters: () -> Unit = {},
     val onOpenTour: () -> Unit = {},
+    val onOpenUpdates: () -> Unit = {},
     val onOpenRecurring: () -> Unit = {},
     val onOpenGoals: () -> Unit = {},
     val onOpenCategories: () -> Unit,
@@ -221,7 +222,8 @@ fun SettingsScreen(snapshot: Snapshot, actions: SettingsActions, sync: app.lefto
         Column {
             RowsCard(
                 { PlainRow(icons.getValue("How Leftover works"), "How Leftover works", actions.onOpenTour, helper = "The tour, and the tips on each page") },
-                { PlainRow(icons.getValue("Website and updates"), "Website and updates", { openWebsite(context) }, helper = "Opens in your browser", trailing = LeftoverIcons.Out) },
+                { PlainRow(icons.getValue("Updates"), "Updates", actions.onOpenUpdates, helper = s.newVersion?.let { "Leftover $it is out" } ?: "You have ${BuildConfig.VERSION_NAME}", value = if (s.newVersion != null) "New" else null) },
+                { PlainRow(icons.getValue("Website"), "Website", { openWebsite(context) }, helper = "Opens in your browser", trailing = LeftoverIcons.Out) },
                 { PlainRow(icons.getValue("About Leftover"), "About Leftover", actions.onOpenAbout, helper = "Licence, source code and credits") },
             )
             Text(

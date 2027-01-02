@@ -39,6 +39,7 @@ enum class Scene(val buddy: Buddy, val mood: Mood, /** Lives at the top of a pag
     ABOUT(Buddy.DIYA, Mood.HAPPY, true),
     OTHER_APPS(Buddy.RING, Mood.HAPPY, true),
     AUTOPAY(Buddy.AUTO, Mood.HAPPY, true),
+    UPDATES(Buddy.CYLINDER, Mood.HAPPY, true),
 
     // Money
     NO_ENTRIES(Buddy.KHATA, Mood.HAPPY),

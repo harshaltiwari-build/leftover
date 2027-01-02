@@ -12,6 +12,14 @@ import androidx.work.testing.WorkManagerTestInitHelper
 class TestLeftoverApp : LeftoverApp() {
     // Never the real service: nowhere at all, unless a test runs a server of its own.
     override val syncAddress get() = syncServer
+    // Nor GitHub: nothing newer, unless a test says so.
+    init {
+        updateSource = object : app.leftover.update.UpdateSource {
+            override suspend fun latest() = null
+            override suspend fun download(info: app.leftover.update.ReleaseInfo, dir: java.io.File, onProgress: (Long, Long) -> Unit) = throw app.leftover.update.UpdateException("Not in tests")
+        }
+    }
+
     override fun onCreate() {
         WorkManagerTestInitHelper.initializeTestWorkManager(this, Configuration.Builder().setMinimumLoggingLevel(Log.WARN).setExecutor(SynchronousExecutor()).build())
         super.onCreate()

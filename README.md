@@ -101,7 +101,7 @@ Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first; the sh
 
 ## Privacy
 
-The Android app goes online only for Sync, and only after you sign in to it. Synced entries are encrypted on your device with a key made from your password, so the server can't read them. Without Sync, your entries leave the phone only if you export or back them up yourself. The full list of permissions and why each exists is in [PRIVACY.md](PRIVACY.md).
+The Android app goes online for two things: Sync, only after you sign in to it, and a once-a-day look at this page for a new version, which sends nothing about you and can be switched off. Synced entries are encrypted on your device with a key made from your password, so the server can't read them. Without Sync, your entries leave the phone only if you export or back them up yourself. The full list of permissions and why each exists is in [PRIVACY.md](PRIVACY.md).
 
 ## License
 

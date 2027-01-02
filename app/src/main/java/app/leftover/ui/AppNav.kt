@@ -295,6 +295,7 @@ fun AppNav(viewModel: AppViewModel) {
                         onAddBalance = addBalance,
                         onOpenRecap = { nav.navigate(Routes.RECAP) },
                         onOpenTimeline = { nav.navigate(Routes.TIMELINE) },
+                        newVersion = data.settings.newVersion, onOpenUpdates = { nav.navigate(Routes.UPDATES) },
                         onOpenProfile = { nav.navigate(Routes.SETTINGS) },
                         onOpenSplit = { nav.switchTab(Routes.SPLIT) },
                         onOpenMandates = { nav.navigate(Routes.MANDATES) },
@@ -604,7 +605,7 @@ fun AppNav(viewModel: AppViewModel) {
                             onOpenCategories = { nav.navigate(Routes.CATEGORIES) },
                             onSetPayday = viewModel::setPaydayDay, onOpenRhythm = { nav.navigate(Routes.RHYTHM) }, onOpenOtherApps = { nav.navigate(Routes.OTHER_APPS) }, onOpenReminders = { nav.navigate(Routes.REMINDERS) },
                             onOpenLock = { nav.navigate(Routes.LOCK) }, onOpenBackup = { nav.navigate(Routes.BACKUP) }, onOpenImport = { nav.navigate(Routes.IMPORT_CSV) },
-                            onOpenPrivacy = { nav.navigate(Routes.PRIVACY) }, onOpenAppearance = { nav.navigate(Routes.APPEARANCE) }, onOpenAbout = { nav.navigate(Routes.ABOUT) },
+                            onOpenPrivacy = { nav.navigate(Routes.PRIVACY) }, onOpenAppearance = { nav.navigate(Routes.APPEARANCE) }, onOpenAbout = { nav.navigate(Routes.ABOUT) }, onOpenUpdates = { nav.navigate(Routes.UPDATES) },
                             onOpenDelete = { nav.navigate(Routes.DELETE) }, onOpenCharacters = { nav.navigate(Routes.CHARACTERS) }, onOpenTour = { nav.navigate(Routes.TOUR) },
                             onOpenSync = { nav.navigate(Routes.SYNC) },
                         ),
@@ -627,6 +628,14 @@ fun AppNav(viewModel: AppViewModel) {
                 }
                 composable(Routes.RHYTHM) { MoneyRhythmScreen(data, onBack = { nav.back() }, onSetPayday = viewModel::setPaydayDay, onSetIncome = viewModel::setIncome, onSetIrregular = viewModel::setIrregularIncome) }
                 composable(Routes.APPEARANCE) { AppearanceScreen(data, onBack = { nav.back() }, onSetTheme = viewModel::setThemeMode, onSetVoiceLanguage = viewModel::setVoiceLanguage, onSetPureBlack = viewModel::setPureBlack, onSetAccent = viewModel::setAccent) }
+                composable(Routes.UPDATES) {
+                    val update by viewModel.updateState.collectAsState()
+                    val context = androidx.compose.ui.platform.LocalContext.current
+                    app.leftover.ui.settings.UpdatesScreen(
+                        update, data.settings.autoCheckUpdates, onBack = { nav.back() }, onCheck = viewModel::checkForUpdates, onDownload = viewModel::downloadUpdate,
+                        onCancel = viewModel::cancelUpdate, onInstall = { viewModel.installUpdate(context) }, onAutoCheck = viewModel::setAutoCheckUpdates,
+                    )
+                }
                 composable(Routes.PRIVACY) { PrivacyScreen(onBack = { nav.back() }) }
                 composable(Routes.ABOUT) { AboutScreen(onBack = { nav.back() }) }
                 composable(Routes.DELETE) {

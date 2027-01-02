@@ -29,6 +29,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -221,6 +222,73 @@ fun AppearanceScreen(
     }
 }
 
+/**
+ * New versions, from Leftover's page on GitHub. Opening this looks for one. A file is only offered for installing once its
+ * size, checksum and signature are right, and Android asks before anything is installed.
+ */
+@Composable
+fun UpdatesScreen(
+    update: app.leftover.update.UpdateState, autoCheck: Boolean, onBack: () -> Unit,
+    onCheck: () -> Unit, onDownload: () -> Unit, onCancel: () -> Unit, onInstall: () -> Unit, onAutoCheck: (Boolean) -> Unit,
+) {
+    val c = Leftover.colors
+    val context = LocalContext.current
+    LaunchedEffect(Unit) { if (update is app.leftover.update.UpdateState.Idle || update is app.leftover.update.UpdateState.UpToDate) onCheck() }
+    fun mb(bytes: Long) = "%.1f".format(java.util.Locale.ENGLISH, bytes / 1_000_000.0)
+    SubPage("Updates", onBack, "You have Leftover ${BuildConfig.VERSION_NAME}.", Scene.UPDATES) {
+        Card(padding = PaddingValues(16.dp)) {
+            when (update) {
+                is app.leftover.update.UpdateState.Idle, is app.leftover.update.UpdateState.Checking -> Text("Looking for a newer version…", style = Type.bodyExtra, color = c.ink)
+                is app.leftover.update.UpdateState.UpToDate -> {
+                    Text("You have the newest version", style = Type.bodyExtra, color = c.ink)
+                    LButton("Check again", onCheck, Modifier.padding(top = 14.dp), kind = ButtonKind.Outline, height = 48.dp)
+                }
+                is app.leftover.update.UpdateState.Available -> {
+                    Text("Leftover ${update.info.version} is out", style = Type.bodyExtra, color = c.ink)
+                    WhatsNew(update.info.notes)
+                    LButton("Download · ${mb(update.info.sizeBytes)} MB", onDownload, Modifier.padding(top = 14.dp))
+                }
+                is app.leftover.update.UpdateState.Downloading -> {
+                    Text("Downloading Leftover ${update.info.version}", style = Type.bodyExtra, color = c.ink)
+                    app.leftover.ui.components.ProgressBar(if (update.total > 0) update.done.toFloat() / update.total else 0f, Modifier.padding(top = 14.dp), color = c.lime)
+                    Text("${mb(update.done)} of ${mb(update.total)} MB", style = Type.small, color = c.muted, modifier = Modifier.padding(top = 8.dp))
+                    LButton("Cancel", onCancel, Modifier.padding(top = 14.dp), kind = ButtonKind.Outline, height = 48.dp)
+                }
+                is app.leftover.update.UpdateState.Ready -> {
+                    Text("Leftover ${update.info.version} is ready", style = Type.bodyExtra, color = c.ink)
+                    Text("It was downloaded and checked. Android asks you to confirm, then Leftover closes for a moment. Your entries stay as they are.", style = Type.caption, color = c.muted, modifier = Modifier.padding(top = 6.dp))
+                    WhatsNew(update.info.notes)
+                    LButton("Install", onInstall, Modifier.padding(top = 14.dp))
+                }
+                is app.leftover.update.UpdateState.Failed -> {
+                    Text(if (update.canRetryDownload) "The download didn't finish" else "Couldn't look for updates", style = Type.bodyExtra, color = c.ink)
+                    Text(update.message, style = Type.caption, color = c.emberText, modifier = Modifier.padding(top = 6.dp))
+                    LButton("Try again", if (update.canRetryDownload) onDownload else onCheck, Modifier.padding(top = 14.dp))
+                }
+            }
+        }
+        Column {
+            app.leftover.ui.components.ToggleRow("Look for updates once a day", "Shows a line on Today when there's a new version. Nothing is downloaded until you tap.", autoCheck, onAutoCheck)
+            Divider()
+            About("Where they come from", "Leftover's own page on GitHub. Only the version number is asked for; nothing about you or your money is sent. Tap to see the website.") { openWebsite(context) }
+        }
+    }
+}
+
+@Composable
+private fun WhatsNew(notes: String) {
+    val c = Leftover.colors
+    val lines = remember(notes) { app.leftover.update.AppUpdate.highlights(notes) }
+    if (lines.isNotEmpty()) Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        lines.forEach { line ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("•", style = Type.caption, color = c.muted)
+                Text(line, style = Type.caption, color = c.ink, modifier = Modifier.weight(1f))
+            }
+        }
+    }
+}
+
 /** What Leftover is and isn't allowed to do on this phone, read live from Android. */
 @Composable
 fun PrivacyScreen(onBack: () -> Unit) {
@@ -229,7 +297,9 @@ fun PrivacyScreen(onBack: () -> Unit) {
     fun granted(permission: String) = ContextCompat.checkSelfPermission(context, permission) == android.content.pm.PackageManager.PERMISSION_GRANTED
     var mic by remember { mutableStateOf(granted(Manifest.permission.RECORD_AUDIO)) }
     var notifications by remember { mutableStateOf(Build.VERSION.SDK_INT < 33 || granted(Manifest.permission.POST_NOTIFICATIONS)) }
+    var installs by remember { mutableStateOf(app.leftover.update.UpdateInstaller.allowed(context)) }
     LifecycleResumeEffect(Unit) {
+        installs = app.leftover.update.UpdateInstaller.allowed(context)
         mic = granted(Manifest.permission.RECORD_AUDIO)
         notifications = Build.VERSION.SDK_INT < 33 || granted(Manifest.permission.POST_NOTIFICATIONS)
         onPauseOrDispose { }
@@ -238,14 +308,16 @@ fun PrivacyScreen(onBack: () -> Unit) {
         Card(color = c.lavender, bordered = false, padding = PaddingValues(16.dp)) {
             Text("Your entries stay on this phone unless you sync", style = Type.bodyExtra, color = c.lavenderInk)
             Text(
-                "Leftover goes online only for Sync, and only after you sign in to it. Until then it makes no connection at all. The file your entries are kept in is encrypted, and synced entries are locked before they leave the phone. You can take any permission back in Android settings.",
+                "Leftover goes online for two things. Sync, only after you sign in to it. And updates: once a day it asks GitHub for the newest version number, and sends nothing about you or your money. You can switch that off in Settings → Updates. The file your entries are kept in is encrypted, and synced entries are locked before they leave the phone. You can take any permission back in Android settings.",
                 style = Type.caption, color = c.lavenderMuted, modifier = Modifier.padding(top = 6.dp),
             )
         }
         Column {
             Perm("Microphone", "Only while you tap Voice, to hear a spend you say aloud.", if (mic) "Allowed" else "Not allowed", mic)
             Divider()
-            Perm("Internet", "Only for Sync, once you've signed in. Android gives this to every app that asks, without a question.", "Only for Sync", true)
+            Perm("Internet", "For Sync once you've signed in, and to look for a new version of Leftover. Android gives this to every app that asks, without a question.", "Sync and updates", true)
+            Divider()
+            Perm("Install updates", "Only to hand a new version of Leftover to Android. Android asks you every time.", if (installs) "Allowed" else "Not allowed", installs)
             Divider()
             Perm("Notifications", "Shows the reminders you switch on.", if (notifications) "Allowed" else "Not allowed", notifications)
             Divider()
@@ -280,7 +352,7 @@ fun AboutScreen(onBack: () -> Unit) {
         val context = androidx.compose.ui.platform.LocalContext.current
         Column {
             // Opens in your browser, not inside Leftover.
-            About("Website and updates", "New versions are on $WEBSITE. Install one over this app and your data stays. Opens in your browser.") { openWebsite(context) }
+            About("Website", "$WEBSITE. Opens in your browser.") { openWebsite(context) }
             Divider()
             About("Licence", "GNU GPL v3. You can read, change and share it. The full text is the LICENSE file in the project.")
             Divider()
