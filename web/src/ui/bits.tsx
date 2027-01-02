@@ -25,6 +25,8 @@ export const Tile = ({ title, icon = 'other', color = 'grey' }: { title?: string
   const b = brandOf(title) ?? (icon.startsWith('brand:') ? brandByKey(icon.slice(6)) : undefined); if (b) return <BrandTile b={b} />
   return <span className="tile tint" style={{ '--t': TINT[color] ?? TINT.grey } as React.CSSProperties}><span aria-hidden="true">{pictureOf(title) ?? emojiFor(icon)}</span></span>
 }
+/** The time something happened. Empty is now. */
+export const Clock = ({ value, onChange }: { value: string; onChange: (v: string) => void }) => <Field label="Time"><input type="time" value={value} onChange={e => onChange(e.target.value)} /></Field>
 export const Face = ({ name, color }: { name: string; color?: string }) => <span className="tile letter" style={{ background: TINT[color ?? 'sky'] ?? TINT.sky }} aria-hidden="true">{[...name.trim()][0]?.toUpperCase() ?? '?'}</span>
 export const Buddy = ({ n, size = 74, yay }: { n: string; size?: number; yay?: boolean }) => { const [happy, set] = useState(!!yay); return <img className="who" src={`/who/${n}${happy ? '-yay' : ''}.webp`} width={size} height={size} alt="" onClick={() => { set(true); setTimeout(() => set(!!yay), 1400) }} style={{ objectFit: 'contain' }} /> }
 export const Money = ({ v, signed, paise }: { v: number; signed?: boolean; paise?: boolean }) => <span className="num">{rupees(v, { hidden: useApp().hidden, signed, paise })}</span>

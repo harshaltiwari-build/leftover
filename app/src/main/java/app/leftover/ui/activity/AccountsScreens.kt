@@ -250,7 +250,7 @@ fun AddAccountScreen(
             val label = defaults.getValue(type).second
             HeroForm(
                 name, { name = it.take(AccountForm.MAX_NAME); problem = null }, "Name", "Name this account",
-                balance, { balance = AccountForm.cleanAmount(it); problem = null }, label, if (balance.isEmpty()) "$label. Tap to set it." else label,
+                balance, { balance = AccountForm.cleanAmount(it); problem = null }, label, if (balance.isEmpty()) "$label. Tap to set it." else label, renames = existing != null,
             ) {
                 val bank = remember(name) { app.leftover.domain.Brands.find(name) }
                 if (bank != null) app.leftover.ui.components.BrandTile(bank, size = 44.dp) else IconBadge(type.icon(), Leftover.colors.track, Leftover.colors.ink, 44.dp)

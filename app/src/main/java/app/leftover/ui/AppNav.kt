@@ -331,7 +331,7 @@ fun AppNav(viewModel: AppViewModel) {
                         onAddTag = { viewModel.addTag(it, "lavender", null) },
                         onAddCategory = viewModel::addCategory,
                         onSaveTemplate = viewModel::addTemplate,
-                        onDeleteTemplate = viewModel::deleteTemplate,
+                        onDeleteTemplate = viewModel::deleteTemplate, onUpdateTemplate = viewModel::updateTemplate,
                         onOpenVoice = { nav.navigate(Routes.VOICE) { popUpTo(Routes.ADD_PATTERN) { inclusive = true } } },
                         onOpenImport = { nav.navigate(Routes.IMPORT_CSV) { popUpTo(Routes.ADD_PATTERN) { inclusive = true } } },
                         onAddAccount = { nav.navigate(Routes.addAccount()) },
@@ -371,7 +371,7 @@ fun AppNav(viewModel: AppViewModel) {
                         val all = now ?: data; val tx = all.transactions.firstOrNull { it.id == id }
                         val alone = tx != null && tx.partOf == null && tx.receiptFile == null && all.shared.expenses.none { it.transactionId == id } && all.shared.settlements.none { it.transactionId == id }
                         if (alone) viewModel.deleteWithUndo(tx, all.txTags.filter { it.transactionId == id }.map { it.tagId }.toSet()) else viewModel.deleteTransaction(id)
-                    }, onSetTags = viewModel::setTransactionTags, onAttachReceipt = viewModel::attachReceipt, onOpenOther = { nav.navigate(Routes.tx(it)) }, onDivide = viewModel::divideTransaction, onJoin = viewModel::joinParts, onAgain = { viewModel.repeatTransaction(it); nav.back() }, changes = changes, onEdit = { nav.navigate(Routes.editTx(it)) })
+                    }, onSetTags = viewModel::setTransactionTags, onAttachReceipt = viewModel::attachReceipt, onOpenOther = { nav.navigate(Routes.tx(it)) }, onDivide = viewModel::divideTransaction, onJoin = viewModel::joinParts, onAgain = { viewModel.repeatTransaction(it); nav.back() }, changes = changes, onEditSplit = { nav.navigate(Routes.splitBill(editId = it)) }, onEdit = { nav.navigate(Routes.editTx(it)) })
                 }
                 composable(Routes.EDIT_TX, arguments = listOf(navArgument("id") { type = NavType.LongType })) { backStack ->
                     val id = backStack.arguments?.getLong("id") ?: 0L
@@ -456,7 +456,7 @@ fun AppNav(viewModel: AppViewModel) {
                     EmiDetailScreen(
                         data, backStack.arguments?.getLong("id") ?: 0L, onBack = { nav.back() },
                         onMarkPaid = { emi, due -> viewModel.markEmiPaid(emi, due, data.accounts.firstOrNull { it.type == app.leftover.data.db.AccountType.BANK }?.id) },
-                        onDelete = viewModel::deleteEmi,
+                        onDelete = viewModel::deleteEmi, onUpdate = viewModel::updateEmi,
                     )
                 }
                 composable(Routes.BILL, arguments = listOf(navArgument("id") { type = NavType.LongType })) { backStack ->

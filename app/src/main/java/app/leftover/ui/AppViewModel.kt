@@ -567,9 +567,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun deleteTag(id: Long) = run { repository.deleteTag(id) }
     fun setTransactionTags(transactionId: Long, tags: Set<Long>) = run { repository.setTransactionTags(transactionId, tags) }
     fun addTemplate(template: TemplateEntity) = run { repository.addTemplate(template) }
+    fun updateTemplate(template: TemplateEntity) = run { repository.updateTemplate(template) }
     fun deleteTemplate(id: Long) = run { repository.deleteTemplate(id) }
 
     fun addEmi(emi: EmiEntity) = run { repository.addEmi(emi) }
+    fun updateEmi(emi: EmiEntity) = run { repository.updateEmi(emi) }
     fun deleteEmi(emi: EmiEntity) = run { repository.updateEmi(emi.copy(archived = true)) }
     fun markEmiPaid(emi: EmiEntity, due: LocalDate, fallbackAccount: Long?) = run {
         val account = emi.accountId ?: fallbackAccount ?: return@run

@@ -48,6 +48,7 @@ import androidx.compose.runtime.remember
 import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.asImageBitmap
 import app.leftover.data.db.TemplateEntity
+import app.leftover.domain.EntryTime
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -121,6 +122,7 @@ fun QuickAddScreen(
     onAddCategory: (CategoryEntity) -> Unit,
     onSaveTemplate: (TemplateEntity) -> Unit,
     onDeleteTemplate: (Long) -> Unit,
+    onUpdateTemplate: (TemplateEntity) -> Unit = {},
     initialKind: String = "Expense",
     draft: EntryDraft? = null,
     onOpenVoice: () -> Unit = {},
@@ -144,9 +146,11 @@ fun QuickAddScreen(
     var daysAgo by rememberSaveable { mutableStateOf(firstDaysAgo) }
     var merchant by rememberSaveable { mutableStateOf(editing?.merchant.orEmpty()) }
     var receipt by rememberSaveable { mutableStateOf<String?>(null) }
-    // Set when the entry came from a screenshot: what was read, and the time the payment was made.
+    // The second of the day it happened: read from a screenshot, or picked. Null is now.
+    val firstClock = remember(editing) { editing?.let { EntryTime.timeOf(it.occurredAt).toSecondOfDay() } }
+    var clock by rememberSaveable { mutableStateOf(firstClock) }
+    // What was read, when the entry came from a screenshot.
     var scanned by remember { mutableStateOf<EntryDraft?>(null) }
-    var scannedTime by rememberSaveable { mutableStateOf<Int?>(null) }
     var reading by remember { mutableStateOf(false) }
     // The keypad gives way to the things used now and then: other ways in, receipt, tags, templates.
     var details by rememberSaveable { mutableStateOf(false) }
@@ -160,7 +164,7 @@ fun QuickAddScreen(
         if (d.merchant.isNotBlank()) merchant = d.merchant
         if (d.note.isNotBlank() && note.isBlank()) note = d.note
         d.date?.let { daysAgo = java.time.temporal.ChronoUnit.DAYS.between(it, LocalDate.now()).toInt().coerceAtLeast(0) }
-        scannedTime = d.time?.toSecondOfDay()
+        clock = d.time?.toSecondOfDay()
         if (!d.income && d.merchant.isNotBlank()) {
             categoryId = SmsPolicy.categoryFor(d.merchant, snapshot.transactions)
                 ?: SmsPolicy.ruleCategory(d.merchant, snapshot.rules.map { it.pattern to it.categoryId })
@@ -182,6 +186,8 @@ fun QuickAddScreen(
     var newCategory by rememberSaveable { mutableStateOf<String?>(null) }
     var waitingForCategory by rememberSaveable { mutableStateOf<String?>(null) }
     var pickingDate by rememberSaveable { mutableStateOf(false) }
+    var pickingTime by rememberSaveable { mutableStateOf(false) }
+    var renaming by rememberSaveable { mutableStateOf<Long?>(null) }
     LaunchedEffect(snapshot.categories) {
         waitingForCategory?.let { name -> snapshot.categories.firstOrNull { it.name.equals(name, true) }?.let { categoryId = it.id; waitingForCategory = null } }
     }
@@ -238,7 +244,7 @@ fun QuickAddScreen(
                 ScreenshotRow(
                     receipt, scanned, reading, amount, ledger,
                     onPick = pickScreenshot,
-                    onRemove = { receipt = null; scanned = null; scannedTime = null },
+                    onRemove = { receipt = null; scanned = null; clock = firstClock },
                 )
             }
             if (kind != "Transfer") {
@@ -276,13 +282,13 @@ fun QuickAddScreen(
     val tall = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
     val keyHeight = if (tall >= 880) 70.dp else if (tall >= 800) 66.dp else if (tall >= 700) 58.dp else if (tall >= 640) 52.dp else 39.dp
     // Little room, or text made so large that there might as well be: a smaller amount keeps the account and date in view.
-    val short = androidx.compose.ui.platform.LocalConfiguration.current.run { tall < 640 || tall / fontScale < 520 }
+    val short = androidx.compose.ui.platform.LocalConfiguration.current.run { tall < 680 || tall / fontScale < 520 }
     // The three kinds are written large unless a narrow screen or large text would break "Transfer" in two.
     val roomy = androidx.compose.ui.platform.LocalConfiguration.current.run { screenWidthDp / fontScale >= 340 }
     // Leaving with something typed asks first; an empty page just closes.
     var asking by rememberSaveable { mutableStateOf(false) }
     val touched = if (editing == null) typed.isNotEmpty() || note.isNotBlank()
-    else typed != firstTyped || kind != firstKind || note != editing.note || merchant != editing.merchant || categoryId != editing.categoryId || accountId != editing.accountId || toAccountId != editing.toAccountId || daysAgo != firstDaysAgo || tagIds != firstTags
+    else typed != firstTyped || kind != firstKind || note != editing.note || merchant != editing.merchant || categoryId != editing.categoryId || accountId != editing.accountId || toAccountId != editing.toAccountId || daysAgo != firstDaysAgo || clock != firstClock || tagIds != firstTags
     val leave = { if (touched) asking = true else onClose() }
     val focus = LocalFocusManager.current
     BackHandler(enabled = !asking && touched) { asking = true }
@@ -296,8 +302,8 @@ fun QuickAddScreen(
         Column(Modifier.weight(1f).padding(horizontal = 20.dp).padding(top = 12.dp)) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         BackButton(leave, "Close", close = true)
-        // As much room after it as the close button takes before it, so it sits in the middle.
-        Segmented(kinds, kind, { kind = it; categoryId = null; picking = null; if (scanned == null) merchant = "" }, Modifier.weight(1f).padding(end = if (roomy) 54.dp else 0.dp), round = true, style = if (roomy) Type.addTab else Type.captionBold)
+        // As much room after it as the close button takes before it, so it sits in the middle. A narrow phone needs that room for the words.
+        Segmented(kinds, kind, { kind = it; categoryId = null; picking = null; if (scanned == null) merchant = "" }, Modifier.weight(1f).padding(end = if (roomy && androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 380) 54.dp else 0.dp), round = true, style = if (roomy) Type.addTab else Type.captionBold)
     }
     // The amount sits in the middle of the room there is, and scrolls when there isn't enough.
     BoxWithConstraints(Modifier.weight(1f)) {
@@ -310,6 +316,8 @@ fun QuickAddScreen(
             if (kind == "Transfer") PickPill("To", toAccount?.name ?: "Pick one", picking == "to") { focus.clearFocus(); picking = "to" }
             val day = when (daysAgo) { 0 -> "Today"; 1 -> "Yesterday"; else -> UiFormat.dayMonth(LocalDate.now().minusDays(daysAgo.toLong())) }
             PickPill(null, day, false, says = "Date") { focus.clearFocus(); pickingDate = true }
+            val at = clock?.let { java.time.LocalTime.ofSecondOfDay(it.toLong()) }
+            PickPill(null, if (at != null) UiFormat.clock(at) else if (daysAgo == 0) "Now" else UiFormat.clock(java.time.LocalTime.now()), false, says = "Time") { focus.clearFocus(); pickingTime = true }
         }
         Spacer(Modifier.height(10.dp))
         val hidden = snapshot.settings.hideBalances
@@ -343,8 +351,9 @@ fun QuickAddScreen(
                 if (t != null) {
                     Spacer(Modifier.height(8.dp))
                     Row(Modifier.fillMaxWidth().clip(Radius.md).background(c.emberBg).padding(start = 14.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Delete “${t.name}”?", style = Type.captionBold, color = c.emberText, modifier = Modifier.weight(1f))
+                        Text("“${t.name}”", style = Type.captionBold, color = c.emberText, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         Chip("Keep", false, { deleting = null })
+                        Chip("Rename", false, { deleting = null; renaming = id })
                         Chip("Delete", true, { onDeleteTemplate(id); deleting = null })
                     }
                 }
@@ -404,20 +413,20 @@ fun QuickAddScreen(
             onClick = {
                 if (!ready) { choosing = true; return@LButton }
                 if (editing != null && !touched) { onClose(); return@LButton }
-                val zone = ZoneId.systemDefault()
-                val at = scannedTime?.let { java.time.LocalTime.ofSecondOfDay(it.toLong()) } ?: java.time.LocalTime.now()
-                val moment = LocalDate.now().minusDays(daysAgo.toLong()).atTime(at).atZone(zone).toInstant().toEpochMilli()
+                val now = java.time.LocalDateTime.now()
+                val on = now.toLocalDate().minusDays(daysAgo.toLong())
+                val at = clock?.let { java.time.LocalTime.ofSecondOfDay(it.toLong()) }
                 val type = when (kind) { "Income" -> TxType.INCOME; "Transfer" -> TxType.TRANSFER; else -> TxType.EXPENSE }
                 val tx = editing?.copy(
                     type = type, amount = amount, accountId = fromAccount!!.id, toAccountId = if (type == TxType.TRANSFER) toAccount?.id else null,
                     // Choosing another category or place lets go of the one it had.
                     categoryId = if (type == TxType.TRANSFER) null else selectedCategory?.id, merchant = if (type == TxType.TRANSFER) "" else merchant, note = note.trim(),
-                    // The same day keeps the time it had.
-                    occurredAt = if (daysAgo == firstDaysAgo) editing.occurredAt else LocalDate.now().minusDays(daysAgo.toLong()).atTime(java.time.Instant.ofEpochMilli(editing.occurredAt).atZone(zone).toLocalTime()).atZone(zone).toInstant().toEpochMilli(),
+                    // The same day and minute keep the moment it had.
+                    occurredAt = EntryTime.moved(editing.occurredAt, on, at ?: now.toLocalTime(), now),
                 ) ?: TransactionEntity(
                     type = type, amount = amount, accountId = fromAccount!!.id,
                     toAccountId = if (type == TxType.TRANSFER) toAccount?.id else null,
-                    categoryId = selectedCategory?.id, merchant = merchant, note = note.trim(), occurredAt = moment,
+                    categoryId = selectedCategory?.id, merchant = merchant, note = note.trim(), occurredAt = EntryTime.moment(on, at, now),
                     receiptFile = receipt, source = if (scanned?.read != true) TxSource.MANUAL else if (scanned?.fromText == true) TxSource.SMS else TxSource.SCAN,
                 )
                 val title = when (type) {
@@ -433,7 +442,18 @@ fun QuickAddScreen(
     }
     }
     val today = LocalDate.now()
-    DateSheet(pickingDate, today.minusDays(daysAgo.toLong()), today, onPick = { daysAgo = java.time.temporal.ChronoUnit.DAYS.between(it, today).toInt().coerceAtLeast(0); pickingDate = false }, onDismiss = { pickingDate = false })
+    DateSheet(pickingDate, today.minusDays(daysAgo.toLong()), today, onPick = {
+        daysAgo = java.time.temporal.ChronoUnit.DAYS.between(it, today).toInt().coerceAtLeast(0); pickingDate = false
+        // Brought to today, a time still to come goes back to now.
+        if (clock?.let { at -> EntryTime.ahead(it, java.time.LocalTime.ofSecondOfDay(at.toLong()), java.time.LocalDateTime.now()) } == true) clock = null
+    }, onDismiss = { pickingDate = false })
+    app.leftover.ui.components.TimeSheet(
+        pickingTime, today.minusDays(daysAgo.toLong()), clock?.let { java.time.LocalTime.ofSecondOfDay(it.toLong()) } ?: java.time.LocalTime.now(),
+        onPick = { clock = it.toSecondOfDay(); pickingTime = false }, onDismiss = { pickingTime = false },
+    )
+    snapshot.templates.firstOrNull { it.id == renaming }.let { t ->
+        app.leftover.ui.components.RenameSheet(t != null, t?.name.orEmpty(), max = 20, others = snapshot.templates.filter { it.id != t?.id }.map { it.name }, onRename = { t?.let { old -> onUpdateTemplate(old.copy(name = it)) } }) { renaming = null }
+    }
     val listed = remember { mutableStateOf("from") }
     // Kept while the sheet goes down, so its list doesn't change on the way.
     picking?.let { listed.value = it }

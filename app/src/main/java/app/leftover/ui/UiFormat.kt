@@ -41,6 +41,8 @@ object UiFormat {
         else -> date.format(dayMonth)
     }
 
+    fun clock(at: java.time.LocalTime): String = at.format(time).lowercase()
+
     fun clock(epochMillis: Long): String =
         java.time.Instant.ofEpochMilli(epochMillis).atZone(java.time.ZoneId.systemDefault()).format(time).lowercase()
 

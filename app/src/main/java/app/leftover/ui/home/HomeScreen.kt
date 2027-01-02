@@ -791,8 +791,13 @@ fun TransactionRow(tx: TransactionEntity, ledger: Ledger, hidden: Boolean, inset
         onClick = onClick,
         leading = { EntryTile(UiFormat.title(tx, ledger), UiFormat.iconKey(tx, ledger), UiFormat.colorKey(tx, ledger), note = tx.note) },
         title = UiFormat.title(tx, ledger),
-        // Under a day's own heading the day isn't said again.
-        subtitle = listOfNotNull(UiFormat.subtitle(tx, ledger).ifBlank { null }, UiFormat.pastDay(UiFormat.date(tx), ledger.today).takeIf { day }).joinToString(" · "),
+        // Under a day's own heading the day isn't said again. Further back, the day says more than the time.
+        subtitle = listOfNotNull(
+            UiFormat.subtitle(tx, ledger).ifBlank { null },
+            UiFormat.clock(tx.occurredAt).takeIf { app.leftover.domain.EntryTime.known(tx) && (!day || UiFormat.date(tx) == ledger.today) }.let { clock ->
+                if (!day) clock else listOfNotNull(UiFormat.pastDay(UiFormat.date(tx), ledger.today), clock).joinToString(", ")
+            },
+        ).joinToString(" · "),
         trailing = {
             Column(horizontalAlignment = Alignment.End) {
                 Amount(signed, hidden, Type.bodyExtra, color = color, signed = tx.type != TxType.TRANSFER)

@@ -22,6 +22,19 @@ export const dayMonth = (n: Day) => { const p = parts(n); return `${p.d} ${MONTH
 export const monthName = (n: Day) => MONTHS[parts(n).m - 1]
 export const friendly = (n: Day, now = today()) => n === now ? 'Today' : n === now - 1 ? 'Yesterday' : n === now + 1 ? 'Tomorrow' : `${DAYS[parts(n).w]} ${dayMonth(n)}${parts(n).y === parts(now).y ? '' : ' ' + parts(n).y}`
 export const toInput = (n: Day) => { const p = parts(n); return `${p.y}-${String(p.m).padStart(2, '0')}-${String(p.d).padStart(2, '0')}` }
+/** "14:05" for a time box. */
+export const toClock = (ms: number) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` }
+/** "2:05 pm" */
+export const clock = (ms: number) => new Date(ms).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }).toLowerCase()
+/** A file that only gave the day puts its entries at exactly noon, which isn't when they happened. */
+export const timeKnown = (t: { source: string; occurredAt: number }) => t.source !== 'IMPORT' || new Date(t.occurredAt).getHours() !== 12 || new Date(t.occurredAt).getMinutes() !== 0
+/** That day at the time in a time box, or at the time it is now when it's empty. A moment still to come counts as now; the minute it already had keeps its [was]. */
+export const atClock = (n: Day, text: string, was?: number, now = Date.now()): number => {
+  const m = /^(\d\d):(\d\d)/.exec(text), p = parts(n)
+  if (was != null && m && toClock(was) === `${m[1]}:${m[2]}`) return dayOf(was) === n ? was : at(n, was)
+  const ms = m ? new Date(p.y, p.m - 1, p.d, +m[1], +m[2]).getTime() : at(n, now)
+  return ms > now && dayOf(now) === n ? now : ms
+}
 export const fromInput = (s: string): Day | null => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(s); return m ? day(+m[1], +m[2], +m[3]) : null }
 
 /** The last Monday to Friday of each month, kept as a payday past the 31st, the same as in the Android app. */

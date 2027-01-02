@@ -262,6 +262,7 @@ interface MoreDao {
     @Query("SELECT * FROM templates ORDER BY id DESC") fun observeTemplates(): Flow<List<TemplateEntity>>
     @Query("SELECT * FROM templates") suspend fun allTemplates(): List<TemplateEntity>
     @Insert suspend fun insertTemplate(template: TemplateEntity): Long
+    @Update suspend fun updateTemplate(template: TemplateEntity)
     @Insert suspend fun insertTemplates(templates: List<TemplateEntity>)
     @Query("DELETE FROM templates WHERE id = :id") suspend fun deleteTemplate(id: Long)
 

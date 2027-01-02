@@ -194,6 +194,8 @@ fun GroupScreen(
 private fun GroupOptions(group: GroupEntity, isTrip: Boolean, hasDates: Boolean, onPickDates: () -> Unit, onUpdateGroup: (GroupEntity) -> Unit, onDeleteGroup: () -> Unit, onBack: () -> Unit) {
     val c = Leftover.colors
     var confirm by rememberSaveable { mutableStateOf<String?>(null) }
+    var renaming by rememberSaveable { mutableStateOf(false) }
+    app.leftover.ui.components.RenameSheet(renaming, group.name, onRename = { onUpdateGroup(group.copy(name = it)) }) { renaming = false }
     Card(modifier = Modifier.rise(), padding = PaddingValues(16.dp)) {
         when (confirm) {
             "archive" -> {
@@ -212,6 +214,7 @@ private fun GroupOptions(group: GroupEntity, isTrip: Boolean, hasDates: Boolean,
             when (confirm) {
                 null -> {
                     if (isTrip) LButton(if (hasDates) "Dates" else "Add dates", onPickDates, modifier = part, kind = ButtonKind.Outline, height = 44.dp)
+                    LButton("Rename", { renaming = true }, modifier = part, kind = ButtonKind.Outline, height = 44.dp)
                     LButton(if (group.archived) "Unarchive" else "Archive", { if (group.archived) onUpdateGroup(group.copy(archived = false)) else confirm = "archive" }, modifier = part, kind = ButtonKind.Outline, height = 44.dp)
                     LButton("Delete", { confirm = "delete" }, modifier = part, kind = ButtonKind.Outline, height = 44.dp)
                 }
