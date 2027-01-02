@@ -361,22 +361,25 @@ private fun WelcomeHeroCard(life: () -> Float, modifier: Modifier = Modifier) {
         return (WELCOME_SPENDS.take(i).sumOf { it.rupees } + WELCOME_SPENDS[i].rupees * land) * (1f - across(life(), 0.965f, 0.995f))
     }
     val more by remember(life) { androidx.compose.runtime.derivedStateOf { spent().toLong() } }
+    // Ink in light; in the dark a raised charcoal card with no tint, like every other main card.
+    val c = Leftover.colors
+    val quiet = if (c.isDark) c.muted else Color(0xFFB9BDB0)
     Column(
         modifier
             .width(300.dp)
             .graphicsLayer { rotationZ = -4f }
             // Its own rounded shape, not a rounded cut-out: cutting a tilted one out again on every frame is slow.
-            .background(Color(0xFF20251B), Radius.xl)
+            .background(if (c.isDark) c.surfaceAlt else Color(0xFF20251B), Radius.xl)
             .padding(22.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text("Spent since payday", style = Type.caption, color = Color(0xFFB9BDB0))
+        Text("Spent since payday", style = Type.caption, color = quiet)
         Text(app.leftover.domain.Money.format(app.leftover.domain.rupees(8_740L + more)), style = Type.display48, color = Color(0xFFD6F478))
         Row(Modifier.fillMaxWidth().height(36.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.Bottom) {
             val days = listOf(0.2f, 0.45f, 0.15f, 0.35f, 0.25f, 0.6f, 0.2f, 0.9f, 0.5f, 0.4f, 0.3f, 0.55f)
-            days.forEachIndexed { i, share -> Box(Modifier.weight(1f).height((if (i == days.lastIndex) 12 + more * 0.032f else 36 * share).dp).clip(Radius.pill).background(if (i == days.lastIndex) Color(0xFFD6F478) else Color(0xFF6B7064))) }
+            days.forEachIndexed { i, share -> Box(Modifier.weight(1f).height((if (i == days.lastIndex) 12 + more * 0.032f else 36 * share).dp).clip(Radius.pill).background(if (i == days.lastIndex) Color(0xFFD6F478) else if (c.isDark) c.subtle else Color(0xFF6B7064))) }
         }
-        Text("${app.leftover.domain.Money.format(app.leftover.domain.rupees(4_280L - more))} left", style = Type.caption, color = Color(0xFFB9BDB0))
+        Text("${app.leftover.domain.Money.format(app.leftover.domain.rupees(4_280L - more))} left", style = Type.caption, color = quiet)
     }
 }
 

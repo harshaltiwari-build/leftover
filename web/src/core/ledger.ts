@@ -10,8 +10,10 @@ const sum = <T>(a: T[], f: (x: T) => number) => a.reduce((n, x) => n + f(x), 0)
 /** What one entry does to one account. A card's balance goes below zero as money is owed. */
 export const effect = (t: Tx, account: Id) => {
   let n = 0
-  if (t.accountId === account) n += t.type === 'EXPENSE' || t.type === 'TRANSFER' || t.type === 'SETTLE_OUT' || t.type === 'GOAL_SAVE' ? -t.amount : t.amount
-  if (t.toAccountId === account) n += t.type === 'TRANSFER' || t.type === 'GOAL_SAVE' ? t.amount : t.type === 'GOAL_WITHDRAW' ? -t.amount : 0
+  // Into or out of a goal is saved like any move: from [accountId], to [toAccountId].
+  const move = t.type === 'TRANSFER' || t.type === 'GOAL_SAVE' || t.type === 'GOAL_WITHDRAW'
+  if (t.accountId === account) n += move || t.type === 'EXPENSE' || t.type === 'SETTLE_OUT' ? -t.amount : t.amount
+  if (t.toAccountId === account && move) n += t.amount
   return n
 }
 /** Your own spending from an entry: friends' parts and refunds are taken off. */
@@ -81,7 +83,7 @@ export class Ledger {
   /** Nobody has said yet how much money there is: every counted account began at zero, and it's below zero or no money ever came in. */
   get needsBalance() {
     const counted = this.accounts.filter(a => a.includeInLeft && a.type !== 'CARD'), ids = new Set<Id | undefined>(counted.map(a => a.id))
-    const moneyIn = (t: Tx) => t.type === 'TRANSFER' ? ids.has(t.toAccountId) : ['INCOME', 'REFUND', 'REPAYMENT', 'GOAL_WITHDRAW'].includes(t.type) && ids.has(t.accountId)
+    const moneyIn = (t: Tx) => t.type === 'TRANSFER' || t.type === 'GOAL_WITHDRAW' ? ids.has(t.toAccountId) : ['INCOME', 'REFUND', 'REPAYMENT'].includes(t.type) && ids.has(t.accountId)
     return counted.every(a => !a.openingBalance) && (sum(counted, a => this.balance(a.id)) < 0 || !this.book.transactions.some(moneyIn))
   }
 
@@ -105,7 +107,8 @@ export class Ledger {
     const left = inAccounts - sum([...bills, ...cards, ...goals], l => l.amount)
     return this._left = { inAccounts, bills, cards, goals, left, days: daysToPayday(this.cycle, this.today) }
   }
-  goalStillToSetAside(g: Goal) { return Math.min(Math.max(0, g.perCycle - this.goalSavedThisCycle(g.id)), Math.max(0, g.target - this.goalSaved(g.id))) }
+  /** Nothing while its set-aside is switched off, here or in the Android app. */
+  goalStillToSetAside(g: Goal) { return g.autoSave === false ? 0 : Math.min(Math.max(0, g.perCycle - this.goalSavedThisCycle(g.id)), Math.max(0, g.target - this.goalSaved(g.id))) }
 
   /** What was left this morning, shared evenly over the days to payday. */
   get safeToday() {

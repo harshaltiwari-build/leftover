@@ -12,7 +12,7 @@
             </LinearLayout>
             <LinearLayout android:id="@+id/saved" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_saved" android:gravity="center_vertical" android:orientation="horizontal" android:paddingStart="10dp" android:visibility="gone">
                 <ImageView android:id="@+id/saved_text" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:scaleType="matrix" android:tint="@color/widget_dark" />
-                <ImageView android:id="@+id/undo" android:layout_width="56dp" android:layout_height="match_parent" android:background="@drawable/widget_undo" android:scaleType="center" android:tint="@color/widget_lime" />
+                <ImageView android:id="@+id/undo" android:layout_width="56dp" android:layout_height="match_parent" android:background="@drawable/widget_undo_mini" android:scaleType="center" android:tint="@color/widget_lime" />
             </LinearLayout>
         </FrameLayout>
         <ImageView android:id="@+id/key_clear" android:layout_width="40dp" android:layout_height="match_parent" android:layout_marginStart="4dp" android:background="@drawable/widget_key" android:contentDescription="@string/widget_clear" android:scaleType="center" android:src="@drawable/widget_delete" android:tint="@color/widget_ink" />

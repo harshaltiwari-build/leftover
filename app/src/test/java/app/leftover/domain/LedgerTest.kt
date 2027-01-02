@@ -44,6 +44,18 @@ class LedgerTest {
         assertEquals(0L, l.totalSpent())
     }
 
+    // Taking money out of a goal once lowered your account by that much again, instead of giving it back.
+    @Test fun moneyTakenOutOfAGoalComesBackToYourAccount() {
+        val put = tx(TxType.GOAL_SAVE, 1000, account = 1, to = 2, category = null, goal = 1)
+        val out = tx(TxType.GOAL_WITHDRAW, 400, account = 2, to = 1, category = null, goal = 1)
+        assertEquals(rupees(9000), ledger(put).balance(1))
+        val l = ledger(put, out)
+        assertEquals(rupees(9400), l.balance(1))
+        assertEquals(rupees(600), l.balance(2))
+        assertEquals(rupees(600), l.goalSaved(1))
+        assertEquals(0L, l.totalSpent())
+    }
+
     @Test fun cardPurchasesAreOwedAndRepaymentsDoNotDoubleCount() {
         val purchase = tx(TxType.EXPENSE, 2500, account = 3)
         val repay = tx(TxType.TRANSFER, 2500, account = 1, to = 3, category = null)

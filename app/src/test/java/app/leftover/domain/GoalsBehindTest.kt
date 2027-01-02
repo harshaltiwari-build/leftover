@@ -43,6 +43,10 @@ class GoalsBehindTest {
         assertTrue(GoalsBehind.of(ledger(listOf(goa.copy(target = 0)))).isEmpty())
     }
 
+    @Test fun `a goal you add to yourself is never behind`() {
+        assertTrue(GoalsBehind.of(ledger(listOf(goa.copy(autoSave = false)))).isEmpty())
+    }
+
     // Attack: a close date can ask for more each payday than you earn. Then only moving the date is offered.
     @Test fun `saving more is only offered when it fits in what comes in`() {
         val g = GoalsBehind.of(ledger(listOf(goa))).single()

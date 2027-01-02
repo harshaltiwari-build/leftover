@@ -303,4 +303,35 @@ class RepositoryIntegrationTest {
         repo.deleteTransaction(other)
         assertTrue(repo.snapshot.first().transactions.none { it.merchant == "Big Bazaar" })
     }
+
+    @Test fun `a removed goal gives back what was saved, and undo puts both back`() = runBlocking {
+        val id = repo.addGoal(app.leftover.data.db.GoalEntity(name = "Trip", target = rupees(6_000), perCycle = rupees(1_000), cover = "sky"))
+        suspend fun goal() = repo.snapshot.first().goals.single { it.id == id }
+        repo.moveGoalMoney(goal(), rupees(400), account(), deposit = true)
+        // 400 is out of the account, and 600 of this month's 1,000 is still held back.
+        assertEquals(rupees(9_000), repo.snapshot.first().ledger.leftToSpend.left)
+
+        val was = goal()
+        val back = repo.removeGoal(was, rupees(400), account())
+        val gone = repo.snapshot.first()
+        assertTrue(gone.goals.isEmpty())
+        assertEquals(rupees(10_000), gone.ledger.leftToSpend.left)
+        assertEquals(0L, gone.ledger.goalSaved(id))
+        assertEquals(2, gone.transactions.count { it.goalId == id })
+
+        repo.deleteTransaction(back!!)
+        repo.updateGoal(was)
+        val undone = repo.snapshot.first()
+        assertEquals(rupees(400), undone.ledger.goalSaved(id))
+        assertEquals(rupees(9_000), undone.ledger.leftToSpend.left)
+    }
+
+    // Attack: money saved, but nowhere to put it. Better to keep the goal than to lose the money.
+    @Test fun `a goal with money in it is never removed without somewhere for the money`() = runBlocking {
+        val id = repo.addGoal(app.leftover.data.db.GoalEntity(name = "Trip", target = rupees(6_000), perCycle = 0, cover = "sky"))
+        repo.moveGoalMoney(repo.snapshot.first().goals.single(), rupees(400), account(), deposit = true)
+        assertTrue(runCatching { repo.removeGoal(repo.snapshot.first().goals.single(), rupees(400), null) }.isFailure)
+        assertEquals(id, repo.snapshot.first().goals.single().id)
+        assertEquals(rupees(400), repo.snapshot.first().ledger.goalSaved(id))
+    }
 }

@@ -18,6 +18,33 @@ data class GoalProgress(
     val percent: Int get() = (fraction * 100).toInt()
 }
 
+/** What this goal takes out of every payday: nothing while its set-aside is switched off. */
+val app.leftover.data.db.GoalEntity.setAside: Paise get() = if (autoSave) perCycle else 0L
+
+/** A goal changed after it was started. */
+object GoalEdit {
+    /** Whole rupees each payday that cover [remaining] over [paydays]. */
+    fun share(remaining: Paise, paydays: Int): Paise {
+        val n = paydays.coerceAtLeast(1)
+        return ((remaining.coerceAtLeast(0) + n - 1) / n + 99) / 100 * 100
+    }
+
+    /**
+     * [goal] with a new name, price, date or colour. A new price or date works out a new share for each payday, so a
+     * corrected typo doesn't go on holding back the old amount; anything else leaves the saving as you set it.
+     */
+    fun of(goal: app.leftover.data.db.GoalEntity, name: String, target: Paise, day: LocalDate?, cover: String, saved: Paise, nextPayday: LocalDate): app.leftover.data.db.GoalEntity {
+        val remaining = (target - saved).coerceAtLeast(0)
+        val moved = target != goal.target || day?.toEpochDay() != goal.targetEpochDay
+        val each = when {
+            !moved || remaining == 0L -> goal.perCycle
+            day != null -> share(remaining, GoalPace.paydaysUntil(nextPayday, day))
+            else -> goal.perCycle.coerceAtMost(remaining)
+        }
+        return goal.copy(name = name.trim().ifBlank { goal.name }, target = target, targetEpochDay = day?.toEpochDay(), cover = cover, perCycle = each)
+    }
+}
+
 /** How fast a goal fills up when [perCycle] is set aside on every payday. */
 object GoalPace {
     /** Paydays still needed to cover [remaining], or null when nothing is being set aside. */
@@ -64,8 +91,8 @@ data class BehindGoal(
 }
 
 object GoalsBehind {
-    /** Dated, unfinished goals that won't make it, biggest gap first. */
-    fun of(ledger: Ledger): List<BehindGoal> = ledger.goals.filter { !it.archived && it.targetEpochDay != null }
+    /** Dated, unfinished goals that won't make it, biggest gap first. One whose set-aside you switched off isn't behind: you add to it yourself. */
+    fun of(ledger: Ledger): List<BehindGoal> = ledger.goals.filter { !it.archived && it.autoSave && it.targetEpochDay != null }
         .map { goal ->
             BehindGoal(goal, GoalPace.progress(ledger.goalSaved(goal.id), goal.target, goal.perCycle, goal.targetEpochDay?.let(LocalDate::ofEpochDay), ledger.cycle.nextPayday))
         }

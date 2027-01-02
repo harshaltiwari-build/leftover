@@ -46,14 +46,14 @@ class Ledger(
             var change = 0L
             if (tx.accountId == accountId) {
                 change += when (tx.type) {
-                    TxType.EXPENSE, TxType.TRANSFER, TxType.SETTLE_OUT, TxType.GOAL_SAVE -> -tx.amount
-                    TxType.INCOME, TxType.REFUND, TxType.REPAYMENT, TxType.GOAL_WITHDRAW -> tx.amount
+                    TxType.EXPENSE, TxType.TRANSFER, TxType.SETTLE_OUT, TxType.GOAL_SAVE, TxType.GOAL_WITHDRAW -> -tx.amount
+                    TxType.INCOME, TxType.REFUND, TxType.REPAYMENT -> tx.amount
                 }
             }
             if (tx.toAccountId == accountId) {
                 change += when (tx.type) {
-                    TxType.TRANSFER, TxType.GOAL_SAVE -> tx.amount
-                    TxType.GOAL_WITHDRAW -> -tx.amount
+                    // Out of a goal is saved like any move: from the goals account, to yours.
+                    TxType.TRANSFER, TxType.GOAL_SAVE, TxType.GOAL_WITHDRAW -> tx.amount
                     else -> 0
                 }
             }
@@ -150,8 +150,8 @@ class Ledger(
     }
 
     private fun moneyIn(tx: TransactionEntity, ids: Set<Long>): Boolean = when (tx.type) {
-        TxType.INCOME, TxType.REFUND, TxType.REPAYMENT, TxType.GOAL_WITHDRAW -> tx.accountId in ids
-        TxType.TRANSFER -> tx.toAccountId in ids
+        TxType.INCOME, TxType.REFUND, TxType.REPAYMENT -> tx.accountId in ids
+        TxType.TRANSFER, TxType.GOAL_WITHDRAW -> tx.toAccountId in ids
         else -> false
     }
 
@@ -179,7 +179,7 @@ class Ledger(
         }
         val goalLines = goals.filter { !it.archived }.mapNotNull { goal ->
             val remainingTarget = (goal.target - goalSaved(goal.id)).coerceAtLeast(0)
-            val stillToReserve = (goal.perCycle - goalSavedThisCycle(goal.id)).coerceAtLeast(0).coerceAtMost(remainingTarget)
+            val stillToReserve = (goal.setAside - goalSavedThisCycle(goal.id)).coerceAtLeast(0).coerceAtMost(remainingTarget)
             if (stillToReserve > 0) Deduction(goal.name, stillToReserve, "This month") else null
         }
         LeftToSpend(

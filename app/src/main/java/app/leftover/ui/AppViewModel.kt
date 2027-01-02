@@ -90,6 +90,8 @@ data class Toast(
     val undoTransactionIds: List<Long> = emptyList(),
     /** A bill or an EMI as it was before it was marked paid. */
     val unpaidBill: BillEntity? = null, val unpaidEmi: EmiEntity? = null,
+    /** A goal that was just removed. */
+    val goalBack: GoalEntity? = null,
 )
 
 /** The single view model for the app: it exposes one [Snapshot] and funnels every write through the repository. */
@@ -141,6 +143,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         current?.undoTransactionIds?.takeIf { it.isNotEmpty() }?.let { ids -> run { repository.deleteTransactions(ids) } }
         current?.revert?.let { before -> run { repository.revertTransaction(before); current.revertTags?.let { repository.setTransactionTags(before.id, it) } } }
         current?.unpaidBill?.let { run { repository.saveBill(it) } }
+        current?.goalBack?.let { run { repository.updateGoal(it) } }
         current?.unpaidEmi?.let { run { repository.updateEmi(it) } }
         val back = current?.restore
         if (back != null) run {
@@ -330,6 +333,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     // Goals, bills
     fun addGoal(goal: GoalEntity) = run { repository.addGoal(goal) }
     fun updateGoal(goal: GoalEntity) = run { repository.updateGoal(goal) }
+
+    /** Removes a goal and gives back what was saved in it, with Undo. */
+    fun removeGoal(goal: GoalEntity, backTo: Long?) = run {
+        val saved = repository.currentSnapshot().ledger.goalSaved(goal.id)
+        val entry = repository.removeGoal(goal, saved, backTo)
+        showToast(Toast("${goal.name} removed", if (entry != null) "${Money.format(saved)} is back in your account" else "Nothing is set aside for it now", undoTransactionId = entry, goalBack = goal))
+    }
 
     /** Moves money into or out of a goal's savings account; the money stops counting toward Left to spend. */
     fun moveGoalMoney(goal: GoalEntity, amount: Long, otherAccountId: Long, deposit: Boolean) = run {

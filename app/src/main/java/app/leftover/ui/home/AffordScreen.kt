@@ -3,6 +3,7 @@ package app.leftover.ui.home
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
+import app.leftover.domain.setAside
 import app.leftover.domain.SafeToday
 import app.leftover.domain.AffordAnswer
 import androidx.compose.foundation.layout.size
@@ -165,8 +166,8 @@ fun AffordScreen(snapshot: Snapshot, onBack: () -> Unit, onBought: () -> Unit, o
                 }
             }
 
-            val goal = snapshot.goals.filter { ledger.goalSaved(it.id) < it.target }.maxByOrNull { it.perCycle }
-            val closer = goal?.let { GoalImpact.daysCloser(rupees(price.toLong()), it.perCycle, snapshot.cycle.totalDays) }
+            val goal = snapshot.goals.filter { ledger.goalSaved(it.id) < it.target }.maxByOrNull { it.setAside }
+            val closer = goal?.let { GoalImpact.daysCloser(rupees(price.toLong()), it.setAside, snapshot.cycle.totalDays) }
             if (goal != null && closer != null) {
                 Row(Modifier.fillMaxWidth().clip(Radius.md).background(c.surfaceAlt).padding(14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(LeftoverIcons.Target, null, tint = c.ink, modifier = Modifier.size(20.dp))

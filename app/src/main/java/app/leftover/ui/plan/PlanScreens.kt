@@ -1,5 +1,6 @@
 package app.leftover.ui.plan
 
+import app.leftover.domain.setAside
 import app.leftover.domain.EmiSchedule
 import app.leftover.ui.components.Travels
 import app.leftover.ui.components.travels
@@ -210,7 +211,7 @@ private fun SpokenFor(snapshot: Snapshot, hidden: Boolean, onOpen: () -> Unit) {
     val c = Leftover.colors
     val bills = snapshot.bills.filter { !it.archived }.sumOf { it.amount }
     val emis = EmiSchedule.monthly(snapshot.emis)
-    val goals = snapshot.goals.filter { !it.archived }.sumOf { it.perCycle }
+    val goals = snapshot.goals.filter { !it.archived }.sumOf { it.setAside }
     val committed = bills + emis + goals
     if (committed <= 0) return
     val income = snapshot.settings.usualIncome.takeIf { it > 0 } ?: snapshot.ledger.income()
@@ -406,7 +407,7 @@ fun EditLimitsScreen(snapshot: Snapshot, onClose: () -> Unit, onSave: (List<Cate
     val total = limits.values.sum()
     val smoothed = if (snapshot.settings.irregularIncome) ledger.incomePlan else null
     val income = smoothed?.floor ?: if (snapshot.settings.usualIncome > 0) snapshot.settings.usualIncome else ledger.income()
-    val fixed = snapshot.bills.sumOf { it.perMonth } + EmiSchedule.monthly(snapshot.emis) + snapshot.goals.sumOf { it.perCycle }
+    val fixed = snapshot.bills.sumOf { it.perMonth } + EmiSchedule.monthly(snapshot.emis) + snapshot.goals.sumOf { it.setAside }
     val room = income - fixed
     val over = total > room && income > 0
 

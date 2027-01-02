@@ -188,7 +188,7 @@ fun ToastHost(toast: Toast?, onUndo: () -> Unit, modifier: Modifier = Modifier) 
                     Text(shown.title, style = Type.captionBold, color = c.ink)
                     if (shown.subtitle.isNotBlank()) Text(shown.subtitle, style = Type.small, color = c.muted)
                 }
-                if (shown.undoTransactionId != null || shown.undoTransactionIds.isNotEmpty() || shown.restore != null || shown.revert != null) {
+                if (shown.undoTransactionId != null || shown.undoTransactionIds.isNotEmpty() || shown.restore != null || shown.revert != null || shown.goalBack != null) {
                     Box(
                         Modifier.height(44.dp).clip(Radius.pill).background(c.chipSelected).clickable(role = Role.Button, onClick = onUndo).padding(horizontal = 18.dp),
                         contentAlignment = Alignment.Center,

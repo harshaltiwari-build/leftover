@@ -352,9 +352,9 @@ class LeftoverRepository(private val db: LeftoverDatabase, private val settingsR
         db.accounts().firstOfType(AccountType.SAVINGS)?.id
             ?: db.accounts().insert(AccountEntity(name = "Goal savings", type = AccountType.SAVINGS, openingBalance = 0, includeInLeft = false))
 
-    suspend fun moveGoalMoney(goal: GoalEntity, amount: Long, otherAccountId: Long, deposit: Boolean) {
+    suspend fun moveGoalMoney(goal: GoalEntity, amount: Long, otherAccountId: Long, deposit: Boolean): Long {
         val savings = goalSavingsAccountId()
-        addTransaction(
+        return addTransaction(
             TransactionEntity(
                 type = if (deposit) TxType.GOAL_SAVE else TxType.GOAL_WITHDRAW,
                 amount = amount,
@@ -369,6 +369,17 @@ class LeftoverRepository(private val db: LeftoverDatabase, private val settingsR
 
     suspend fun addGoal(goal: GoalEntity): Long = db.goals().insert(goal)
     suspend fun updateGoal(goal: GoalEntity) = db.goals().update(goal)
+
+    /**
+     * Takes a goal off every page. What was [saved] in it goes back to [backTo] first, so no money is left behind in a goal
+     * you can't open; the entries stay, with its name. Returns the entry that gave the money back, for Undo.
+     */
+    suspend fun removeGoal(goal: GoalEntity, saved: Long, backTo: Long?): Long? = db.withTransaction {
+        check(saved <= 0 || backTo != null) { "Nowhere to put what was saved" }
+        val back = if (saved > 0) moveGoalMoney(goal, saved, backTo!!, deposit = false) else null
+        db.goals().update(goal.copy(archived = true))
+        back
+    }
 
     suspend fun saveBill(bill: BillEntity) = db.bills().upsert(bill)
 
