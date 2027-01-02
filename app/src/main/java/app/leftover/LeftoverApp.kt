@@ -30,6 +30,20 @@ open class LeftoverApp : Application() {
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
+    /** Where new versions are looked for: GitHub. Replaceable, so tests never touch the network. */
+    var updateSource: app.leftover.update.UpdateSource = app.leftover.update.HttpUpdateSource()
+
+    /** Checks that a downloaded update is Leftover, newer and signed with the same key. Says what's wrong, or null when it's fine. */
+    var updateVerify: (java.io.File, app.leftover.update.ReleaseInfo) -> String? = { file, info -> app.leftover.update.UpdateVerifier.check(this, file, info) }
+
+    /** Belongs to the app, not a page, so a download goes on while you look around. */
+    val updates by lazy {
+        app.leftover.update.UpdateManager(
+            source = { updateSource }, installedVersion = BuildConfig.VERSION_NAME, dir = java.io.File(cacheDir, "updates"),
+            verify = { file, info -> updateVerify(file, info) }, scope = appScope, onAnswer = { settings.setUpdateWaiting(it) },
+        )
+    }
+
     @OptIn(FlowPreview::class)
     override fun onCreate() {
         super.onCreate()
@@ -48,6 +62,7 @@ open class LeftoverApp : Application() {
         // Left over from versions that read bank texts, up to 0.11.1.
         androidx.core.app.NotificationManagerCompat.from(this).deleteNotificationChannel("tracked_transactions")
         sync.begin()
+        appScope.launch(Dispatchers.IO) { updates.sweep() }
         // Keep the home-screen widgets in step with the data: redraw whenever what they show changes.
         appScope.launch {
             repository.snapshot.map { Triple(WidgetModel.from(it), app.leftover.widget.BillsWidgetModel.from(it), app.leftover.widget.PadModel.from(it)) }.distinctUntilChanged().debounce(400).collect { Widgets.refreshAll(this@LeftoverApp) }

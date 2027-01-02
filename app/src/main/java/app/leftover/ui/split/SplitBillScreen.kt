@@ -29,6 +29,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -117,6 +118,14 @@ fun SplitBillScreen(
     var meIn by rememberSaveable { mutableStateOf(start?.meIn ?: true) }
     var mode by rememberSaveable { mutableStateOf(if (start?.exact != null) EXACT else EQUALLY) }
     var repeat by rememberSaveable { mutableStateOf(false) }
+    // The day, and the second of it, that the bill was paid. No time picked is now.
+    val firstWhen = remember(editing?.id) { editing?.let { java.time.Instant.ofEpochMilli(it.occurredAt).atZone(java.time.ZoneId.systemDefault()).toLocalDateTime() } }
+    var epochDay by rememberSaveable { mutableStateOf(firstWhen?.toLocalDate()?.toEpochDay() ?: java.time.LocalDate.now().toEpochDay()) }
+    var clock by rememberSaveable { mutableStateOf(firstWhen?.toLocalTime()?.toSecondOfDay()) }
+    var pickingDate by rememberSaveable { mutableStateOf(false) }
+    var pickingTime by rememberSaveable { mutableStateOf(false) }
+    val day = java.time.LocalDate.ofEpochDay(epochDay)
+    val time = clock?.let { java.time.LocalTime.ofSecondOfDay(it.toLong()) }
     var exactDigits by rememberSaveable { mutableStateOf(start?.exact.orEmpty()) }
     var percentDigits by rememberSaveable { mutableStateOf(emptyMap<Long, String>()) }
     var shareCounts by rememberSaveable { mutableStateOf(emptyMap<Long, Int>()) }
@@ -175,6 +184,14 @@ fun SplitBillScreen(
             FormSection("Category") {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(end = 4.dp)) {
                     items(categories) { cat -> Chip(cat.name, categoryId == cat.id, { categoryId = cat.id }) }
+                }
+            }
+
+            FormSection("When") {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Chip(UiFormat.pastDay(day, java.time.LocalDate.now()), false, { pickingDate = true }, Modifier.semantics { contentDescription = "Date ${UiFormat.pastDay(day, java.time.LocalDate.now())}" }, icon = LeftoverIcons.Calendar)
+                    val said = if (time != null) UiFormat.clock(time) else if (day == java.time.LocalDate.now()) "Now" else UiFormat.clock(java.time.LocalTime.now())
+                    Chip(said, false, { pickingTime = true }, Modifier.semantics { contentDescription = "Time $said" }, icon = LeftoverIcons.Clock)
                 }
             }
 
@@ -269,7 +286,7 @@ fun SplitBillScreen(
                 if (total > 0 && result.balanced) Banner("Adds up to ${Money.format(total)}", c.lime, c.onLime)
                 if (mode == EQUALLY && friends.isNotEmpty() && editing == null) {
                     Card(padding = PaddingValues(horizontal = 16.dp, vertical = 2.dp)) {
-                        ToggleRow("Repeat every month", "Like rent or Wi-Fi. Leftover adds it again on the ${UiFormat.ordinal(java.time.LocalDate.now().dayOfMonth)} of each month, split the same way.", repeat, { repeat = it })
+                        ToggleRow("Repeat every month", "Like rent or Wi-Fi. Leftover adds it again on the ${UiFormat.ordinal(day.dayOfMonth)} of each month, split the same way.", repeat, { repeat = it })
                     }
                 }
 
@@ -298,7 +315,9 @@ fun SplitBillScreen(
                         groupId = groupId.takeIf { it >= 0 },
                         categoryId = category?.id,
                         accountId = accountId.takeIf { payer == ME && it >= 0 },
-                        occurredAt = editing?.occurredAt ?: System.currentTimeMillis(),
+                        occurredAt = java.time.LocalDateTime.now().let { now ->
+                            if (editing != null) app.leftover.domain.EntryTime.moved(editing.occurredAt, day, time ?: now.toLocalTime(), now) else app.leftover.domain.EntryTime.moment(day, time, now)
+                        },
                         note = editing?.note ?: "",
                     ),
                     repeat && mode == EQUALLY,
@@ -307,6 +326,12 @@ fun SplitBillScreen(
             },
         )
     }
+    // After the page, so they rise over it.
+    app.leftover.ui.components.DateSheet(pickingDate, day, java.time.LocalDate.now(), onPick = {
+        epochDay = it.toEpochDay(); pickingDate = false
+        if (time != null && app.leftover.domain.EntryTime.ahead(it, time, java.time.LocalDateTime.now())) clock = null
+    }, onDismiss = { pickingDate = false })
+    app.leftover.ui.components.TimeSheet(pickingTime, day, time ?: java.time.LocalTime.now(), onPick = { clock = it.toSecondOfDay(); pickingTime = false }, onDismiss = { pickingTime = false })
 }
 
 /** A labelled block of the form: the label sits 8dp above its content, and blocks sit 20dp apart. */

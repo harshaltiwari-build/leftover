@@ -105,7 +105,7 @@ fun SyncScreen(sync: SyncAccount, view: SyncView, onBack: () -> Unit, onUseSynce
                 SignIn(sync, if (startWithSignIn) Doing.IN else Doing.NEW)
                 Card(color = c.lavender, bordered = false, padding = PaddingValues(16.dp)) {
                     Text("Sync is optional", style = Type.bodyExtra, color = c.lavenderInk)
-                    Text("Without it, Leftover never goes online. With it, your password locks your entries before they leave this phone, so nobody else can read them, not even Leftover.", style = Type.caption, color = c.lavenderMuted, modifier = Modifier.padding(top = 6.dp))
+                    Text("Without it, your entries stay on this phone. With it, your password locks your entries before they leave this phone, so nobody else can read them, not even Leftover.", style = Type.caption, color = c.lavenderMuted, modifier = Modifier.padding(top = 6.dp))
                 }
             }
         }

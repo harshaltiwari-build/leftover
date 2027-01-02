@@ -698,6 +698,7 @@ class LeftoverRepository(private val db: LeftoverDatabase, private val settingsR
     }
 
     suspend fun addTemplate(template: TemplateEntity): Long = db.more().insertTemplate(template)
+    suspend fun updateTemplate(template: TemplateEntity) = db.more().updateTemplate(template)
     suspend fun deleteTemplate(id: Long) = db.more().deleteTemplate(id)
     suspend fun saveCardPerk(perk: CardPerkEntity) = db.more().upsertPerk(perk)
 

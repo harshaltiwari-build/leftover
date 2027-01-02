@@ -3,7 +3,7 @@
 Leftover is designed so that nobody but you can read your financial data.
 
 - **An account is optional.** Leftover works without one. An email and password are needed only for Sync, which keeps your devices the same.
-- **Online only for Sync.** The Android app has Android's `INTERNET` permission for Sync and nothing else. Until you sign in to Sync it makes no connection at all. New versions are on the website; you download and install them yourself.
+- **Online for two things.** Sync, only after you sign in to it. And updates: once a day, when you open it, the app asks GitHub for the newest version number. It sends nothing about you, your phone or your money; GitHub sees your IP address, as any website does. Switch it off in **Settings → Updates**. Nothing is downloaded until you tap, and a file is only used if it comes from this project's page, matches the checksum in the release notes and is signed with the same key as the app you have.
 - **No tracking.** No analytics, advertising IDs or third-party SDKs.
 - **Stored on your phone.** Transactions, accounts, goals, bills and settings are kept in an on-device database. Automatic cloud backup is turned off (`android:allowBackup="false"`).
 - **The database file is encrypted.** It uses SQLCipher (AES-256) with a random passphrase made on your phone. That passphrase is stored only wrapped by a key that never leaves the Android Keystore, so a copy of the file taken off the phone can't be read. An older, unencrypted database is converted the first time the new version opens it, and the plain file is removed only after the encrypted copy has been checked row by row.
@@ -15,7 +15,8 @@ Leftover is designed so that nobody but you can read your financial data.
 |---|---|
 | `RECORD_AUDIO` | Voice entry, requested only when you tap the mic |
 | `POST_NOTIFICATIONS` | The reminders you switch on. Requested the first time you switch one on (Android 13+) |
-| `INTERNET` | Sync only, and only after you sign in to it. Android grants it without asking |
+| `INTERNET` | Sync, only after you sign in to it, and looking for and downloading new versions of Leftover. Android grants it without asking |
+| `REQUEST_INSTALL_PACKAGES` | Hands a downloaded update to Android's installer. You allow it once in Android's settings, and Android still asks before every install |
 | `USE_BIOMETRIC`, `USE_FINGERPRINT` | App lock, through Android's own prompt. Added by the AndroidX Biometric library. Leftover never sees your fingerprint or face, only whether Android said yes |
 | `WAKE_LOCK`, `RECEIVE_BOOT_COMPLETED`, `FOREGROUND_SERVICE`, `ACCESS_NETWORK_STATE` | Added automatically by AndroidX WorkManager, which refreshes the home-screen widgets and, if you use Sync, syncs about once an hour in the background. Leftover also uses `RECEIVE_BOOT_COMPLETED` to put your reminders back after the phone restarts. `ACCESS_NETWORK_STATE` only lets Android's scheduler know whether the phone is online. |
 

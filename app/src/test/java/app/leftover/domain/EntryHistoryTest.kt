@@ -20,7 +20,10 @@ class EntryHistoryTest {
         said(entry.copy(amount = 30_050, accountId = 2, categoryId = null, note = "with Riya")),
     )
 
-    @Test fun `another time on the same day isn't a change`() = assertTrue(said(entry.copy(occurredAt = entry.occurredAt + 60_000)).isEmpty())
+    @Test fun `another time on the same day is a change, and seconds aren't`() {
+        assertEquals(listOf("Time"), said(entry.copy(occurredAt = entry.occurredAt + 3_600_000)).map { it.first })
+        assertTrue(said(entry.copy(occurredAt = entry.occurredAt / 60_000 * 60_000)).isEmpty())
+    }
 
     @Test fun `what only its own page shows isn't in the history`() = assertTrue(said(entry.copy(receiptFile = "a.jpg", excludeFromBudgets = true)).isEmpty())
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { calculate, parseRupees, rupees } from '../src/core/money'
-import { cycleFor, day, dayMonth, LAST_WORKING, paydayIn, nextUnpaid, nextUnpaidEvery, parts, previousCycle } from '../src/core/dates'
+import { atClock, clock, cycleFor, day, timeKnown, toClock, dayMonth, LAST_WORKING, paydayIn, nextUnpaid, nextUnpaidEvery, parts, previousCycle } from '../src/core/dates'
 import { Ledger } from '../src/core/ledger'
 import { cast } from '../src/core/cast'
 import { emptyBook, ME } from '../src/core/types'
@@ -23,6 +23,21 @@ describe('cycles', () => {
     expect(previousCycle(LAST_WORKING, c)).toMatchObject({ start: day(2026, 11, 30), end: day(2026, 12, 30) }); expect(cycleFor(LAST_WORKING, day(2027, 1, 31)).start).toBe(day(2027, 1, 29))
   })
   it('find the next bill', () => { const now = day(2026, 12, 30); expect(dayMonth(nextUnpaid(3, undefined, now))).toBe('3 Jan'); expect(dayMonth(nextUnpaid(31, undefined, now))).toBe('31 Dec'); expect(dayMonth(nextUnpaid(31, day(2027, 1, 31), now))).toBe('28 Feb'); expect(dayMonth(nextUnpaid(3, day(2026, 11, 3), now))).toBe('3 Dec') })
+})
+describe('the time something happened', () => {
+  const now = new Date(2027, 0, 2, 15, 20, 30).getTime(), today = day(2027, 1, 2)
+  it('takes the time picked, and now when none is', () => {
+    expect(atClock(today - 1, '21:05', undefined, now)).toBe(new Date(2027, 0, 1, 21, 5).getTime()); expect(atClock(today, '', undefined, now)).toBe(now)
+    expect(atClock(today, '21:05', undefined, now)).toBe(now)
+  })
+  it('keeps the exact moment when the minute is left alone', () => {
+    const was = new Date(2027, 0, 1, 9, 14, 37).getTime(); expect(toClock(was)).toBe('09:14')
+    expect(atClock(today - 1, '09:14', was, now)).toBe(was); expect(atClock(today - 4, '09:14', was, now)).toBe(new Date(2026, 11, 29, 9, 14, 37).getTime()); expect(atClock(today - 1, '09:15', was, now)).toBe(new Date(2027, 0, 1, 9, 15).getTime())
+  })
+  it('says it on a 12-hour clock, and not at all when a file only gave the day', () => {
+    expect(clock(new Date(2027, 0, 1, 14, 5).getTime())).toMatch(/^0?2:05.pm$/); const noon = new Date(2027, 0, 1, 12, 0).getTime()
+    expect(timeKnown({ source: 'IMPORT', occurredAt: noon })).toBe(false); expect(timeKnown({ source: 'MANUAL', occurredAt: noon })).toBe(true)
+  })
 })
 describe('the ledger', () => {
   const now = day(2026, 12, 30), ms = (d: number) => new Date(2026, 11, d, 12).getTime(), b = emptyBook()

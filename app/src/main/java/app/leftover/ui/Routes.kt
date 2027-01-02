@@ -91,6 +91,7 @@ object Routes {
     const val RHYTHM = "settings/rhythm"
     const val APPEARANCE = "settings/appearance"
     const val PRIVACY = "settings/privacy"
+    const val UPDATES = "settings/updates"
     const val LOCK = "settings/lock"
     const val ABOUT = "settings/about"
     const val DELETE = "settings/delete"

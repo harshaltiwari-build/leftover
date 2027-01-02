@@ -14,6 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -32,12 +33,16 @@ import app.leftover.ui.theme.Type
 @Composable
 fun HeroForm(
     name: String, onName: (String) -> Unit, nameLabel: String, nameHint: String,
-    amount: String, onAmount: (String) -> Unit, amountLabel: String, caption: String, picture: @Composable () -> Unit,
+    amount: String, onAmount: (String) -> Unit, amountLabel: String, caption: String,
+    /** Editing one that's there already: a pencil shows its name can be changed. */
+    renames: Boolean = false, picture: @Composable () -> Unit,
 ) {
+    val typing = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
     HeroCard(spacing = 20.dp, padding = PaddingValues(18.dp)) { c ->
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             picture()
-            CardField(nameLabel, name, nameHint, Type.title, KeyboardType.Text, onChange = onName)
+            CardField(nameLabel, name, nameHint, Type.title, KeyboardType.Text, Modifier.weight(1f).focusRequester(typing), onChange = onName)
+            if (renames) IconTile(app.leftover.ui.theme.LeftoverIcons.Pencil, { typing.requestFocus() }, "Rename")
         }
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -51,9 +56,9 @@ fun HeroForm(
 
 /** A field on [HeroForm]: just the words, with the hint in their place until you type. */
 @Composable
-private fun CardField(label: String, value: String, hint: String, style: androidx.compose.ui.text.TextStyle, keyboard: KeyboardType, main: Boolean = false, onChange: (String) -> Unit) {
+private fun CardField(label: String, value: String, hint: String, style: androidx.compose.ui.text.TextStyle, keyboard: KeyboardType, modifier: Modifier = Modifier, main: Boolean = false, onChange: (String) -> Unit) {
     val c = Leftover.colors
-    Box(Modifier.fillMaxWidth().heightIn(min = 44.dp), contentAlignment = Alignment.CenterStart) {
+    Box(modifier.fillMaxWidth().heightIn(min = 44.dp), contentAlignment = Alignment.CenterStart) {
         if (value.isEmpty()) Text(hint, style = style, color = if (main) c.heroNumber else c.muted)
         BasicTextField(
             value, onChange, textStyle = style.copy(color = if (main) c.heroNumber else c.ink), cursorBrush = SolidColor(c.ink), singleLine = true,

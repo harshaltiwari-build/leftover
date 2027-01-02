@@ -65,7 +65,7 @@ Rows share one `SettingsRow(title, helper, value, onClick)` component. Warning r
 - **Rules and other apps:** how to share a payment text or screenshot; capture rules; review queue; entries from other apps by link (review queue only); delete payments that came from texts or apps. Leftover has no SMS or notification access.
 - **Money rhythm:** payday 1–31 plus last day of month; income type; usual income (respects Hide balances); irregular-income mode.
 - **Appearance and language:** theme; voice language.
-- **Privacy and permissions:** a plain list with live granted / not granted status (microphone, notifications, Internet: only for Sync, and a line saying texts are never read) and a button to open Android's permission screen.
+- **Privacy and permissions:** a plain list with live granted / not granted status (microphone, notifications, Internet: Sync and updates, and a line saying texts are never read) and a button to open Android's permission screen.
 - **About:** version, GPL-3.0, source link as copyable text, font credit, what's new.
 
 ## 5. Wireframe
@@ -107,7 +107,7 @@ Settings
 - Passphrase: "Pick a passphrase you'll remember. We can't reset it for you."
 - Restore: "Replaces everything on this phone with what's in the file."
 - Rules and other apps: "Leftover can't read your messages, so it only sees what you share."
-- Permissions: "You can take any permission back in Android settings. Leftover goes online only for Sync, after you sign in."
+- Permissions: "You can take any permission back in Android settings. Leftover goes online for Sync, after you sign in, and to look for updates once a day."
 - Delete: "This removes every account, entry, goal and bill from this phone. It can't be undone."
 
 ## 8. Build order

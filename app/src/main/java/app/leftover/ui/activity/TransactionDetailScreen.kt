@@ -109,7 +109,7 @@ fun TransactionDetailScreen(
     snapshot: Snapshot, id: Long, onBack: () -> Unit, onUpdate: (TransactionEntity) -> Unit, onDelete: (Long) -> Unit, onSetTags: (Long, Set<Long>) -> Unit,
     onAttachReceipt: (TransactionEntity, String?) -> Unit, onOpenOther: (Long) -> Unit = {},
     onDivide: (Long, List<app.leftover.domain.CategoryPart>) -> Unit = { _, _ -> }, onJoin: (Long) -> Unit = {},
-    onAgain: (TransactionEntity) -> Unit = {}, changes: List<EntryChangeEntity> = emptyList(), onEdit: (Long) -> Unit = {},
+    onAgain: (TransactionEntity) -> Unit = {}, changes: List<EntryChangeEntity> = emptyList(), onEdit: (Long) -> Unit = {}, onEditSplit: (Long) -> Unit = {},
 ) {
     val c = Leftover.colors
     val ledger = snapshot.ledger
@@ -122,6 +122,8 @@ fun TransactionDetailScreen(
     var confirmDelete by remember { mutableStateOf(false) }
     var editing by rememberSaveable(id) { mutableStateOf(false) }
     var history by rememberSaveable(id) { mutableStateOf(false) }
+    var pickingDate by rememberSaveable(id) { mutableStateOf(false) }
+    var pickingTime by rememberSaveable(id) { mutableStateOf(false) }
     val hidden = snapshot.settings.hideBalances
 
     if (tx == null) {
@@ -142,6 +144,10 @@ fun TransactionDetailScreen(
 
     // One amount in one place: these open on the add page to be corrected. The rest have parts that must stay in step.
     val plain = (tx.type == TxType.EXPENSE || tx.type == TxType.INCOME || tx.type == TxType.TRANSFER) && splitExpense == null && settlement == null && tx.partOf == null && tx.splitOthers == 0L
+    val happened = java.time.Instant.ofEpochMilli(tx.occurredAt).atZone(java.time.ZoneId.systemDefault()).toLocalDateTime()
+    fun move(day: java.time.LocalDate, time: java.time.LocalTime) { val at = app.leftover.domain.EntryTime.moved(tx.occurredAt, day, time, java.time.LocalDateTime.now()); if (at != tx.occurredAt) onUpdate(tx.copy(occurredAt = at)) }
+    app.leftover.ui.components.DateSheet(pickingDate, happened.toLocalDate(), snapshot.today, onPick = { move(it, happened.toLocalTime()); pickingDate = false }, onDismiss = { pickingDate = false })
+    app.leftover.ui.components.TimeSheet(pickingTime, happened.toLocalDate(), happened.toLocalTime(), onPick = { move(happened.toLocalDate(), it); pickingTime = false }, onDismiss = { pickingTime = false })
     val delete = { if (!deleted) { deleted = true; onDelete(tx.id); onBack() } }
 
     AnimatedContent(
@@ -170,7 +176,11 @@ fun TransactionDetailScreen(
                     if (toAccount != null) "${account?.name} → ${toAccount.name}" else account?.name ?: "—",
                 )
                 Divider()
-                DetailRow("Date", "${UiFormat.dayHeader(UiFormat.date(tx), snapshot.today).substringAfter(" · ")} · ${UiFormat.clock(tx.occurredAt)}")
+                // A split bill's day is changed with the bill, so both stay in step. A friend's payment keeps the moment it was made.
+                val move: ((Boolean) -> Unit)? = when { splitExpense != null -> { _ -> onEditSplit(splitExpense.id) }; settlement != null -> null; else -> { time -> if (time) pickingTime = true else pickingDate = true } }
+                DetailRow("Date", UiFormat.dayHeader(UiFormat.date(tx), snapshot.today).substringAfter(" · "), onClick = move?.let { { it(false) } })
+                Divider()
+                DetailRow("Time", if (app.leftover.domain.EntryTime.known(tx)) UiFormat.clock(tx.occurredAt) else "Not known", onClick = move?.let { { it(true) } })
                 if (!editing) {
                     if (tx.note.isNotBlank()) { Divider(); DetailRow("Note", tx.note) }
                     val named = snapshot.tags.filter { it.id in app.leftover.domain.TagTotals.tagsOf(tx.id, snapshot.txTags) }

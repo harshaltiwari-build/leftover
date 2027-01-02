@@ -183,6 +183,7 @@ fun TagDetailScreen(snapshot: Snapshot, id: Long, onBack: () -> Unit, onUpdate: 
             BackButton(onBack)
             Text(tag.name, style = Type.h2, color = c.ink, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f).semantics { heading() }.travelsAsTitle())
             app.leftover.ui.components.TitleBuddy(app.leftover.domain.Scene.TRIP)
+            app.leftover.ui.components.RenameButton(tag.name, max = 20, others = (snapshot.tags - tag).map { it.name }) { onUpdate(tag.copy(name = it)) }
         }
         Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Spent so far", style = Type.caption, color = c.onHeroMuted)

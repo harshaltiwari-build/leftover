@@ -87,6 +87,7 @@ fun CardScreen(snapshot: Snapshot, id: Long, onBack: () -> Unit, onSave: (Accoun
                 BackButton(onBack)
                 Text(card.name, style = Type.h2, color = c.ink, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f).semantics { heading() }.travelsAsTitle())
                 app.leftover.ui.components.TitleBuddy(app.leftover.domain.Scene.CARD)
+                app.leftover.ui.components.RenameButton(card.name, others = (snapshot.accounts - card).map { it.name }) { onSave(card.copy(name = it)) }
             }
             Text("Owed on this card", style = Type.caption, color = c.onHeroMuted, modifier = Modifier.padding(top = 14.dp, bottom = 6.dp))
             RollingAmount(owed, hidden, Type.display48, color = c.heroNumber)

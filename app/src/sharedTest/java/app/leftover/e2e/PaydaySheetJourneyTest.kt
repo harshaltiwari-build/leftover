@@ -33,8 +33,15 @@ class PaydaySheetJourneyTest : JourneyBase() {
         compose.waitForIdle()
         compose.waitUntil(10_000) { payday() == 25 }
         compose.waitUntil(10_000) { compose.onAllNodesWithText("When does your month start?").fetchSemanticsNodes().isEmpty() }
-        compose.onNodeWithText("25th").assertExists()
+        waitForText("25th")
     }
+}
+
+/** In its own class, so it starts in a fresh process like every journey. */
+@OptIn(ExperimentalTestApi::class)
+@RunWith(AndroidJUnit4::class)
+class LastWorkingDayJourneyTest : JourneyBase() {
+    private fun payday() = runBlocking { app.settings.settings.first().paydayDay }
 
     /** Nobody has to know which date that is: the sheet names the next one, and Settings keeps the choice by name. */
     @Test fun theLastWorkingDayIsWorkedOutForYou() {
@@ -50,6 +57,6 @@ class PaydaySheetJourneyTest : JourneyBase() {
         compose.waitForIdle()
         compose.waitUntil(10_000) { payday() == Payday.LAST_WORKING }
         compose.waitUntil(10_000) { compose.onAllNodesWithText("When does your month start?").fetchSemanticsNodes().isEmpty() }
-        compose.onNodeWithText("Last working day").assertExists()
+        waitForText("Last working day")
     }
 }

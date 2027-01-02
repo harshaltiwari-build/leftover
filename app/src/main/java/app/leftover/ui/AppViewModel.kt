@@ -9,6 +9,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.leftover.LeftoverApp
+import app.leftover.update.UpdateInstaller
 import android.net.Uri
 import app.leftover.backup.AutoBackup
 import app.leftover.data.BackupCodec
@@ -60,6 +61,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -412,6 +414,30 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         leftAt = 0L
     }
 
+    // New versions: the Updates page, and the once-a-day check when it's on.
+    val updateState = app.updates.state
+    fun checkForUpdates() = app.updates.check()
+    fun downloadUpdate() = app.updates.download()
+    fun cancelUpdate() = app.updates.cancel()
+    fun setAutoCheckUpdates(value: Boolean) = run { settings.setAutoCheckUpdates(value) }
+    private var installWhenAllowed = false
+
+    /** Hands the checked file to Android's installer, or first opens the screen where Leftover is allowed to install it. */
+    fun installUpdate(context: android.content.Context) {
+        val file = app.updates.readyFile() ?: return
+        installWhenAllowed = !UpdateInstaller.start(context, file)
+        if (installWhenAllowed) showToast(Toast("Allow Leftover to install updates", "Switch it on, then come back here."))
+    }
+
+    /** Each time the app comes to the front: on with an install that was waiting for permission, and the day's check if it's due. */
+    fun onShown(context: android.content.Context) {
+        if (installWhenAllowed) { installWhenAllowed = false; if (UpdateInstaller.allowed(context)) installUpdate(context) }
+        viewModelScope.launch {
+            val s = snapshot.filterNotNull().first().settings
+            app.updates.autoCheckIfDue(s.autoCheckUpdates && s.onboarded, s.lastUpdateCheckAt) { settings.setLastUpdateCheckAt(it) }
+        }
+    }
+
     fun keepSubscription(id: Long) = run { repository.keepSubscription(id) }
     fun materialiseRecurring() = run { repository.materialiseRecurring() }
     fun stopRecurringSplit(id: Long) = run { repository.stopRecurringSplit(id) }
@@ -567,9 +593,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun deleteTag(id: Long) = run { repository.deleteTag(id) }
     fun setTransactionTags(transactionId: Long, tags: Set<Long>) = run { repository.setTransactionTags(transactionId, tags) }
     fun addTemplate(template: TemplateEntity) = run { repository.addTemplate(template) }
+    fun updateTemplate(template: TemplateEntity) = run { repository.updateTemplate(template) }
     fun deleteTemplate(id: Long) = run { repository.deleteTemplate(id) }
 
     fun addEmi(emi: EmiEntity) = run { repository.addEmi(emi) }
+    fun updateEmi(emi: EmiEntity) = run { repository.updateEmi(emi) }
     fun deleteEmi(emi: EmiEntity) = run { repository.updateEmi(emi.copy(archived = true)) }
     fun markEmiPaid(emi: EmiEntity, due: LocalDate, fallbackAccount: Long?) = run {
         val account = emi.accountId ?: fallbackAccount ?: return@run

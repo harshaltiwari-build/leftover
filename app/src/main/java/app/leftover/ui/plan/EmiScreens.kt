@@ -174,7 +174,7 @@ fun AddEmiScreen(snapshot: Snapshot, onClose: () -> Unit, onSave: (EmiEntity) ->
 }
 
 @Composable
-fun EmiDetailScreen(snapshot: Snapshot, id: Long, onBack: () -> Unit, onMarkPaid: (EmiEntity, LocalDate) -> Unit, onDelete: (EmiEntity) -> Unit) {
+fun EmiDetailScreen(snapshot: Snapshot, id: Long, onBack: () -> Unit, onMarkPaid: (EmiEntity, LocalDate) -> Unit, onDelete: (EmiEntity) -> Unit, onUpdate: (EmiEntity) -> Unit = {}) {
     val c = Leftover.colors
     val hidden = snapshot.settings.hideBalances
     val emi = snapshot.emis.firstOrNull { it.id == id }
@@ -197,6 +197,7 @@ fun EmiDetailScreen(snapshot: Snapshot, id: Long, onBack: () -> Unit, onMarkPaid
             BackButton(onBack)
             Text(emi.name, style = Type.h2, color = c.ink, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f).semantics { heading() }.travelsAsTitle())
             app.leftover.ui.components.TitleBuddy(app.leftover.domain.Scene.EMI)
+            app.leftover.ui.components.RenameButton(emi.name) { onUpdate(emi.copy(name = it)) }
         }
         Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Still to pay", style = Type.caption, color = c.onHeroMuted)

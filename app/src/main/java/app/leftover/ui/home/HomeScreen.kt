@@ -117,6 +117,8 @@ fun HomeScreen(
     onAddBalance: () -> Unit,
     onOpenProfile: () -> Unit = onOpenSettings,
     onOpenTimeline: () -> Unit = {},
+    newVersion: String? = null,
+    onOpenUpdates: () -> Unit = {},
     onOpenRecap: () -> Unit = {},
     onOpenSplit: () -> Unit = {},
     onOpenPlan: () -> Unit = onOpenBills,
@@ -227,7 +229,7 @@ fun HomeScreen(
                 ),
             )
         }
-        NeedsYou(needs, snapshot.bills) { need ->
+        NeedsYou(needs, snapshot.bills, newVersion, onOpenUpdates) { need ->
             when (need.kind) {
                 app.leftover.domain.NeedKind.BACKUP_FAILED -> onOpenBackup()
                 app.leftover.domain.NeedKind.REVIEW -> onOpenReview()
@@ -791,8 +793,13 @@ fun TransactionRow(tx: TransactionEntity, ledger: Ledger, hidden: Boolean, inset
         onClick = onClick,
         leading = { EntryTile(UiFormat.title(tx, ledger), UiFormat.iconKey(tx, ledger), UiFormat.colorKey(tx, ledger), note = tx.note) },
         title = UiFormat.title(tx, ledger),
-        // Under a day's own heading the day isn't said again.
-        subtitle = listOfNotNull(UiFormat.subtitle(tx, ledger).ifBlank { null }, UiFormat.pastDay(UiFormat.date(tx), ledger.today).takeIf { day }).joinToString(" · "),
+        // Under a day's own heading the day isn't said again. Further back, the day says more than the time.
+        subtitle = listOfNotNull(
+            UiFormat.subtitle(tx, ledger).ifBlank { null },
+            UiFormat.clock(tx.occurredAt).takeIf { app.leftover.domain.EntryTime.known(tx) && (!day || UiFormat.date(tx) == ledger.today) }.let { clock ->
+                if (!day) clock else listOfNotNull(UiFormat.pastDay(UiFormat.date(tx), ledger.today), clock).joinToString(", ")
+            },
+        ).joinToString(" · "),
         trailing = {
             Column(horizontalAlignment = Alignment.End) {
                 Amount(signed, hidden, Type.bodyExtra, color = color, signed = tx.type != TxType.TRANSFER)
@@ -804,8 +811,8 @@ fun TransactionRow(tx: TransactionEntity, ledger: Ledger, hidden: Boolean, inset
 
 /** The few things that want a tap today, on one card. A filled tile is waiting on you; nothing shows when all is clear. */
 @Composable
-private fun NeedsYou(needs: List<app.leftover.domain.Need>, bills: List<app.leftover.data.db.BillEntity>, onOpen: (app.leftover.domain.Need) -> Unit) {
-    if (needs.isEmpty()) return
+private fun NeedsYou(needs: List<app.leftover.domain.Need>, bills: List<app.leftover.data.db.BillEntity>, newVersion: String?, onUpdate: () -> Unit, onOpen: (app.leftover.domain.Need) -> Unit) {
+    if (needs.isEmpty() && newVersion == null) return
     val c = Leftover.colors
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("Needs you", style = Type.title, color = c.ink)
@@ -823,6 +830,18 @@ private fun NeedsYou(needs: List<app.leftover.domain.Need>, bills: List<app.left
                 }
                 Text(need.label, style = Type.bodyStrong, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 Text(need.headline, style = Type.captionBold, color = if (need.kind == NeedKind.OVER_PACE || need.headline == "Overdue") c.emberText else c.muted, maxLines = 1)
+                Icon(LeftoverIcons.Chevron, null, tint = c.subtle, modifier = Modifier.size(16.dp))
+            }
+        }
+        if (newVersion != null) {
+            if (needs.isNotEmpty()) Divider(Modifier.padding(start = 52.dp))
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 60.dp).clickable(role = Role.Button, onClick = onUpdate).semantics(mergeDescendants = true) {},
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(Modifier.size(40.dp).clip(Radius.sm).background(c.lime), contentAlignment = Alignment.Center) { Icon(LeftoverIcons.Download, null, tint = c.onLime, modifier = Modifier.size(20.dp)) }
+                Text("Leftover $newVersion is out", style = Type.bodyStrong, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text("Update", style = Type.captionBold, color = c.muted, maxLines = 1)
                 Icon(LeftoverIcons.Chevron, null, tint = c.subtle, modifier = Modifier.size(16.dp))
             }
         }

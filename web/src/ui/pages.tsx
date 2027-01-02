@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { cycleDays, dayMonth, dayOfCycle, friendly, spentSince, type Cycle, type Day } from '../core/dates'
+import { clock, cycleDays, dayMonth, dayOfCycle, friendly, spentSince, type Cycle, timeKnown, type Day } from '../core/dates'
 import { rupees } from '../core/money'
 import type { Tx } from '../core/types'
 import { Entry } from './add'
@@ -8,8 +8,10 @@ import { SyncChip } from './sync'
 import { PayBill } from './plan'
 
 export const Row = ({ t, day }: { t: Tx; day?: boolean }) => {
-  const { l, open } = useApp(), d = describe(l, t)
-  return <button className="item" onClick={() => open(<Entry id={t.id} />)}><Tile title={d.picture ? t.merchant : undefined} icon={d.icon} color={d.color} /><span className="mid"><b>{d.title}</b><small className="quiet">{[d.what === d.title ? '' : d.what, l.account(t.accountId)?.name, day ? friendly(l.date(t), l.today) : ''].filter(Boolean).join(' · ')}</small></span><span className={`amt ${d.plus ? 'good' : ''}`}><Money v={d.sum} signed={d.plus} /></span></button>
+  const { l, open } = useApp(), d = describe(l, t), on = l.date(t), time = timeKnown(t) ? clock(t.occurredAt) : ''
+  // Under a day's own heading only the time is said. Further back, the day says more than the time.
+  const when = !day ? [time] : [on === l.today && time ? `${friendly(on, l.today)}, ${time}` : friendly(on, l.today)]
+  return <button className="item" onClick={() => open(<Entry id={t.id} />)}><Tile title={d.picture ? t.merchant : undefined} icon={d.icon} color={d.color} /><span className="mid"><b>{d.title}</b><small className="quiet">{[d.what === d.title ? '' : d.what, l.account(t.accountId)?.name, ...when].filter(Boolean).join(' · ')}</small></span><span className={`amt ${d.plus ? 'good' : ''}`}><Money v={d.sum} signed={d.plus} /></span></button>
 }
 const newest = (a: Tx, b: Tx) => b.occurredAt - a.occurredAt || b.createdAt - a.createdAt
 const Bars = ({ c }: { c: Cycle }) => {
